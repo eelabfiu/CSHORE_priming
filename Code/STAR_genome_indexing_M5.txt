@@ -1,0 +1,44 @@
+#!/bin/bash
+#SBATCH --qos highmem1
+#SBATCH --account=iacc_jeirinlo
+#SBATCH --partition IB_40C_1.5T
+
+# Number of nodes
+#SBATCH -N 1
+
+# Number of tasks
+#SBATCH -n 16
+
+#SBATCH --output=20241203_STAR_index.log
+
+##########################################################
+# Setup envrionmental variable. 
+##########################################################
+export OMP_NUM_THREADS=$SLURM_CPUS_ON_NODE
+. $MODULESHOME/../global/profile.modules
+module load star-2.7.9a
+pwd; hostname; date
+ 
+echo "Running program on $SLURM_CPUS_ON_NODE CPU cores"
+
+##########################################################
+
+genome="/scratch/jeirinlo/shack013/NOAA_ACER_TagSeq/20241203_TagSeq_STAR/data/ACER_M5/sequence"
+annotation="/scratch/jeirinlo/shack013/NOAA_ACER_TagSeq/20241203_TagSeq_STAR/data/ACER_M5/annotation"
+genomeDir="/scratch/jeirinlo/shack013/NOAA_ACER_TagSeq/20241203_TagSeq_STAR/data/ACER_M5/star_100"
+
+###########################################
+# Build Star Index #
+###########################################
+
+STAR \
+--runThreadN $SLURM_CPUS_ON_NODE \
+--runMode genomeGenerate \
+--genomeDir ${genomeDir} \
+--genomeFastaFiles ${genome}/Acervicornis.fa \
+--sjdbGTFfile ${annotation}/Acervicornis.gff3 \
+--sjdbGTFfeatureExon gene \
+--sjdbGTFtagExonParentGene ID \
+--sjdbGTFtagExonParentTranscript ID \
+--genomeSAindexNbases 13 \
+--sjdbOverhang 99

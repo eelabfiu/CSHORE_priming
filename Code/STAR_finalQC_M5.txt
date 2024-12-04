@@ -1,0 +1,53 @@
+#!/bin/bash
+#SBATCH --account=iacc_jeirinlo
+#SBATCH --qos highmem1
+#SBATCH --partition IB_40C_1.5T
+
+# Number of nodes
+#SBATCH -N 1
+
+# Number of tasks
+#SBATCH -n 8
+
+#SBATCH --output=20241203_STAR_QC.log
+
+##########################################################
+# Setup envrionmental variable. 
+##########################################################
+export OMP_NUM_THREADS=$SLURM_CPUS_ON_NODE
+. $MODULESHOME/../global/profile.modules
+module load miniconda3-4.5.11-gcc-8.2.0-oqs2mbg
+pwd; hostname; date
+ 
+echo "Running program on $SLURM_CPUS_ON_NODE CPU cores"
+
+##########################################################
+
+cd /scratch/jeirinlo/shack013/NOAA_ACER_TagSeq/20241203_TagSeq_STAR
+
+#Note, run this line before submitting this script (conda activate mutliqc_env)
+source activate mutliqc_env
+
+###########
+# MultiQC #
+###########
+
+call="multiqc ."
+
+echo $call
+eval $call
+
+########
+# Copy #
+########
+
+mkdir GeneCounts
+"$(find `.` -name '*ReadsPerGene.out.tab' -print0 | xargs -0 cp -t GeneCounts)"
+
+###################
+# Run Information #
+###################
+
+end=`date +%s`
+runtime=$((end-start))
+echo $runtime

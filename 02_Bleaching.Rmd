@@ -1,0 +1,1108 @@
+---
+title: "Bleaching Metrics Throughout Stress Priming"
+author: "Serena Hackerott"
+date: "07/20/2023"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("Rmisc")) install.packages("Rmisc")
+if (!require("lme4")) install.packages("lme4")
+if (!require("tidyr")) install.packages("tidyr")
+if (!require("ggpubr")) install.packages("ggpubr")
+if (!require("jtools")) install.packages("jtools")
+if (!require("survival")) install.packages("survival")
+if (!require("survminer")) install.packages("survminer")
+if (!require("emmeans")) install.packages("emmeans")
+if (!require("car")) install.packages("car")
+if (!require("DHARMa")) install.packages("DHARMa")
+if (!require("lmerTest")) install.packages("lmerTest")
+if (!require("effectsize")) install.packages("effectsize")
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
+library(Rmisc) #Required for SummarySE function
+library(lme4) #Required for mixed effects modeling
+library(tidyr) #Required for data organization
+library(ggpubr) #Required for adding p value brackets of comparisons to plots
+library(jtools) #Required for the summ function to summarize glm models odd ratios
+library(survival) #Required for survival analysis
+library(survminer) #Required for survival plots
+library(emmeans) #Required for pairwise comparisons 
+library(car) #Required for Anova on glm
+library(DHARMa) #Required to check residuals of mixed effects models
+library(lmerTest) #Required for p values for lmer models
+library(effectsize) #Required for eta_squared effect sizes
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Sample Data and Metadata
+
+### Load and Organize Data
+```{r}
+##Load Data
+Sym<-read.csv("Data/Symbionts.csv", header=TRUE)
+Chl<-read.csv("Data/Chlorophyll.csv", header=TRUE)
+TLoss<-read.csv("Data/TissueLoss.csv", header=TRUE)
+Wax.Stand<-read.csv("Data/Wax_Standards.csv", header=TRUE)
+SampData<-read.csv("Data/Samples.csv", header=TRUE)
+SampMeta<-read.csv("Data/CoralSamplesMeta.csv", header=TRUE)
+
+##Merge Sample Data with Sample Meta Data
+#Merges by Original tag ID (ID_Og) column
+#Adds genotype, treatment, grid, and tank information 
+#Retain meta data only for corals sampled
+Samp<-merge(SampData, SampMeta, all.x=TRUE, all.y=FALSE)
+
+##Set factor variables
+names(Samp)
+
+Samp$Phase<-factor(Samp$Phase, ordered=TRUE, levels=c("Priming", "Recovery", "Challenge"))
+Samp$Timepoint<-factor(Samp$Timepoint, ordered=TRUE, levels=c("PP", "RE", "C7"))
+Samp$GenoCode<-factor(Samp$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+Samp$Genotype<-factor(Samp$Genotype, ordered=TRUE, levels=c("AC032", "AC062", "AC112"))
+Samp$Treatment<-factor(Samp$Treatment, ordered=TRUE, levels=c("Ambient", "Naive", "Temperature", "Nutrients", "Combined"))
+Samp$TreatCode<-factor(Samp$TreatCode, ordered=TRUE, levels=c("A", "V", "T", "N", "C"))
+Samp$Priming<-factor(Samp$Priming, ordered=TRUE, levels=c("Ambient", "Naive", "Primed"))
+
+str(Samp)
+
+##Add a Sample Set Variable
+Samp$SampSet<-paste(Samp$Timepoint, Samp$Genotype, Samp$TreatCode, sep="_")
+
+```
+
+
+### Sample Surface Area
+```{r}
+####Create Standard Curve
+
+##Calculate Surface Area of Cylinders from Standards
+Wax.Stand$SA_cm2<-2*pi*(Wax.Stand$Dm_cm/2)*Wax.Stand$Ht_cm+2*pi*(Wax.Stand$Dm_cm/2)^2
+
+##Calculate Difference in Wax Weight
+Wax.Stand$Wax.D_g<- Wax.Stand$Wax.F_g-Wax.Stand$Wax.I_g
+
+##Linear Model of SA as a Function of Wax Weight
+wax.SA.lm  <- lm(SA_cm2~Wax.D_g, data=Wax.Stand)
+summary(wax.SA.lm)
+coef(wax.SA.lm)
+
+SA.mod <- function(wax.weight) {
+  coefs <- coef(wax.SA.lm)
+  #y = mx + b
+  SA <- ((coefs[2] * wax.weight) + coefs[1])
+  return(SA)}
+
+
+####Apply Standard Curve
+
+##Calculate Difference in Wax Weight (g) in Sample Data
+Samp$Wax.D_g<- Samp$Wax.F_g-Samp$Wax.I_g
+
+##Calculate Surface Area (cm^2) by Applying Linear Model Function
+Samp$SA_cm2<-SA.mod(Samp$Wax.D_g)
+
+```
+
+
+# Bleaching Metrics
+
+### Symbiont Density
+```{r}
+####Calculate Dilution Factors
+names(Sym)
+
+##DF to Scale for 1:5 Dilution Sent 
+Sym$Send_df<-Sym$SendInputVol_ul/Sym$SendTotalVol_ul
+
+##DF to Scale for Fixation with 10% Formalin
+Sym$Fix_df<-Sym$FixInputVol_ul/Sym$FixTotalVol_ul
+
+##DF to Scale for Resuspending Symbiont Pellet
+Sym$Resp_df<-Sym$InputVol_ul/Sym$RespVol_ul
+
+
+####Calculate Total Symbionts Counted
+
+##Scale Flow Cy Count/ul to account for Dilution Factor applied at Flow Cy Center
+Sym$Count_ul_scaled_FC_df<-Sym$Count_ul/Sym$FC_df
+
+##Scale Flow Cy Count/ul to account for Sent Dilution Factor
+Sym$Count_ul_scaled_send_df<-Sym$Count_ul_scaled_FC_df/Sym$Send_df
+
+##Scale Flow Cy Count/ul to account for Fixation Dilution Factor
+Sym$Count_ul_scaled_fixed_df<-Sym$Count_ul_scaled_send_df/Sym$Fix_df
+
+##Scale Flow Cy Count/ul to account for Resuspension Dilution Factor
+Sym$Count_ul_scaled_resp_df<-Sym$Count_ul_scaled_fixed_df/Sym$Resp_df
+
+##Merge with Sample Data to Add Total Slurry Volume and Surface Area
+Sym<-merge(Sym, Samp)
+
+##Calculate Total Symbiont Count by scaling to Slurry Total Volume in ul 
+Sym$Count_total<-Sym$Count_ul_scaled_resp_df*(Sym$Vol_ml*1000)
+
+##Calculate Symbionts per Surface Area
+Sym$Sym_cm2<-Sym$Count_total/Sym$SA_cm2
+
+##Scale to Symb * 10^6 / cm^2
+Sym$Sym10.6_cm2<-Sym$Sym_cm2/10^6
+
+####Check for Outliers
+boxplot(Sym$Sym10.6_cm2~Sym$Timepoint)
+#Note, RE timepoint was read with a different filter at FlowCy, need to check this
+
+boxplot(Sym$Sym10.6_cm2~Sym$SampSet)
+Sym$ID[which(Sym$Sym10.6_cm2>4)]
+
+##Remove samples (n=2) with > 4*10^6 symbionts/cm2
+Sym.o<-Sym[-c(which(Sym$Sym10.6_cm2>4)),]
+
+
+####Average across Technical Replicates
+
+##Remove any NA's
+Sym.rm<-Sym.o[-c(which(is.na(Sym.o$Sym10.6_cm2))),]
+
+##Average
+Sym.a<-aggregate(Sym.rm$Sym10.6_cm2, list(Sym.rm$RandN, Sym.rm$ID), mean)
+names(Sym.a)<-c("RandN", "ID", "Symb10.6_cm2")
+
+```
+
+Need to check Recovery Symboiont Density values. These were read with a different filter.
+
+### Chlorophyll
+```{r}
+##Equation for Dinos from Jeffrey and Humphrey 1975 in 100% acetone
+##Chla = 11.43*A663 - 0.64*A630
+##Chlc2 = 27.09*A630 - 3.63*A663
+
+####Calculate Concentrations of Chlorophyll-a and -c2
+
+##Subtract Background A750 from A630 and A663
+Chl$A630.c<-Chl$A630-Chl$A750
+Chl$A663.c<-Chl$A663-Chl$A750
+
+##Divide by Pathlength (0.5cm pathlength for 175ul sample in UVStar Plate) 
+Chl$A630.c<-c(Chl$A630.c/0.5)
+Chl$A663.c<-c(Chl$A663.c/0.5)
+
+##Calculate Chl-a and Chl-c2 in ug/ml
+Chl$Chl.a_ug.ml<-11.43*Chl$A663.c- 0.64*Chl$A630.c
+Chl$Chl.c2_ug.ml <- 27.09*Chl$A630.c - 3.63*Chl$A663.c
+
+##Merge with Sample Data to Add Total Slurry Volume and Surface Area
+Chl<-merge(Chl, Samp)
+
+##Calculate Total Chlorophyll-a and c2 (ug) 
+Chl$Chl.a_ug<-Chl$Chl.a_ug.ml*Chl$Vol_ml
+Chl$Chl.c2_ug<-Chl$Chl.c2_ug.ml*Chl$Vol_ml
+
+##Calculate Chlorophyll-a and c2 per Surface Area (ug/cm^2)
+Chl$Chl.a_ug.cm2<-Chl$Chl.a_ug/Chl$SA_cm2
+Chl$Chl.c2_ug.cm2<-Chl$Chl.c2_ug/Chl$SA_cm2
+
+
+####Check for Outliers
+
+##Chl-a
+boxplot(Chl$Chl.a_ug.cm2~Sym$Timepoint)
+
+boxplot(Chl$Chl.a_ug.cm2~Chl$SampSet)
+Chl$ID[which(Chl$Chl.a_ug.cm2>6)]
+Chl$RandN[which(Chl$Chl.a_ug.cm2>6)]
+#Note-same outlier samples as in Symbiont Density
+
+##Chl-c2
+boxplot(Chl$Chl.c2_ug.cm2~Sym$Timepoint)
+
+boxplot(Chl$Chl.c2_ug.cm2~Chl$SampSet)
+Chl$ID[which(Chl$Chl.c2_ug.cm2>2)]
+Chl$RandN[which(Chl$Chl.c2_ug.cm2>2)]
+#Note-same outlier samples as in Symbiont Density
+
+##Remove samples (n=2) with > 6 ug/cm2 chl-a and >2 ug/cm2 chl-c2
+Chl.o<-Chl[-c(which(Chl$Chl.a_ug.cm2>6)),]
+
+##Change any negative readings to zero
+Chl.o$Chl.a_ug.cm2[which(Chl.o$Chl.a_ug.cm2<0)]<-0
+Chl.o$Chl.c2_ug.cm2[which(Chl.o$Chl.c2_ug.cm2<0)]<-0
+
+
+####Average across Technical Replicates
+
+##Add Chl-a and -c2 for Total Chlorophyll
+Chl.o$Chl_ug.cm2<-Chl.o$Chl.a_ug.cm2+Chl.o$Chl.c2_ug.cm2
+
+##Check for NA's
+which(is.na(Chl.o$Chl_ug.cm2))
+
+##Average
+names(Chl.o)
+Chl.a<-aggregate(Chl.o$Chl_ug.cm2, list(Chl.o$RandN, Chl.o$ID), mean)
+names(Chl.a)<-c("RandN", "ID", "Chl_ug.cm2")
+
+```
+
+
+### Combined Bleaching Data
+```{r}
+####Merge Data Files 
+
+##Merge Sample Meta Data with Symbiont Density
+names(Samp)
+BleachData<-merge(Samp[,c(1:5, 9:19)], Sym.a, all.x=TRUE)
+
+##Merge Bleach Data with Chlorophyll Concentration
+BleachData<-merge(BleachData, Chl.a, all.x=TRUE)
+
+####Subset by Timepoint
+
+##Priming Data
+Bleach.PP<-subset(BleachData, Timepoint=="PP")
+
+##Check for NA's 
+which(is.na(Bleach.PP$Symb10.6_cm2))
+which(is.na(Bleach.PP$Chl_ug.cm2))
+
+##Remove NA's
+Bleach.PP<-Bleach.PP[-c(which(is.na(Bleach.PP$Symb10.6_cm2))),]
+
+
+##Recovery Data
+Bleach.RE<-subset(BleachData, Timepoint=="RE")
+
+##Check for NA's 
+which(is.na(Bleach.RE$Symb10.6_cm2))
+which(is.na(Bleach.RE$Chl_ug.cm2))
+
+
+##Challenge Data
+Bleach.C7<-subset(BleachData, Timepoint=="C7")
+
+##Check for NA's 
+which(is.na(Bleach.C7$Symb10.6_cm2))
+which(is.na(Bleach.C7$Chl_ug.cm2))
+
+##Remove NA's
+Bleach.C7<-Bleach.C7[-c(which(is.na(Bleach.C7$Symb10.6_cm2))),]
+
+
+####Write out data files
+write.csv(BleachData, "Outputs/BleachData.csv", row.names=FALSE)
+write.csv(Bleach.PP, "Outputs/Bleach.PP.csv", row.names=FALSE)
+write.csv(Bleach.RE, "Outputs/Bleach.RE.csv", row.names=FALSE)
+write.csv(Bleach.C7, "Outputs/Bleach.C7.csv", row.names=FALSE)
+
+```
+
+
+# Post-Priming
+
+### Load and Organize Data
+```{r}
+##Read In Organized Data 
+Bleach_PP<-read.csv("Outputs/Bleach.PP.csv", header=TRUE)
+
+##Set factor variables
+Bleach_PP$GenoCode<-factor(Bleach_PP$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+Bleach_PP$Genotype<-factor(Bleach_PP$Genotype, levels=c("AC032", "AC062", "AC112"))
+Bleach_PP$Treatment<-factor(Bleach_PP$Treatment, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+Bleach_PP$TreatCode<-factor(Bleach_PP$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+
+str(Bleach_PP)
+
+```
+
+
+### Symbionts PP
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Bleach_PP$Symb10.6_cm2)
+shapiro.test(Bleach_PP$Symb10.6_cm2)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+PP_Sym_lme<-lmer(Symb10.6_cm2~Treatment+(1|Genotype), data=Bleach_PP)
+
+##Check residuals
+PP_Sym_lme_res <- simulateResiduals(fittedModel = PP_Sym_lme, plot = F)
+plot(PP_Sym_lme_res)
+
+##Model results
+summary(PP_Sym_lme)
+anova(PP_Sym_lme)
+eta_squared(PP_Sym_lme)
+
+```
+No significant difference in Symbiont Density between Priming Treatments following Priming Phase. None of the Primed Treatments were different from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
+
+
+```{r Plot Symbionts PP}
+##Summary statistics by Treatment
+PP_Sym_Treat<-summarySE(Bleach_PP, measurevar="Symb10.6_cm2", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+PP_Sym_Treat.plot<-ggplot(PP_Sym_Treat, aes(x=Treatment, y=Symb10.6_cm2, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Symb10.6_cm2-se, ymax=Symb10.6_cm2+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y=expression(paste('Symbiont Density (cells cm'^-2*") ")))+
+  ylim(0, 2.5); PP_Sym_Treat.plot
+```
+
+
+### Chlorophyll PP
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Bleach_PP$Chl_ug.cm2)
+shapiro.test(Bleach_PP$Chl_ug.cm2)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+PP_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype), data=Bleach_PP)
+
+##Check residuals
+PP_Chl_lme_res <- simulateResiduals(fittedModel = PP_Chl_lme, plot = F)
+plot(PP_Chl_lme_res)
+
+##Model results
+summary(PP_Chl_lme)
+anova(PP_Chl_lme)
+eta_squared(PP_Chl_lme)
+
+##Save p-values
+PP_Chl_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Bleach_PP$Treatment)[-1], p=round(summary(PP_Chl_lme)$coefficients[18:20], 3))
+
+```
+Significant difference in Chlorophyll Concentration between Priming Treatments following Priming Phase. Both Primed Treatments pre-exposed to elevated temperature were different (p<0.05) from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient). The Nutrient Primed Treatment was not different from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
+
+
+```{r Plot Chlorophyll PP}
+##Summary statistics by Treatment
+PP_Chl_Treat<-summarySE(Bleach_PP, measurevar="Chl_ug.cm2", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Chlorophyll across Treatments
+PP_Chl_Treat.plot<-ggplot(PP_Chl_Treat, aes(x=Treatment, y=Chl_ug.cm2, colour=Treatment)) +
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Chl_ug.cm2-se, ymax=Chl_ug.cm2+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+         legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y=expression(paste('Total Chlorophyll (\u03BCg cm'^-2*")")))+
+  ylim(0, 6)+
+ stat_pvalue_manual(data=PP_Chl_lme.p,  y.position=5, step.increase=0.2,  label="p"); PP_Chl_Treat.plot
+
+```
+Bracket p-values are based on comparisons of Primed treatments to Ambient as reference. 
+
+
+# Recovery
+
+### Load and Organize Data
+```{r}
+##Read In Organized Data 
+Bleach_RE<-read.csv("Outputs/Bleach.RE.csv", header=TRUE)
+
+##Set factor variables
+Bleach_RE$GenoCode<-factor(Bleach_RE$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+Bleach_RE$Genotype<-factor(Bleach_RE$Genotype, levels=c("AC032", "AC062", "AC112"))
+Bleach_RE$Treatment<-factor(Bleach_RE$Treatment, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+Bleach_RE$TreatCode<-factor(Bleach_RE$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+
+str(Bleach_RE)
+
+```
+
+
+### Symbionts RE
+```{r}
+##Check normality
+hist(Bleach_RE$Symb10.6_cm2)
+shapiro.test(Bleach_RE$Symb10.6_cm2)
+#Not Normal
+
+##Try log+1 Transformation
+hist(log(Bleach_RE$Symb10.6_cm2+1))
+shapiro.test(log(Bleach_RE$Symb10.6_cm2+1))
+#Still Not Normal
+
+```
+Need to check this data- These were read on a different filter during Flow Cytometry.
+
+
+### Chlorophyll RE
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Bleach_RE$Chl_ug.cm2)
+shapiro.test(Bleach_RE$Chl_ug.cm2)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+RE_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype), data=Bleach_RE)
+
+##Check residuals
+RE_Chl_lme_res <- simulateResiduals(fittedModel = RE_Chl_lme, plot = F)
+plot(RE_Chl_lme_res)
+
+##Model results
+summary(RE_Chl_lme)
+anova(RE_Chl_lme)
+eta_squared(RE_Chl_lme)
+
+##Save p-values
+RE_Chl_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Bleach_PP$Treatment)[-1], p=round(summary(RE_Chl_lme)$coefficients[18:20], 3))
+
+```
+Significant difference in Chlorophyll Concentration between Priming Treatments following Recovery Phase (Type III Anova Treatment p=0.008406). Priming Treatment accounted for 24% of the variance in Chlorophyll Concentration. All Primed Treatments were different (p<0.05) from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
+
+```{r Plot Chlorophyll RE}
+##Summary statistics by Treatment
+RE_Chl_Treat<-summarySE(Bleach_RE, measurevar="Chl_ug.cm2", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Chlorophyll across Treatments
+RE_Chl_Treat.plot<-ggplot(RE_Chl_Treat, aes(x=Treatment, y=Chl_ug.cm2, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Chl_ug.cm2-se, ymax=Chl_ug.cm2+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+         legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y=expression(paste('Total Chlorophyll (\u03BCg cm'^-2*")")))+
+  ylim(0, 6)+
+   stat_pvalue_manual(data=RE_Chl_lme.p,  y.position=5, step.increase=0.2,  label="p"); RE_Chl_Treat.plot
+
+```
+Bracket p-values are based on comparisons of Primed treatments to Ambient as reference. 
+
+
+
+
+# Thermal Challenge
+
+### Load and Organize Data
+```{r}
+####Read In Organized Data 
+Bleach_C7<-read.csv("Outputs/Bleach.C7.csv", header=TRUE)
+
+##Set factor variables
+Bleach_C7$GenoCode<-factor(Bleach_C7$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+Bleach_C7$Genotype<-factor(Bleach_C7$Genotype, levels=c("AC032", "AC062", "AC112"))
+Bleach_C7$Treatment<-factor(Bleach_C7$Treatment, levels=c("Ambient", "Naive", "Temperature", "Nutrients", "Combined"))
+Bleach_C7$TreatCode<-factor(Bleach_C7$TreatCode, ordered=TRUE, levels=c("A", "V", "T", "N", "C"))
+
+str(Bleach_C7)
+
+```
+
+### Symbionts TC
+```{r Plot Symbionts TC}
+##Summary statistics by Treatment
+TC_Sym_Treat<-summarySE(Bleach_C7, measurevar="Symb10.6_cm2", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TC_Sym_Treat.plot<-ggplot(TC_Sym_Treat, aes(x=Treatment, y=Symb10.6_cm2, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o)+
+  geom_errorbar(aes(ymin=Symb10.6_cm2-se, ymax=Symb10.6_cm2+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y=expression(paste('Symbiont Density (cells cm'^-2*") ")))+
+  ylim(0, 2.5); TC_Sym_Treat.plot
+```
+
+
+### Chlorophyll TC
+```{r Plot Chlorophyll TC}
+##Summary statistics by Treatment
+TC_Chl_Treat<-summarySE(Bleach_C7, measurevar="Chl_ug.cm2", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Chlorophyll across Treatments
+TC_Chl_Treat.plot<-ggplot(TC_Chl_Treat, aes(x=Treatment, y=Chl_ug.cm2, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o)+
+  geom_errorbar(aes(ymin=Chl_ug.cm2-se, ymax=Chl_ug.cm2+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+         legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y=expression(paste('Total Chlorophyll (\u03BCg cm'^-2*")")))+
+  ylim(0, 6); TC_Chl_Treat.plot
+
+```
+
+
+# Thermal Tolerance
+
+### Calculate Percent Retention
+Calculating retention as proportion remaining relative to corresponding ambient levels (0-1) for each genotype.
+```{r}
+##Calculate averages for Ambient Treatment for each Genotype 
+names(Bleach_C7)
+Bleach_C7.A<-subset(Bleach_C7, TreatCode=="A")
+C7_Ambient<-aggregate(Bleach_C7.A[,c(17:18)], list(Bleach_C7.A$Genotype), mean)
+names(C7_Ambient)[1]<-"Genotype"
+names(C7_Ambient)[2:3]<-paste(names(C7_Ambient)[2:3], "A", sep="_")
+
+##Merge Ambient Averages with Bleaching Data
+#Merges by Genotype
+Bleach_C7<-merge(Bleach_C7, C7_Ambient, all.x=TRUE )
+
+##Calculate Proportion Retained for each Bleaching Metric relative to Ambient
+Bleach_C7$Sym.prop<-round((Bleach_C7$Symb10.6_cm2/Bleach_C7$Symb10.6_cm2_A), 4)
+Bleach_C7$Chl.prop<-round((Bleach_C7$Chl_ug.cm2/Bleach_C7$Chl_ug.cm2_A), 4)
+
+##Set values >1 to 1
+Bleach_C7$Sym.prop[which(Bleach_C7$Sym.prop>1)]<-1.0000
+Bleach_C7$Chl.prop[which(Bleach_C7$Chl.prop>1)]<-1.0000
+
+##New dataframe without Ambient for Analysis of Retention 
+Tolerance<-Bleach_C7[-c(which(Bleach_C7$TreatCode=="A")),]
+
+##Set factor variables
+Tolerance$Treatment<-factor(Tolerance$Treatment, levels=c("Naive", "Temperature", "Nutrients", "Combined"))
+Tolerance$TreatCode<-factor(Tolerance$TreatCode, ordered=TRUE, levels=c("V", "T", "N", "C"))
+
+```
+
+
+### Symbiont Retention
+```{r}
+##Check normality
+hist(Tolerance$Sym.prop)
+shapiro.test(Tolerance$Sym.prop)
+#Not Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+Tol_Sym_glmr<-glmer(Sym.prop~Treatment+(1|Genotype), data=Tolerance, family=binomial(link = "logit"))
+
+##Check residuals
+Tol_Sym_glmr_res <- simulateResiduals(fittedModel = Tol_Sym_glmr, plot = F)
+plot(Tol_Sym_glmr_res)
+
+##Model results
+summary(Tol_Sym_glmr)
+#Note: Naive is the reference level of Treatment
+
+##Odds Ratio
+summ(Tol_Sym_glmr, exp = T)
+
+##Save p-values
+Tol_Sym_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Treatment)[-1], p=round(summary(Tol_Sym_glmr)$coefficients[14:16], 3))
+
+```
+Note: May need to adjust model for overdispersion. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
+
+Following the Thermal Challenge, the Proportion of Symbionts retained by the Combined Treatment was significantly different from the Naive Treatment (glmm Fixed Effects, relative to Naive). The Temperature Treatment was marginally significantly different (p<0.1) and the Nutrient Treatment was not different (glmm Fixed Effects, relative to Naive).
+
+In the proportion data, 1: Full Retention and 0: Full Bleaching. The Odds Ratio = exp(Coefficient Estimate) due to logit link in the model. The Odds of the Primed Treatments retaining Symbionts are 2.94-6.56 times greater (Nutrients < Temperature < Combined) than the Odds of the Naive Treatment retaining Symbionts.
+
+
+```{r Plot Symbiont Retention}
+##Summary statistics by Treatment
+Tol_Sym_Treat<-summarySE(Tolerance, measurevar="Sym.prop", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Retention across Treatments
+Tol_Sym_Treat.plot<-ggplot(Tol_Sym_Treat, aes(x=Treatment, y=Sym.prop, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-1])+
+  geom_errorbar(aes(ymin=Sym.prop-se, ymax=Sym.prop+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y="Symbiont Retention")+
+  ylim(0, 1)+
+  stat_pvalue_manual(data=Tol_Sym_glmr.p,  y.position=0.8, step.increase=0.15,  label="p"); Tol_Sym_Treat.plot
+
+```
+Bracket p-values are based on comparisons of Primed treatments to Naive as reference. 
+
+
+### Chlorophyll Retention
+```{r}
+##Check normality
+hist(Tolerance$Chl.prop)
+shapiro.test(Tolerance$Chl.prop)
+#Not Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+Tol_Chl_glmr<-glmer(Chl.prop~Treatment+(1|Genotype), data=Tolerance, family=binomial(link = "logit"))
+
+##Check residuals
+Tol_Chl_glmr_res <- simulateResiduals(fittedModel = Tol_Chl_glmr, plot = F)
+plot(Tol_Chl_glmr_res)
+
+##Model results
+summary(Tol_Chl_glmr)
+#Note: Naive is the reference level of Treatment
+
+##Odds
+summ(Tol_Chl_glmr, exp = T)
+
+##Save p-values
+Tol_Chl_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Treatment)[-1], p=round(summary(Tol_Chl_glmr)$coefficients[14:16], 3))
+
+```
+Note: May need to adjust model for overdispersion. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
+
+Following the Thermal Challenge, the Proportion of Chlorophyll retained by the Combined Treatment was significantly different from the Naive Treatment (glmm Fixed Effects, relative to Naive). The Nutrient  Treatment was marginally significantly different (p<0.1) and the Temperature Treatment was not different (glmm Fixed Effects, relative to Naive).
+
+In the proportion data, 1: Full Retention and 0: Full Bleaching. The Odds Ratio = exp(Coefficient Estimate) due to logit link in the model. The Odds of the Primed Treatments retaining Chlorophyll are 4.16-6.61 times greater (Temperature < Nutrients < Combined) than the Odds of the Naive Treatment retaining Chlorophyll.
+
+
+```{r Plot Chlorophyll Retention}
+##Summary statistics by Treatment
+Tol_Chl_Treat<-summarySE(Tolerance, measurevar="Chl.prop", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Retention across Treatments
+Tol_Chl_Treat.plot<-ggplot(Tol_Chl_Treat, aes(x=Treatment, y=Chl.prop, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-1])+
+  geom_errorbar(aes(ymin=Chl.prop-se, ymax=Chl.prop+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", y="Chlorophyll Retention")+
+  ylim(0, 1)+
+  stat_pvalue_manual(data=Tol_Chl_glmr.p,  y.position=0.8, step.increase=0.15,  label="p"); Tol_Chl_Treat.plot
+
+```
+Bracket p-values are based on comparisons of Primed treatments to Naive as reference. 
+
+
+# Tissue Retention Over Time
+
+### Estimated Percent Live Tissue
+```{r}
+##Merge Tissue Loss Data with Sample Metadata
+#Merges by Original ID (Og_ID) column
+#Retains Sampled corals
+Tissue<-merge(TLoss, Samp, all.x=FALSE, all.y=TRUE)
+
+#Subset only corals Present during Challenge 
+Tissue<-subset(Tissue, Timepoint=="C7")
+
+##Add Percent Live Tissue Retention Value (100%-Tissue Loss%)
+Tissue$Live<-100-Tissue$TL.perc
+
+#Remove NA's
+Tissue<-Tissue[-c(which(is.na(Tissue$ID_Og))),]
+Tissue<-Tissue[-c(which(is.na(Tissue$Chal_hr))),]
+
+##Add Percent as Proportion (/100, bound 0-1.0 instead of 0-100%)
+Tissue$Live.p<-Tissue$Live/100
+
+##Set Treatment and Genotype Factors
+Tissue$Treatment<-factor(Tissue$Treatment, levels=c("Ambient", "Naive", "Temperature", "Nutrients", "Combined"), ordered=FALSE)
+
+Tissue$Genotype<-factor(Tissue$Genotype, levels=c("AC032", "AC062", "AC112"), ordered=FALSE)
+Tissue$Priming<-factor(Tissue$Priming, levels=c("Ambient", "Naive", "Primed"), ordered=FALSE)
+
+str(Tissue)
+```
+
+
+### Percent Live Tissue over Time
+```{r}
+##Check normality
+hist(Tissue$Live)
+shapiro.test(Tissue$Live)
+#Not normal
+
+##Model as a function of Pooled Priming Treatment, with Genotype as a Random effect
+#Pooled Priming Treatment: Ambient, Naive, Primed
+Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype), data=Tissue, family=binomial(link = "logit"))
+
+##Check residuals
+Live_glmr_res <- simulateResiduals(fittedModel = Live_glmr, plot = F)
+plot(Live_glmr_res)
+
+##Model results
+summary(Live_glmr)
+
+Anova(Live_glmr)
+
+##Pairwise comparison of Slopes
+lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")
+
+```
+
+
+### Plot Tissue Retention Over Time
+```{r Figure S3A}
+##Summary statistics by Treatment and Hour
+Tissue_Treat.Hour<-summarySE(Tissue, measurevar="Live", groupvars=c("Treatment", "TreatCode", "Chal_hr"), na.rm=TRUE)
+
+##Set factor variables
+Tissue_Treat.Hour$Treatment<-factor(Tissue_Treat.Hour$Treatment, ordered=TRUE, levels=c("Ambient", "Naive", "Temperature", "Nutrients", "Combined"))
+Tissue_Treat.Hour$TreatCode<-factor(Tissue_Treat.Hour$TreatCode, ordered=TRUE, levels=c("A", "V", "T", "N", "C"))
+
+##Plot Average Live Tissue across Treatments over Time
+Tissue_Treat_Hour.plot<-ggplot(Tissue_Treat.Hour, 
+                               aes(x=Chal_hr, y=Live, colour=Treatment, group=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o)+
+  geom_errorbar(aes(ymin=Live-se, ymax=Live+se), width=cap.sz, 
+                position=position_dodge(0.3), linewidth=bar.sz) +
+  geom_point(position=position_dodge(0.3), size=point.sz)+
+  geom_line(position=position_dodge(0.3), linewidth=bar.sz) +
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position=c(0.12,0.2))+
+  labs(x="Hour During Challenge", y="Estimated Percent Live Tissue")+
+  ylim(0, 100)+
+  annotate("text", x=72.5, y=80, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3])+
+  annotate("text", x=72.5, y=64, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[4])+
+  annotate("text", x=72.5, y=72, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[5])+
+  annotate("text", x=72.5, y=35, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[2]); Tissue_Treat_Hour.plot
+
+```
+
+
+### Plot without Nutrients and Combined for Presentation
+```{r}
+##Plot Average Live Tissue across Treatments over Time
+Tissue_Temp.AT_Hour.plot<-ggplot(Tissue_Treat.Hour[c(which(Tissue_Treat.Hour$TreatCode=="A" |Tissue_Treat.Hour$TreatCode=="T")),], 
+                              aes(x=Chal_hr, y=Live, colour=Treatment, group=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Live-se, ymax=Live+se), width=cap.sz, 
+                position=position_dodge(0.3), linewidth=bar.sz) +
+  geom_point(position=position_dodge(0.3), size=point.sz)+
+  geom_line(position=position_dodge(0.3), linewidth=bar.sz) +
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.position="none")+
+  labs(x="Hour During Challenge", y="Estimated Percent Live Tissue")+
+  ylim(0, 100)+
+  annotate("text", x=72.5, y=100, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[1])+
+  annotate("text", x=72.5, y=80, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3]); Tissue_Temp.AT_Hour.plot
+
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/TissueLoss_AT.png", plot=Tissue_Temp.AT_Hour.plot, dpi=300, width=8, height=5, units="in")
+```
+
+```{r}
+##Plot Average Live Tissue across Treatments over Time
+Tissue_Temp_Hour.plot<-ggplot(Tissue_Treat.Hour[c(which(Tissue_Treat.Hour$TreatCode=="A" |Tissue_Treat.Hour$TreatCode=="T" | Tissue_Treat.Hour$TreatCode=="V")),], 
+                              aes(x=Chal_hr, y=Live, colour=Treatment, group=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o)+
+  geom_errorbar(aes(ymin=Live-se, ymax=Live+se), width=cap.sz, 
+                position=position_dodge(0.3), linewidth=bar.sz) +
+  geom_point(position=position_dodge(0.3), size=point.sz)+
+  geom_line(position=position_dodge(0.3), linewidth=bar.sz) +
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.position="none")+
+  labs(x="Hour During Challenge", y="Estimated Percent Live Tissue")+
+  ylim(0, 100)+
+  annotate("text", x=72.5, y=100, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[1])+
+  annotate("text", x=72.5, y=80, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3])+
+  annotate("text", x=72.5, y=35, label="C", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[2]); Tissue_Temp_Hour.plot
+
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/TissueLoss_ATV.png", plot=Tissue_Temp_Hour.plot, dpi=300, width=8, height=5, units="in")
+```
+
+
+### Percent Live Tissue over Time Heated 
+Focusing on treatments Heated during the Thermal Challenge to compare slopes.
+
+Naive treatment is the reference group of Treatment.
+```{r}
+##Subset to remove Ambient Controls
+Tissue_Heat<-Tissue[-c(which(Tissue$Treatment=="Ambient")),]
+
+##Check normality
+hist(Tissue_Heat$Live.p)
+shapiro.test(Tissue_Heat$Live.p)
+#Not normal
+
+##Model as a function of Pooled Priming Treatment, with Genotype as a Random effect
+#Pooled Priming Treatment: Ambient, Naive, Primed
+Heat_Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype/ID), data=Tissue_Heat, family=binomial(link = "logit"))
+
+##Check residuals
+Heat_Live_glmr_res <- simulateResiduals(fittedModel = Heat_Live_glmr, plot = F)
+plot(Live_glmr_res)
+
+##Model results
+summary(Heat_Live_glmr)
+
+Anova(Heat_Live_glmr)
+
+##Pairwise comparison of Slopes
+lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")
+
+```
+Within the treatments Heated during the Thermal Challenge, Percent Live Tissue changed over Time (Type II Wald chisquare Chal_hr p=1.225e-06) and this slope of change in Live Tissue over Time varied between Priming Treatments (Type II Wald chisquare Chal_hr p=0.007698). The slope of each Primed Treatment was different (p<0.05) than the slope of the Naive (glmm Fixed Effects, relative to Naive). The slope did not differ between Primed Treatments (lstrends pairwise comparisons).
+
+
+# Survival Analysis Onset
+
+### Identify Hour of Onset 
+```{r}
+##Add column with Presence (1) or Absence (0) of Tissue Loss
+Tissue$TL<-0
+Tissue$TL[which(Tissue$TL.perc>0)]<-1
+
+##Subset with Tissue Loss
+Tissue_Loss<-subset(Tissue, TL==1)
+
+##Find Hour at Onset for each Sample
+names(Tissue_Loss)
+
+Onset<-NULL;
+for(i in unique(Tissue_Loss$ID)) {
+  temp<-Tissue_Loss[Tissue_Loss$ID %in% i, ]
+  index<-which.min(temp$Chal_hr)
+  Onset<-rbind(Onset, temp[index,])
+}
+
+##Add Samples with 0 Tissue Loss at hour 72
+Tissue_Live<-Tissue[which(Tissue$TL==0 & Tissue$Chal_hr==72),]
+TL_Onset<-rbind(Onset, Tissue_Live)
+
+##Set Treatment Factor 
+TL_Onset$Treatment<-factor(TL_Onset$Treatment, levels=c("Ambient", "Naive", "Temperature", "Nutrients", "Combined"), ordered=FALSE)
+
+str(TL_Onset)
+```
+
+
+### Survivorship Curves
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Run Cox Proportional Hazards Model 
+Onset_cox <- coxph(Surv(Chal_hr, TL) ~ Treatment + cluster(Genotype) , data = TL_Onset, x=TRUE)
+
+##Model results
+summary(Onset_cox)
+
+##Pairwise comparisons
+emmeans(Onset_cox, pairwise~Treatment)
+
+```
+Relative to the Ambient (control) Treatment, the Naive and Nutrient Treatments were more likely to experience Tissue Loss during the Thermal Challenge (Cox proportional hazards, relative to Ambient Treatment). The probability of the Temperature and Combined treatments experiencing Tissue Loss was not different from the Ambient (Cox proportional hazards, relative to Ambient Treatment). The probability of Tissue Loss in the Nutrient Treatment was not different from that of the other Primed Treatments, yet it was also not different from that of the Naive Treatment (emmeans pairwise comparisons).
+
+
+### Plot Survival Curves
+```{r Figure 3B}
+##Plot Survival Curves by Treatment
+Onset_cox.plot<-ggadjustedcurves(Onset_cox, variable="Treatment", data=TL_Onset,  
+           xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o), 
+           legend.labs=c(levels(TL_Onset$Treatment)), 
+           break.time.by=2, xlab="Hour During Challenge", 
+           ylab="Probability of Tissue Retention", 
+           legend.title="",
+           font.x=c(axis.title.sz), font.y=c(axis.title.sz),
+           font.tickslab=c(axis.txt.sz), font.legend=c(leg.txt.sz+1))+
+  annotate("text", x=71, y=1, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[1])+
+  annotate("text", x=71, y=0.18, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[2])+
+  annotate("text", x=71, y=0.65, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3])+
+  annotate("text", x=71, y=0.52, label="AB", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[4])+
+  annotate("text", x=71, y=0.78, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[5]); Onset_cox.plot
+
+```
+Significance levels are based on emmeans pairwise comparisons between each Treatment. 
+
+
+# Survival Analysis 20%
+Testing survival analysis again with 20% tissue loss as the threshold based on [Mercado-Molina et al. 2018](https://www.int-res.com/abstracts/meps/v597/p147-159/)
+
+Focusing on treatments Heated during the Thermal Challenge to assess differences in survival probability under heat stress.
+
+### Identify Hour of >20% 
+```{r}
+##Add column with Presence (1) or Absence (0) of Tissue Loss > 20% of fragment area
+Tissue_Heat$TL.20<-0
+Tissue_Heat$TL.20[which(Tissue_Heat$TL.perc>20)]<-1
+
+##Subset with Tissue Loss
+Tissue_Loss.20<-subset(Tissue_Heat, TL.20==1)
+
+##Find Hour at Onset for each Sample
+names(Tissue_Loss.20)
+
+Onset.20<-NULL;
+for(i in unique(Tissue_Loss.20$ID)) {
+  temp<-Tissue_Loss.20[Tissue_Loss.20$ID %in% i, ]
+  index<-which.min(temp$Chal_hr)
+  Onset.20<-rbind(Onset.20, temp[index,])
+}
+
+##Add Samples with 0 Tissue Loss at hour 72
+Tissue_Live.20<-Tissue_Heat[which(Tissue_Heat$TL.20==0 & Tissue_Heat$Chal_hr==72),]
+TL_Onset.20<-rbind(Onset.20, Tissue_Live.20)
+
+##Set Treatment Factor 
+TL_Onset.20$Treatment<-factor(TL_Onset.20$Treatment, levels=c("Naive", "Temperature", "Nutrients", "Combined"), ordered=FALSE)
+
+str(TL_Onset.20)
+```
+
+
+### Survivorship Curves
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Run Cox Proportional Hazards Model 
+Onset_cox.20 <- coxph(Surv(Chal_hr, TL.20) ~ Treatment + cluster(Genotype) , data = TL_Onset.20, x=TRUE)
+
+##Model results
+summary(Onset_cox.20)
+
+##Pairwise comparisons
+emmeans(Onset_cox.20, pairwise~Treatment)
+
+```
+Treatments primed with Temperature and Combined are more likely to Survive acute Thermal Challenge (experience <20% tissue loss) than Naive corals (Cox proportional hazards, relative to Naive Treatment). The probability of Survival for corals primed with Nutrients is similar to both elevated temperature priming treatments as well as Naive treatments (emmeans pairwise comparisons). 
+
+
+### Plot Survival Curves
+```{r Figure 3C}
+##Plot Survival Curves by Treatment
+Onset_cox.20.plot<-ggadjustedcurves(Onset_cox.20, variable="Treatment", data=TL_Onset.20,  
+           xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o[-1]), 
+           legend.labs=c(levels(TL_Onset.20$Treatment)), 
+           break.time.by=2, xlab="Hour During Challenge", 
+           ylab="Probability of Survival", 
+           legend.title="",
+           font.x=c(axis.title.sz), font.y=c(axis.title.sz),
+           font.tickslab=c(axis.txt.sz), font.legend=c(leg.txt.sz+1))+
+  annotate("text", x=71, y=0.25, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[2])+
+  annotate("text", x=71, y=0.85, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3])+
+  annotate("text", x=71, y=0.6, label="AB", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[4])+
+  annotate("text", x=71, y=0.75, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[5]); Onset_cox.20.plot
+
+```
+Significance levels are based on emmeans pairwise comparisons between each Treatment. 
+
+
+# Figures
+
+### Figure 2 Retention of symbionts and chlorophyll
+```{r}
+##Prepare for Panel
+Tol_Sym_Treat.plot<-Tol_Sym_Treat.plot + theme(legend.position="none")
+Tol_Chl_Treat.plot<-Tol_Chl_Treat.plot + theme(legend.position="none")
+
+##Create Panels
+Tolerance_TC_fig<-plot_grid(Tol_Sym_Treat.plot, Tol_Chl_Treat.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=1, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/Fig2_Retention_Challenge.png", plot=Tolerance_TC_fig, dpi=300, width=10, height=5, units="in")
+
+```
+
+
+### Figure 3 Tissue Retention and Survival
+```{r}
+##Create Panels
+Survival_TC_fig<-plot_grid(Tissue_Treat_Hour.plot, Onset_cox.plot,
+                            Onset_cox.20.plot,
+                            rel_widths=c(1, 1, 1), rel_heights=c(1, 1, 1), 
+                            ncol=1, nrow=3, byrow=T, labels = c('A', 'B', 'C'), 
+                            label_size=panel.lab.sz, align="v")
+
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/Fig3_Survival_Challenge.png", plot=Survival_TC_fig, dpi=300, width=8, height=15, units="in")
+```
+
+
+### Figure S2 Bleaching Metrics Post-Priming and Recovery
+```{r}
+##Prepare for Panel
+PP_Sym_Treat.plot<- PP_Sym_Treat.plot + theme(legend.position="none")
+PP_Chl_Treat.plot<- PP_Chl_Treat.plot + theme(legend.position="none")
+
+##Create Panels
+Bleaching_RR_RE_fig<-plot_grid(PP_Sym_Treat.plot, PP_Chl_Treat.plot, 
+                               RE_Chl_Treat.plot,
+                               rel_widths=c(.78, .78, 1), rel_heights=c(1, 1, 1), 
+                               ncol=3, nrow=1, byrow=T, labels = c('A', 'B', 'C'), 
+                               label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/FigS2_Bleaching_Priming_Recovery.png", plot=Bleaching_RR_RE_fig, dpi=300, width=18, height=6, units="in")
+```
+
+
+### Figure S3 Bleaching Metrics Thermal Challenge 
+```{r}
+##Prepare for Panel
+TC_Sym_Treat.plot<- TC_Sym_Treat.plot + theme(legend.position="none")
+TC_Chl_Treat.plot<- TC_Chl_Treat.plot + theme(legend.position="none")
+
+##Create Panels
+Bleaching_TC_fig<-plot_grid(TC_Sym_Treat.plot, TC_Chl_Treat.plot,
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=1, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/FigS3_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=12, height=6, units="in")
+
+```
+
+
+# Tables
+

@@ -1,0 +1,63 @@
+---
+title: "Create Gene Counts Matrix"
+author: "Javier Rodriguez Casariego"
+date: "10/12/2023"
+output:
+  html_notebook:
+    toc: yes
+    toc_float: yes
+  html_document:
+    toc: yes
+    df_print: paged
+---
+
+# Setup
+
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("tidyverse")) install.packages("tidyverse")
+
+##Load Packages
+library(tidyverse)
+```
+
+
+
+
+# Organize Gene Counts
+```{r}
+  # STAR quantMode geneCounts output:
+  #column 1: gene ID
+  #column 2: counts for unstranded RNA-seq
+  #column 3: counts for the 1st read strand aligned with RNA (htseq-count option -s yes)
+  #column 4: counts for the 2nd read strand aligned with RNA (htseq-count option -s reverse)
+  
+sampleNames <- list.files(path = "Data/GeneCounts", pattern = "*.ReadsPerGene.out.tab") %>%
+    stringr::str_split_fixed("_", n = 4) %>%
+    tibble::as_tibble() %>%
+    dplyr::mutate(Name = V1) %>%
+    dplyr::select(Name) %>% 
+    purrr::flatten_chr()
+  
+geneIDs <- list.files(path = "Data/GeneCounts", pattern = "*.ReadsPerGene.out.tab", full.names = T)[1] %>% 
+    data.table::fread(select = 1) %>%
+    purrr::flatten_chr()
+  
+countMatrix <- list.files(path = "Data/GeneCounts", pattern = "*.ReadsPerGene.out.tab", full.names = T) %>%
+    purrr::map_dfc(data.table::fread, select = 3, data.table = F) %>%
+    magrittr::set_colnames(sampleNames) %>% 
+    magrittr::set_rownames(geneIDs)
+  
+countMatrix <- countMatrix[-c(1:4),]
+
+##Write out Counts Matrix
+write.table(countMatrix, "Data/TAGcounts_M5.txt", row.names = TRUE)
+
+```
+

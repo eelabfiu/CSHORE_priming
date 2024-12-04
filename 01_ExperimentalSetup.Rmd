@@ -1,0 +1,747 @@
+---
+title: "Experimental Setup of Priming Conditions"
+author: "Serena Hackerott and Harmony Martell"
+date: "07/20/2023"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("viridis")) install.packages("viridis")
+if (!require("scales")) install.packages("scales")
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("lubridate")) install.packages("lubridate")
+if (!require("Rmisc")) install.packages("Rmisc")
+if (!require("png")) install.packages("png")
+if (!require("grid")) install.packages("grid")
+if (!require("mgcv")) install.packages("mgcv")
+if (!require("itsadug")) install.packages("itsadug")
+if (!require("plotrix")) install.packages("plotrix")
+if (!require("tidyr")) install.packages("tidyr")
+
+##Load Packages
+library(viridis) #Color-blind and grey-scale-friendly color palettes
+library(scales) #Required to view color scale options
+library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
+library(lubridate) #Required for date and time formatting
+library(Rmisc) #Required for SummarySE function
+library(png) #Required for reading in png figures
+library(grid) #Required for plotting grids
+library(mgcv) #Required to run GAMM models
+library(itsadug) #Required to plot GAMM models
+library(plotrix) #Required for Standard error function
+library(tidyr) #Required for separate_wider and data organization functions
+
+```
+
+
+### Graphing Parameters
+```{r Graphing Parameters}
+####Colors by Groups
+
+##Treatments
+show_col(viridis_pal(option = "turbo")(25))
+
+Treat.colors.o <- c("#3C3184FF", "#28BBECFF", "#BA1E02FF", "#31F299FF", "#FE9F2FFF")
+#Treatments: Ambient, Naive, Temperature, Nutrients, Combined
+
+Prime.colors.o<-c("#3C3184FF", "#28BBECFF", "#BA1E02FF")
+#Pooled Treatments: Ambient, Naive, Primed
+
+Chal.colors.o<-c("#3BA0FDFF", "#9D1001FF")
+#Challenge Treatments: Control, Heated
+
+##Genotypes
+show_col(viridis_pal(option = "magma")(25))
+Gen.colors.o<-c("#FED799FF", "#FD9B6BFF", "#D8456CFF")
+#Genotypes: Blue, Green, Yellow
+#CRF Codes: AC032, AC062, AC112 
+
+##Phases
+show_col(viridis_pal(option = "turbo")(25))
+Phase.colors.o<-c("#3BA0FDFF", "#FABA39FF", "#3BA0FDFF", "#9D1001FF")
+# Acclimation, Priming, Recovery, Challenge
+
+
+####Set Shapes for Genotypes
+Geno.shapes.o<-c(15, 17, 19)
+#Genotypes: Blue, Green, Yellow
+#CRF Codes: AC032, AC062, AC112 
+
+
+####Plot Feature Sizes
+axis.title.sz=18
+axis.txt.sz=14
+leg.title.sz=15
+leg.txt.sz=12
+levels.sz=7
+sig.sz=5
+panel.lab.sz=25
+point.sz=4
+bar.sz=1
+cap.sz=0.3
+
+```
+
+
+# Experimental Design
+
+### Load and Organize Data
+```{r}
+##Load Data
+Design<-read.csv("Data/CrossPrime_Design.csv", header=TRUE)
+Timepoints<-read.csv("Data/Timepoints.csv", header=TRUE)
+
+##Set factor variables
+Design$Priming<-factor(Design$Priming, ordered=TRUE, levels=c("Ambient", "Naive", "Primed"))
+Design$Phase<-factor(Design$Phase, ordered=TRUE, levels=c("Acclimation", "Priming", "Recovery", "Challenge"))
+
+str(Design)
+
+##Set date and time variables
+Design$Date<-as.Date(Design$Date, format='%m/%d/%Y')
+Design$Date.Time<-ymd_hm(c(paste(as.character(Design$Date), as.character(Design$Time))), tz="US/Eastern")
+
+Timepoints$Date<-as.Date(Timepoints$Date, format='%m/%d/%Y')
+Timepoints$Date.Time<-ymd_hm(c(paste(as.character(Timepoints$Date), as.character(Timepoints$Time))), tz="US/Eastern")
+
+##Offset Stress Levels for Plotting Visibility
+Design$Stress[which(Design$Priming=="Ambient")]<-Design$Stress[which(Design$Priming=="Ambient")]-.2
+Design$Stress[which(Design$Priming=="Naive")]<-Design$Stress[which(Design$Priming=="Naive")]-.1
+
+##Offset Timing for Plotting Visibility
+Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-7]<-
+  Design$Date.Time[which(Design$Priming=="Naive"& Design$Phase=="Challenge")][-7]+(2*60*60)
+
+```
+
+
+### Plot Experimental Phases
+```{r Figure 1A}
+####Plot Experimental Phases
+Priming_Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
+  annotate("rect", xmin=ymd_hm("2022-04-04 0:01"), xmax=ymd_hm("2022-04-08 16:00"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey80")+
+  annotate("rect", xmin=ymd_hm("2022-04-08 17:00"), xmax=ymd_hm("2022-04-16 23:59"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey100")+
+  annotate("rect", xmin=ymd_hm("2022-04-17 1:00"), xmax=ymd_hm("2022-04-24 23:59"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey80")+
+  annotate("rect", xmin=ymd_hm("2022-04-25 1:00"), xmax=ymd_hm("2022-04-27 23:00"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey100")+
+  geom_line(linewidth=bar.sz+2)+
+  scale_color_manual(values = Prime.colors.o)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_blank(), 
+        legend.text=element_text(size=leg.title.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), axis.ticks.y=element_blank(), 
+        legend.position=c(0.5, 0.05), legend.direction = "horizontal")+
+  labs(x="Date", y="Stress Level", color="Priming Treatment Group")+
+  ylim(-1,7.5)+
+  annotate("text", x = ymd_hm("2022-04-06 12:00"), y = 7.5, label = "Acclimation", size=levels.sz)+
+  annotate("text", x = ymd_hm("2022-04-12 23:00"), y = 7.5, label = "Priming", size=levels.sz)+
+  annotate("text", x = ymd_hm("2022-04-20 23:00"), y = 7.5, label = "Recovery", size=levels.sz)+
+  annotate("text", x = ymd_hm("2022-04-26 12:00"), y = 7.5, label = "Challenge", size=levels.sz)+
+  geom_point(data=Timepoints, aes(x=Date.Time,y=c(0.3, 0.3, 0.3, 0.3)),
+             color="grey0", size=point.sz+1, shape=c(19, 19, 15, 19))+
+  annotate("text", x = ymd_hm("2022-04-16 15:00"), y = 0.3, label = "1", size=levels.sz, hjust=1)+
+  annotate("text", x = ymd_hm("2022-04-24 9:00"), y = 0.3, label = "2", size=levels.sz, hjust=1)+
+  annotate("text", x = ymd_hm("2022-04-26 14:00"), y = 0.3, label = "3", size=levels.sz, hjust=0)+
+  annotate("text", x = ymd_hm("2022-04-27 14:00"), y = 0.7, label = "4", size=levels.sz); Priming_Design.plot  
+
+##Save Figure
+ggsave(filename="Figures/01_Design/Experimental_Design.png", plot=Priming_Design.plot, dpi=300, width=12, height=6, units="in")
+
+```
+
+
+### Plot Priming Treatments
+```{r Figure 1A inset}
+##Create a dataframe with the maximum Temperature and Nutrient levels in Priming
+Treat.Levels<-data.frame(Temperature=c(26, 29), Nutrients=c(0, 6))
+
+####Plot four Priming Treatments
+Priming_Treat.plot<-ggplot(data=Treat.Levels, aes(x=Temperature, y=Nutrients))+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz+6), axis.title.y = element_text(size = axis.title.sz+6), 
+        axis.text.x=element_text(size=axis.txt.sz+6, colour="black"), axis.text.y=element_text(size=axis.txt.sz+6, colour="black"))+
+  annotate("rect", xmin=24.5, xmax=27.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[1])+
+  annotate("rect", xmin=27.5, xmax=30.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[3])+
+  annotate("rect", xmin=24.5, xmax=27.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[4])+
+  annotate("rect", xmin=27.5, xmax=30.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[5])+
+  scale_x_continuous(name="Maximum Priming Temperature", breaks=c(26, 29), labels=c("26 \u00B0C", "29 \u00B0C"), limits=c(24.5, 30.5))+
+  scale_y_continuous(name="Ammonium Above Ambient", breaks=c(0, 6), labels=c("+0 \u03BCM", "+6 \u03BCM"), limits=c(-3, 9))+
+  annotate("text", x = 26, y = 0, label = "Ambient", size=levels.sz+4, fontface="bold")+
+  annotate("text", x = 26, y = -1.5, label = "(and Naive)", size=levels.sz+4, fontface="italic")+
+  annotate("text", x = 29, y = 0, label = "Temperature", size=levels.sz+4, fontface="bold")+
+  annotate("text", x = 26, y = 6, label = "Nutrients", size=levels.sz+4, fontface="bold")+
+  annotate("text", x = 29, y = 6, label = "Combined", size=levels.sz+4, fontface="bold"); Priming_Treat.plot  
+
+##Save Figure  
+ggsave(filename="Figures/01_Design/Priming_Treatments.png", plot=Priming_Treat.plot, dpi=300, width=10, height=6, units="in")
+
+```
+
+
+### Plot Experimental Phases and Treatments
+```{r Figure 1A with inset}
+##Read in Priming Treatment Plot
+Priming_Treat.png<-readPNG("Figures/01_Design/Priming_Treatments.png")
+
+####Plot Experimental Phases and Add Inset
+Fig1A_Experimental_Design.plot<-Priming_Design.plot + annotation_custom(rasterGrob(Priming_Treat.png), 
+                                        xmin=ymd_hm("2022-04-08 17:00"), xmax=ymd_hm("2022-04-16 23:59"), 
+                                        ymin=3.25, ymax=7.25); Fig1A_Experimental_Design.plot
+
+
+##Save Figure
+ggsave(filename="Figures/01_Design/Fig1A_Experimental_Design_Treatments.png", plot=Fig1A_Experimental_Design.plot, dpi=300, width=12, height=6, units="in")
+```
+
+
+# Temperature Priming
+
+### Load and Organize Data
+Corals moved from Acclimation to Priming Tanks from 11:30am-1:00pm on April 9, 2022. Temperature control in Priming Tanks started at 11:10am. Cutting all Priming Temperature data to start at 13:00 4/9/2022. Corals moved to Recovery Tanks from 9:20pm-11:20pm on 4/16/2022. Cutting all Priming Temperature data to end at 21:00 4/16/2022. 
+```{r}
+##Load Data
+PrimeTemp<-read.csv("Data/TankTemps.csv", header=TRUE)
+
+##Set Factor variables
+PrimeTemp$Tank<-factor(PrimeTemp$Tank, ordered=TRUE, levels=c("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"))
+
+##Set Date and Time variables
+PrimeTemp$Date<-as.Date(PrimeTemp$Date, format='%m/%d/%Y')
+PrimeTemp$Date.Time<-ymd_hm(c(paste(as.character(PrimeTemp$Date), as.character(PrimeTemp$Time))), tz="US/Eastern")
+
+##Cut by Start and End Date Time of Priming Phase
+#Start: 4/9/2022 13:00
+PrimeTemp<-PrimeTemp[-c(which(PrimeTemp$Date.Time<ymd_hm("2022-04-09 13:00", tz="US/Eastern"))),]
+#End: 4/16/2022 21:00
+PrimeTemp<-PrimeTemp[-c(which(PrimeTemp$Date.Time>ymd_hm("2022-04-16 21:00", tz="US/Eastern"))),]
+
+##Add Priming Treatment by Tank
+PrimeTemp$TreatCode<-"A"
+PrimeTemp$TreatCode[which(PrimeTemp$Tank=="T1" | PrimeTemp$Tank=="T7")]<-"C"
+PrimeTemp$TreatCode[which(PrimeTemp$Tank=="T9" | PrimeTemp$Tank=="T10")]<-"N"
+PrimeTemp$TreatCode[which(PrimeTemp$Tank=="T2" | PrimeTemp$Tank=="T5"| PrimeTemp$Tank=="T12")]<-"T"
+PrimeTemp$TreatCode<-factor(PrimeTemp$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+
+PrimeTemp$Treatment<-"Ambient"
+PrimeTemp$Treatment<-ifelse(PrimeTemp$TreatCode=="T", "Temperature", ifelse(PrimeTemp$TreatCode=="N", "Nutrients", ifelse(PrimeTemp$TreatCode=="C", "Combined", "Ambient")))
+PrimeTemp$Treatment<-factor(PrimeTemp$Treatment, ordered=TRUE, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+
+```
+
+
+Average by 10 minute intervals.
+```{r}
+##Separate Hours and Minutes
+PrimeTemp<- PrimeTemp %>% separate_wider_delim(cols=Time, names=c("Time.h", "Time.m"), delim=":", cols_remove=FALSE)
+
+##Separate Minutes into 10s
+mins <- c(1,1)
+names(mins) <- c("Time.m_10","Time.m_1")
+
+PrimeTemp<- PrimeTemp %>% separate_wider_position(cols=Time.m,  widths=mins, cols_remove=FALSE)
+
+##Average Temperature over 10 Minute Increments
+PrimeTemp10<-aggregate(PrimeTemp$Temp_C, list(PrimeTemp$Tank, PrimeTemp$Date, PrimeTemp$Time.h, PrimeTemp$Time.m_10, PrimeTemp$TreatCode, PrimeTemp$Treatment), mean)
+
+names(PrimeTemp10)<-c("Tank", "Date", "Time.h", "Time.m_10", "TreatCode", "Treatment", "Temp_C")
+
+##Fix Time Variables
+PrimeTemp10$Time.h<-sprintf("%02d", as.numeric(PrimeTemp10$Time.h)) 
+PrimeTemp10$Time.m_10<-paste(PrimeTemp10$Time.m_10, "0", sep="")
+PrimeTemp10$Time<-paste(PrimeTemp10$Time.h, PrimeTemp10$Time.m_10, sep=":")
+
+##Set Date and Time variables
+PrimeTemp10$Date<-as.Date(PrimeTemp10$Date, format='%m/%d/%Y')
+PrimeTemp10$Date.Time<-ymd_hm(c(paste(as.character(PrimeTemp10$Date), as.character(PrimeTemp10$Time))), tz="US/Eastern")
+
+```
+
+
+### Plot Temperature by Tank
+
+#### Ambient Tanks
+```{r}
+PrimeTemp10.plot_A<-ggplot(data=PrimeTemp10[which(PrimeTemp10$TreatCode=="A"),], aes(color=Tank, x=Date.Time, y=Temp_C)) +
+  geom_point(size=point.sz)+
+  geom_line(linewidth=bar.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black")); PrimeTemp10.plot_A
+
+```
+
+
+#### Temperature Tanks
+```{r}
+PrimeTemp10.plot_T<-ggplot(data=PrimeTemp10[which(PrimeTemp10$TreatCode=="T"),], aes(color=Tank, x=Date.Time, y=Temp_C)) +
+  geom_point(size=point.sz)+
+  geom_line(linewidth=bar.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black")); PrimeTemp10.plot_T
+
+```
+
+
+#### Nutrient Tanks
+```{r}
+PrimeTemp10.plot_N<-ggplot(data=PrimeTemp10[which(PrimeTemp10$TreatCode=="N"),], aes(color=Tank, x=Date.Time, y=Temp_C)) +
+  geom_point(size=point.sz)+
+  geom_line(linewidth=bar.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black")); PrimeTemp10.plot_N
+
+```
+
+
+#### Combined Tanks
+```{r}
+PrimeTemp10.plot_C<-ggplot(data=PrimeTemp10[which(PrimeTemp10$TreatCode=="C"),], aes(color=Tank, x=Date.Time, y=Temp_C)) +
+  geom_point(size=point.sz)+
+  geom_line(linewidth=bar.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black")); PrimeTemp10.plot_C
+
+```
+
+
+### Compare Temperature Priming Treatments
+
+#### GAMM model of Temperature Priming
+```{r}
+##Set numeric Date.Time for model
+PrimeTemp10$Date.Time.n<-as.numeric(PrimeTemp10$Date.Time)
+
+##Run GAMM Model
+#Response variable: Temperature (C)
+#Predictor variable across which Temperature will be smoothed: Date.Time
+#Note: Date.Time must be numeric instead of POSIXct for GAMM model
+#Testing if the relationship of Temp~Date.Time varied between Treatments 
+#Note: Treatment is coded in the model twice, alone and within smooth(), because Treatment is an ordered factor with Ambient as the reference
+Temp10.gam<-gam(Temp_C ~ Treatment + s(Date.Time.n, k=10, fx=F) + 
+                 s(Date.Time.n, by=Treatment, k=10, fx=F),
+               data=PrimeTemp10)
+
+##Check model fit
+gam.check(Temp10.gam)
+
+##Model results
+summary(Temp10.gam)
+
+```
+
+
+#### Plot GAM Smooths
+```{r Figure 1B}
+##Plot Model Smooths
+Temp10.GAM.smooths<-plot_smooth(Temp10.gam, view="Date.Time.n", plot_all="Treatment", col=c(Treat.colors.o[c(1,3:5)]))
+
+##Save Plot Data
+Temp10.GAM.plot.data<-data.frame(Temp10.GAM.smooths$fv)
+
+##Set Treatment as Ordered Factor
+Temp10.GAM.plot.data$Treatment<-factor(Temp10.GAM.plot.data$Treatment, ordered=TRUE, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+
+##Convert Date.Time back to as.POSIXct object
+Temp10.GAM.plot.data$Date.Time<-as.POSIXct(Temp10.GAM.plot.data$Date.Time.n)
+
+####Plot Temperature over Priming Phase by Treatment
+Temp10.GAM.plot<-ggplot()+
+    geom_point(data=PrimeTemp10, aes(color=Treatment, x=Date.Time, y=Temp_C),
+             position=position_dodge(0.2), size=point.sz-3, alpha=0.3)+
+  geom_ribbon(data=Temp10.GAM.plot.data, aes(color=Treatment, fill=Treatment, x=Date.Time, ymin=ll, ymax=ul), alpha=0.5)+
+  geom_line(data=Temp10.GAM.plot.data, linewidth=bar.sz, aes(color=Treatment, x=Date.Time, y=fit)) +
+  scale_colour_manual(values=Treat.colors.o[c(1,3:5)])+
+  scale_fill_manual(values=Treat.colors.o[c(1,3:5)])+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.position=c(.1, .8), legend.direction = "vertical", legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Date", y="Temperature (\u00B0C)")+
+  ylim(23.7, 30.25)+
+  annotate("text", x=ymd_hm("2022-04-09 15:00"), y=24.3, label = "Ambient v. Temperature ***", size=sig.sz, fontface="bold.italic", hjust=0)+
+  annotate("text", x=ymd_hm("2022-04-09 15:00"), y=23.8, label = "Ambient v. Combined ***", size=sig.sz, fontface="bold.italic", hjust=0); Temp10.GAM.plot
+
+
+##Save smooths figure
+ggsave(filename="Figures/01_Design/Temp_10min_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
+
+```
+
+### Summary Statistics
+
+```{r}
+
+```
+
+
+# Nutrient Priming
+
+### Load and Organize Data
+```{r}
+##Load Data
+Amm<-read.csv("Data/NH4.csv", header=TRUE)
+
+##Set Factor Variables
+names(Amm)
+
+Amm$Treatment<-factor(Amm$Treatment, ordered=TRUE, levels=c("Ambient", "Nutrients", "Combined"))
+Amm$TreatCode<-factor(Amm$TreatCode, ordered=TRUE, levels=c("A", "N", "C"))
+Amm$Priming<-factor(Amm$Priming, ordered=TRUE, levels=c("Ambient", "Primed"))
+
+str(Amm)
+
+##Add Sample Set Variables by Treatment or Nutrient Priming
+Amm$Set.t<-paste(Amm$PrimingDay, Amm$TreatCode, sep="_")
+Amm$Set.p<-paste(Amm$PrimingDay, Amm$Priming, sep="_")
+
+##Set date and time variables
+Amm$Date<-as.Date(Amm$Date, format='%m/%d/%Y')
+Amm$Date.Time<-ymd_hm(c(paste(as.character(Amm$Date), as.character(Amm$Time))), tz="US/Eastern")
+
+##Check for outliers
+ggplot(Amm, aes(x=Set.t, y=NH4_uM)) + 
+  geom_boxplot(alpha=0.5, shape=2, outlier.shape = NA)+
+  geom_jitter(shape=16, position=position_jitter(0.1))+
+  theme(axis.text.x = element_text(angle = 90))
+
+ggplot(Amm, aes(x=Set.p, y=NH4_uM)) + 
+  geom_boxplot(alpha=0.5, shape=2, outlier.shape = NA)+
+  geom_jitter(shape=16, position=position_jitter(0.1))+
+  theme(axis.text.x = element_text(angle = 90))
+
+##Remove one outlier measurement
+Amm.o<-Amm[-c(which(Amm$NH4_uM>7.5)),]
+
+```
+Removed one outlier measurement above 7.5uM NH4.
+
+
+### Compare Nutrient Priming Treatments
+
+#### GAMM model of Nutrient Priming
+```{r}
+##Set numeric Date.Time for model
+Amm.o$Date.Time.n<-as.numeric(Amm.o$Date.Time)
+
+##Run GAMM Model
+#Response variable: Ammonium concentration (NH4)
+#Predictor variable across which NH4 will be smoothed: Priming Day
+#Testing if the relationship of NH4~PrimingDay varied between Treatments 
+#Note: Treatment is coded in the model twice, alone and within smooth(), because Treatment is an ordered factor with Ambient as the reference
+NH4.gam<-gam(NH4_uM ~ Treatment + s(Date.Time.n, k=4, fx=F) + 
+                 s(Date.Time.n, by=Treatment, k=4, fx=F),
+               data=Amm.o)
+
+##Check model fit
+gam.check(NH4.gam)
+
+##Model results
+summary(NH4.gam)
+
+```
+The Reference smooth for Ambient is significantly different than zero (p = 0.02694). This indicates that NH4 varied over time in the Ambient (control) treatment.
+
+The Difference smooth of Nutrients is significantly different than zero (p =  0.00476). This indicates that the variation of NH4 over time was different in the Nutrient treatment compared to the variation over time within the Ambient treatment.
+
+The Difference smooth of Combined is significantly different than zero (p =  6.26e-05). This indicates that the variation of NH4 over time was different in the Combined treatment compared to the variation over time within the Ambient treatment.
+
+#### Plot GAM Smooths
+```{r Figure 1C}
+##Plot Model Smooths
+Amm.GAM.smooths<-plot_smooth(NH4.gam, view="Date.Time.n", plot_all="Treatment", col=c(Treat.colors.o[c(1,4,5)]))
+
+##Save Plot Data
+Amm.GAM.plot.data<-data.frame(Amm.GAM.smooths$fv)
+
+##Set Treatment as Ordered Factor
+Amm.GAM.plot.data$Treatment<-factor(Amm.GAM.plot.data$Treatment, ordered=TRUE, levels=c("Ambient", "Nutrients", "Combined"))
+
+##Convert Date.Time back to as.POSIXct object
+Amm.GAM.plot.data$Date.Time<-as.POSIXct(Amm.GAM.plot.data$Date.Time.n)
+
+####Plot NH4 over Priming Phase by Treatment
+Amm.GAM.plot<-ggplot()+
+  geom_ribbon(data=Amm.GAM.plot.data, aes(color=Treatment, fill=Treatment, x=Date.Time, ymin=ll, ymax=ul), alpha=0.3)+
+  geom_line(data=Amm.GAM.plot.data, linewidth=bar.sz, aes(color=Treatment, x=Date.Time, y=fit)) +
+  geom_point(data=Amm.o, aes(color=Treatment, x=Date.Time, y=NH4_uM),
+             position=position_dodge(0.2), size=point.sz)+
+  scale_colour_manual(values=Treat.colors.o[c(1,4:5)])+
+  scale_fill_manual(values=Treat.colors.o[c(1,4:5)])+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.position=c(.8, .8), legend.direction = "vertical", legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Date", y="Ammonium (\u03BCM)")+
+  ylim(-1, 6)+
+  xlim(c(ymd_hm("2022-04-09 16:00"), ymd_hm("2022-04-17 10:00")))+
+  annotate("text", x=ymd_hm("2022-04-09 19:00"), y=-0.5, label = "Ambient v. Nutrients **", size=sig.sz, fontface="bold.italic", hjust=0)+
+  annotate("text", x=ymd_hm("2022-04-09 19:00"), y=-1, label = "Ambient v. Combined ***", size=sig.sz, fontface="bold.italic", hjust=0); Amm.GAM.plot
+
+
+##Save smooths figure
+ggsave(filename="Figures/01_Design/Fig1C_NH4_GAM.png", plot=Amm.GAM.plot, dpi=300, width=6, height=4, units="in")
+
+```
+
+
+### Summary Statistics
+
+#### Ambient
+```{r}
+##Average
+mean(Amm.o$NH4_uM[which(Amm.o$Priming=="Ambient")])
+
+##Standard Error
+std.error(Amm.o$NH4_uM[which(Amm.o$Priming=="Ambient")])
+
+```
+
+
+#### Enriched
+```{r}
+#### Add Stage of Enrichment by Date
+Amm.o$Stage<-"Max"
+Amm.o$Stage[which(Amm.o$Date.Time<ymd_hm("2022-04-10 18:00", tz="US/Eastern"))]<-"RampUp"
+Amm.o$Stage[which(Amm.o$Date.Time>ymd_hm("2022-04-13 18:00", tz="US/Eastern"))]<-"RampDown"
+
+##Average
+mean(Amm.o$NH4_uM[which(Amm.o$Priming=="Primed" & Amm.o$Stage=="Max")])
+
+##Standard Error
+std.error(Amm.o$NH4_uM[which(Amm.o$Priming=="Primed" & Amm.o$Stage=="Max")])
+
+```
+
+#### Ramp Up
+```{r}
+##Subset First Day of Max
+Amm.Up<-Amm.o[which(Amm.o$Priming=="Primed" & Amm.o$Date.Time==ymd_hm("2022-04-10 18:00", tz="US/Eastern")),]
+
+##Ambient as Starting Value
+Amm.Up$Start<-mean(Amm.o$NH4_uM[which(Amm.o$Priming=="Ambient" & Amm.o$Date.Time==ymd_hm("2022-04-09 18:00", tz="US/Eastern"))])
+
+##Rate of Increase
+Amm.Up$Rate<-(Amm.Up$NH4_uM-Amm.Up$Start)/1
+
+##Average
+mean(Amm.Up$Rate)
+
+##Standard Error
+std.error(Amm.Up$Rate)
+
+```
+
+
+#### Ramp Down
+```{r}
+##Subset Last Day of Max
+Amm.Down<-Amm.o[which(Amm.o$Priming=="Primed" & Amm.o$Date.Time==ymd_hm("2022-04-13 18:00", tz="US/Eastern")),]
+
+##Ambient as Ending Value
+Amm.Down$End<-mean(Amm.o$NH4_uM[which(Amm.o$Priming=="Ambient" & Amm.o$Date.Time==ymd_hm("2022-04-16 18:00", tz="US/Eastern"))])
+
+##Rate of Increase
+Amm.Down$Rate<-(Amm.Down$NH4_uM-Amm.Down$End)/3
+
+##Average
+mean(Amm.Down$Rate)
+
+##Standard Error
+std.error(Amm.Down$Rate)
+
+```
+
+
+# Thermal Challenge
+
+### Load and Organize Data
+
+Corals moved from Recovery to Challenge Tanks from 11:30am-12:00pm on April 25, 2022. Challenge ramp up started at 1:00pm. Cutting all Challenge Temperature data to start at 12:30 4/25/2022. Final corals sampled at 4/28/2022 at 1:00pm. Cutting all Challenge Temperature data to end at 13:00 4/28/2022. 
+```{r}
+##Load Data
+ChalTemp<-read.csv("Data/TankTemps.csv", header=TRUE)
+
+##Set Factor variables
+ChalTemp$Tank<-factor(ChalTemp$Tank, ordered=TRUE, levels=c("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"))
+
+##Set Date and Time variables
+ChalTemp$Date<-as.Date(ChalTemp$Date, format='%m/%d/%Y')
+ChalTemp$Date.Time<-ymd_hm(c(paste(as.character(ChalTemp$Date), as.character(ChalTemp$Time))), tz="US/Eastern")
+
+##Cut by Start and End Date Time of Priming Phase
+#Start: 4/25/2022 12:30
+ChalTemp<-ChalTemp[-c(which(ChalTemp$Date.Time<ymd_hm("2022-04-25 12:30", tz="US/Eastern"))),]
+#End: 4/28/2022 13:00
+ChalTemp<-ChalTemp[-c(which(ChalTemp$Date.Time>ymd_hm("2022-04-28 13:00", tz="US/Eastern"))),]
+
+##Add Challenge Treatment by Tank
+ChalTemp$ChalTreat<-"H"
+ChalTemp$ChalTreat[which(ChalTemp$Tank=="T2" | ChalTemp$Tank=="T4"| ChalTemp$Tank=="T11")]<-"C"
+ChalTemp$ChalTreat[which(ChalTemp$Tank=="T3")]<-NA
+ChalTemp$ChalTreat<-factor(ChalTemp$ChalTreat, ordered=TRUE, levels=c("C", "H"))
+
+ChalTemp$Challenge<-"Heated"
+ChalTemp$Challenge[which(ChalTemp$ChalTreat=="C")]<-"Control"
+ChalTemp$Challenge<-factor(ChalTemp$Challenge, ordered=TRUE, levels=c("Control", "Heated"))
+
+str(ChalTemp)
+```
+
+
+Average 10 minute intervals.
+```{r}
+##Separate Hours and Minutes
+ChalTemp<- ChalTemp %>% separate_wider_delim(cols=Time, names=c("Time.h", "Time.m"), delim=":", cols_remove=FALSE)
+
+##Separate Minutes into 10s
+mins <- c(1,1)
+names(mins) <- c("Time.m_10","Time.m_1")
+
+ChalTemp<- ChalTemp %>% separate_wider_position(cols=Time.m,  widths=mins, cols_remove=FALSE)
+
+##Average Temperature over 10 Minute Increments
+ChalTemp10<-aggregate(ChalTemp$Temp_C, list(ChalTemp$Tank, ChalTemp$Date, ChalTemp$Time.h, ChalTemp$Time.m_10, ChalTemp$ChalTreat, ChalTemp$Challenge), mean)
+
+names(ChalTemp10)<-c("Tank", "Date", "Time.h", "Time.m_10", "ChalTreat", "Challenge", "Temp_C")
+
+##Fix Time Variables
+ChalTemp10$Time.h<-sprintf("%02d", as.numeric(ChalTemp10$Time.h)) 
+ChalTemp10$Time.m_10<-paste(ChalTemp10$Time.m_10, "0", sep="")
+ChalTemp10$Time<-paste(ChalTemp10$Time.h, ChalTemp10$Time.m_10, sep=":")
+
+##Set Date and Time variables
+ChalTemp10$Date<-as.Date(ChalTemp10$Date, format='%m/%d/%Y')
+ChalTemp10$Date.Time<-ymd_hm(c(paste(as.character(ChalTemp10$Date), as.character(ChalTemp10$Time))), tz="US/Eastern")
+
+##Temporary fix of Tank 2 and Tank 6 mixup
+ChalTemp10$Tank.f<-as.character(ChalTemp10$Tank)
+ChalTemp10$Tank.f[which(ChalTemp10$Tank.f=="T2")]<-"T6.f"
+ChalTemp10$Tank.f[which(ChalTemp10$Tank.f=="T6")]<-"T2"
+ChalTemp10$Tank.f[which(ChalTemp10$Tank.f=="T6.f")]<-"T6"
+ChalTemp10$Tank.f<-factor(ChalTemp10$Tank.f, ordered=TRUE, levels=c("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"))
+
+ChalTemp10$ChalTreat[which(ChalTemp10$Tank.f=="T2")]<-"C"
+ChalTemp10$ChalTreat[which(ChalTemp10$Tank.f=="T6")]<-"H"
+ChalTemp10$Challenge[which(ChalTemp10$Tank.f=="T2")]<-"Control"
+ChalTemp10$Challenge[which(ChalTemp10$Tank.f=="T6")]<-"Heated"
+
+```
+
+
+### Plot Temperature by Tank
+
+#### Control Tanks
+```{r}
+ChalTemp10.plot_C<-ggplot(data=ChalTemp10[which(ChalTemp10$ChalTreat=="C"),], aes(color=Tank.f, x=Date.Time, y=Temp_C)) +
+  geom_point(size=point.sz)+
+  geom_line(linewidth=bar.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black")); ChalTemp10.plot_C
+
+```
+
+
+#### Heated Tanks
+```{r}
+ChalTemp10.plot_H<-ggplot(data=ChalTemp10[which(ChalTemp10$ChalTreat=="H"),], aes(color=Tank.f, x=Date.Time, y=Temp_C)) +
+  geom_point(size=point.sz)+
+  geom_line(linewidth=bar.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black")); ChalTemp10.plot_H
+
+```
+
+
+### Compare Thermal Challenge Treatments
+
+#### GAMM model of Temperature Challenge
+```{r}
+##Set numeric Date.Time for model
+ChalTemp10$Date.Time.n<-as.numeric(ChalTemp10$Date.Time)
+
+##Run GAMM Model
+#Response variable: Temperature (C)
+#Predictor variable across which Temperature will be smoothed: Date.Time
+#Note: Date.Time must be numeric instead of POSIXct for GAMM model
+#Testing if the relationship of Temp~Date.Time varied between Challenge Treatments 
+#Note: Challenge Treatment is coded in the model twice, alone and within smooth(), because Challenge Treatment is an ordered factor with Control as the reference
+Chal10.gam<-gam(Temp_C ~ Challenge + s(Date.Time.n, k=10, fx=F) + 
+                 s(Date.Time.n, by=Challenge, k=10, fx=F),
+               data=ChalTemp10)
+
+##Check model fit
+gam.check(Chal10.gam)
+
+##Model results
+summary(Chal10.gam)
+
+```
+
+
+#### Plot GAM Smooths
+```{r Figure 1D}
+##Plot Model Smooths
+Chal10.GAM.smooths<-plot_smooth(Chal10.gam, view="Date.Time.n", plot_all="Challenge", col=c(Chal.colors.o))
+
+##Save Plot Data
+Chal10.GAM.plot.data<-data.frame(Chal10.GAM.smooths$fv)
+
+##Set Treatment as Ordered Factor
+Chal10.GAM.plot.data$Challenge<-factor(Chal10.GAM.plot.data$Challenge, ordered=TRUE, levels=c("Control", "Heated"))
+
+##Convert Date.Time back to as.POSIXct object
+Chal10.GAM.plot.data$Date.Time<-as.POSIXct(Chal10.GAM.plot.data$Date.Time.n)
+
+####Plot Temperature over Thermal Challenge by Challenge Treatment
+Chal10.GAM.plot<-ggplot()+
+    geom_point(data=ChalTemp10, aes(color=Challenge, x=Date.Time, y=Temp_C),
+             position=position_dodge(0.2), size=point.sz-3, alpha=0.3)+
+  geom_ribbon(data=Chal10.GAM.plot.data, aes(color=Challenge, fill=Challenge, x=Date.Time, ymin=ll, ymax=ul), alpha=0.5)+
+  geom_line(data=Chal10.GAM.plot.data, linewidth=bar.sz, aes(color=Challenge, x=Date.Time, y=fit)) +
+  scale_colour_manual(values=Chal.colors.o)+
+  scale_fill_manual(values=Chal.colors.o)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.position=c(.9, .8), legend.direction = "vertical", legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Date", y="Temperature (\u00B0C)")+
+ ylim(24.7, 33.9)+
+  annotate("text", x=ymd_hm("2022-04-25 18:00"), y=24.7, label = "Control v. Heated ***", size=sig.sz, fontface="bold.italic", hjust=0); Chal10.GAM.plot
+
+
+##Save smooths figure
+ggsave(filename="Figures/01_Design/ChalTemp_10min_GAM.png", plot=Chal10.GAM.plot, dpi=300, width=6, height=4, units="in")
+
+```
+
+
+### Summary Statistics
+
+```{r}
+
+```
