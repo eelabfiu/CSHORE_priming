@@ -1,0 +1,82 @@
+---
+title: "Analysis of Gene Expression Throughout Stress Priming"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "12/05/2024"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("topGO")) BiocManager::install("topGO")
+
+##Load Packages
+library(tidyverse) #Required for data organization
+library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
+library(topGO) #Required for GO term enrichment analysis with nonmodel organisms
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+
+### Differential Expression Files
+Load DEG Results data created in 03_GeneExpression.Rmd
+```{r}
+##Post Priming
+load("Outputs/DE_PP.RData")
+
+##Challenge
+load("Outputs/DE_Chal.RData")
+
+```
+
+
+### Annotation Files
+Load GO term annotation created in 03_GeneExpression.Rmd
+```{r}
+##Load data for topGO
+gene2go<-readMappings(file="Outputs/Acer.GO.tab", IDsep=";", sep="\t")
+```
+
+
+### Time Series Files
+Load Time Series meta data created in 03_GeneExpression.Rmd
+```{r}
+TAGmeta_TS<-read.csv("Outputs/TAGmeta_TS.csv", header=TRUE)
+```
+
+
+
+# Functional Enrichment 
+
+
+# Time Series Analysis 
+
+
+# Figures
+
+
+# Tables
