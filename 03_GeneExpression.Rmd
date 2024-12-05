@@ -1,0 +1,47 @@
+---
+title: "Gene Expression Throughout Stress Priming"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "12/05/2024"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+
+
+# Differential Expression
+
+
+# Functional Enrichment 
+
+
+# Time Series Analysis 
+
+
+# Figures
+
+
+# Tables
