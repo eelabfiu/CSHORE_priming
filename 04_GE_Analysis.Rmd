@@ -55,10 +55,10 @@ load("Outputs/DE_Chal.RData")
 
 
 ### Annotation Files
-Load GO term annotation created in 03_GeneExpression.Rmd
+Note: Code for creating GO term annotation file is in GO_Annot.Rmd
 ```{r}
 ##Load data for topGO
-gene2go<-readMappings(file="Outputs/Acer.GO.tab", IDsep=";", sep="\t")
+gene2go<-readMappings(file="Data/ACER_GO.txt", IDsep=";", sep="\t")
 ```
 
 
@@ -71,6 +71,182 @@ TAGmeta_TS<-read.csv("Outputs/TAGmeta_TS.csv", header=TRUE)
 
 
 # Functional Enrichment 
+
+### GO Overrepresentation 
+Fisher's Exact Test for Over-Representation Analysis. Genes of Interest will be identified using the topDiffGenes function based on adjusted p-values < 0.01 (DESeq). 
+
+#### Gene Selection Function
+```{r}
+topDiffGenes <- function(allScore) {
+return(allScore < 0.01)}
+
+```
+
+Setting nodeSize to 10 to remove GO Terms with <10 Annotated Genes 
+```{r}
+GOnode<-10
+```
+
+
+### Post-Priming
+
+#### Gene Rank Lists
+Gene Lists must be named numerical vectors for topGO. For gene set enrichment analysis (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For over-representation analysis with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above. More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
+
+```{r}
+##Dataframe of DESeq Results of all Genes
+DES_PP_res<-DE_PP %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,contrast, gene, log2FoldChange, padj)
+
+```
+
+
+Create Named Vectors
+```{r}
+##Temperature vs Ambient
+GL_PP_up_TvA<-DES_PP_res$padj[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange > 0)]
+names(GL_PP_up_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange > 0)]
+GL_PP_up_TvA<-na.omit(GL_PP_up_TvA)
+
+GL_PP_down_TvA<-DES_PP_res$padj[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange < 0)]
+names(GL_PP_down_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange < 0)]
+GL_PP_down_TvA<-na.omit(GL_PP_down_TvA)
+
+
+##Combined vs Ambient
+GL_PP_up_CvA<-DES_PP_res$padj[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange > 0)]
+names(GL_PP_up_CvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange > 0)]
+GL_PP_up_CvA<-na.omit(GL_PP_up_CvA)
+
+GL_PP_down_CvA<-DES_PP_res$padj[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange < 0)]
+names(GL_PP_down_CvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange < 0)]
+GL_PP_down_CvA<-na.omit(GL_PP_down_CvA)
+
+```
+
+
+#### topGO Datasets
+Create topGO Datasets, focused on Biological Processes
+```{r}
+##Temperature vs Ambient
+GO_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_TvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_TvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+
+##Combined vs Ambient
+GO_PP_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_CvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_CvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+
+```
+
+
+### Temperature vs Ambient
+
+#### Upregulated Genes
+Fishers Exact test with p<0.01 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_PP_up_TvA_FE <- runTest(GO_PP_up_TvA, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_PP_up_TvA_En<-GenTable(GO_PP_up_TvA, Fisher = GO_PP_up_TvA_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 51)
+GO_PP_up_TvA_En$Fisher<-as.numeric(GO_PP_up_TvA_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_up_TvA_En<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$Fisher<0.01,]
+
+##Fix order of Terms for Plotting
+GO_PP_up_TvA_En$Term<-factor(GO_PP_up_TvA_En$Term, levels = rev(GO_PP_up_TvA_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_up_TvA_En$Contrast<-"Temperature.Ambient"
+GO_PP_up_TvA_En$Timepoint<-"PP"
+GO_PP_up_TvA_En$Expression<-"Induced"
+
+GO_PP_up_TvA_En
+```
+
+
+Plot Results
+```{r}
+GO_PP_up_TvA.plot<-ggplot(GO_PP_up_TvA_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'GO Biological Processes', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_PP_up_TvA.plot
+
+```
+
+
+#### Downregulated Genes
+Fishers Exact test with p<0.01 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_PP_down_TvA_FE <- runTest(GO_PP_down_TvA, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_PP_down_TvA_En<-GenTable(GO_PP_down_TvA, Fisher = GO_PP_down_TvA_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 51)
+GO_PP_down_TvA_En$Fisher<-as.numeric(GO_PP_down_TvA_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_down_TvA_En<-GO_PP_down_TvA_En[GO_PP_down_TvA_En$Fisher<0.01,]
+
+##Fix order of Terms for Plotting
+GO_PP_down_TvA_En$Term<-factor(GO_PP_down_TvA_En$Term, levels = c(GO_PP_down_TvA_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_down_TvA_En$Contrast<-"Temperature.Ambient"
+GO_PP_down_TvA_En$Timepoint<-"PP"
+GO_PP_down_TvA_En$Expression<-"Repressed"
+
+GO_PP_down_TvA_En
+
+```
+
+
+Plot Results
+```{r}
+GO_PP_down_TvA.plot<-ggplot(GO_PP_down_TvA_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'GO Biological Processes', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_PP_down_TvA.plot
+```
+
+
+
+
 
 
 # Time Series Analysis 
