@@ -72,13 +72,17 @@ TAGmeta_TS<-read.csv("Outputs/TAGmeta_TS.csv", header=TRUE)
 
 # Functional Enrichment 
 
-### GO Overrepresentation 
-Fisher's Exact Test for Over-Representation Analysis. Genes of Interest will be identified using the topDiffGenes function based on adjusted p-values < 0.01 (DESeq). 
+### Gene Ontology 
 
 #### Gene Selection Function
+Fisher's Exact Test for Over-Representation Analysis. Genes of Interest will be identified using the topDiffGenes function based on adjusted p-values < 0.01 (DESeq) or with the sigDiffGenes function (for p-values < 0.05: specifically to compare Naive and Primed responses to the Thermal Challenge). 
 ```{r}
 topDiffGenes <- function(allScore) {
 return(allScore < 0.01)}
+
+
+sigDiffGenes <- function(allScore) {
+return(allScore < 0.05)}
 
 ```
 
@@ -91,7 +95,7 @@ GOnode<-10
 ### Post-Priming
 
 #### Gene Rank Lists
-Gene Lists must be named numerical vectors for topGO. For gene set enrichment analysis (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For over-representation analysis with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above. More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
+Gene Lists must be named numerical vectors for topGO. For over-representation analysis  (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For gene set enrichment analysis with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above. More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
 
 ```{r}
 ##Dataframe of DESeq Results of all Genes
@@ -146,40 +150,55 @@ GO_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP
 ### Temperature vs Ambient
 
 #### Upregulated Genes
-Fishers Exact test with p<0.01 to identify significant terms.
+Performing Gene Set Enrichment (Fisher's Exact test, selecting significant genes with p<0.01) and Over-Representation Analysis (Kolmogorov-Smirnov test). Retaining GO terms significant for either test at p < 0.01 and plotting results separately.
 ```{r}
-##Fishers Exact Test
+##Fishers Exact Test with p<0.01 to identify significant terms
 GO_PP_up_TvA_FE <- runTest(GO_PP_up_TvA, algorithm="elim", statistic="fisher")
 
+##Rank-based Kolmogorov-Smirnov test
+GO_PP_up_TvA_KS <- runTest(GO_PP_up_TvA, algorithm="elim", statistic="ks")
+
 ##Table of Results
-GO_PP_up_TvA_En<-GenTable(GO_PP_up_TvA, Fisher = GO_PP_up_TvA_FE,
-  orderBy = "Fisher",  topNodes = 100, numChar = 51)
+GO_PP_up_TvA_En<-GenTable(GO_PP_up_TvA, Fisher = GO_PP_up_TvA_FE, KS = GO_PP_up_TvA_KS,
+  orderBy = "Fisher", topNodes = 979, numChar = 51)
 GO_PP_up_TvA_En$Fisher<-as.numeric(GO_PP_up_TvA_En$Fisher)
-
-##Filter for Significant Terms
-GO_PP_up_TvA_En<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$Fisher<0.01,]
-
-##Fix order of Terms for Plotting
-GO_PP_up_TvA_En$Term<-factor(GO_PP_up_TvA_En$Term, levels = rev(GO_PP_up_TvA_En$Term))
+GO_PP_up_TvA_En$KS<-as.numeric(GO_PP_up_TvA_En$KS)
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_up_TvA_En$Contrast<-"Temperature.Ambient"
 GO_PP_up_TvA_En$Timepoint<-"PP"
 GO_PP_up_TvA_En$Expression<-"Induced"
 
-GO_PP_up_TvA_En
+##Filter for Significant Terms
+GO_PP_up_TvA_En_FE<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$Fisher<0.01,]
+GO_PP_up_TvA_En_KS<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$KS<0.01,]
+
+##Fix order of Terms for Plotting
+GO_PP_up_TvA_En_FE$Term<-factor(GO_PP_up_TvA_En_FE$Term, levels = rev(GO_PP_up_TvA_En_FE$Term))
+
+GO_PP_up_TvA_En_KS<-GO_PP_up_TvA_En_KS[order(GO_PP_up_TvA_En_KS$KS),]
+GO_PP_up_TvA_En_KS$Term<-factor(GO_PP_up_TvA_En_KS$Term, levels = rev(GO_PP_up_TvA_En_KS$Term))
+
+GO_PP_up_TvA_En_FE
+GO_PP_up_TvA_En_KS
 ```
 
 
-Plot Results
+Plot Terms (GSE)
 ```{r}
-GO_PP_up_TvA.plot<-ggplot(GO_PP_up_TvA_En,
+showSigOfNodes(GO_PP_up_TvA, score(GO_PP_up_TvA_FE), firstSigNodes = 5, useInfo = 'all')
+```
+
+
+Plot GSE Results
+```{r}
+GO_PP_up_TvA_FE.plot<-ggplot(GO_PP_up_TvA_En_FE,
   aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
   expand_limits(y = 1.5) + ylim(1,5.25)+
   geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
   geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
    xlab('') + ylab('Enrichment score') +
-  labs(title = 'Temperature vs Ambient', subtitle = 'GO Biological Processes', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'Post-Priming Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
    theme_bw() +
   theme(legend.position = 'right',legend.background = element_rect(),
     plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
@@ -190,47 +209,83 @@ GO_PP_up_TvA.plot<-ggplot(GO_PP_up_TvA_En,
     axis.title.x = element_text(size = axis.title.sz,  colour="black"),
     axis.title.y = element_text(size = axis.title.sz,  colour="black"),
     axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
-  coord_flip();GO_PP_up_TvA.plot
+  coord_flip();GO_PP_up_TvA_FE.plot
+
+```
+
+
+Plot O-R Results
+```{r}
+GO_PP_up_TvA_KS.plot<-ggplot(GO_PP_up_TvA_En_KS,
+  aes(x = Term, y = -log10(KS), size = -log10(KS), fill = -log10(KS)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'Post-Priming Upregulated (O-R)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_PP_up_TvA_KS.plot
 
 ```
 
 
 #### Downregulated Genes
-Fishers Exact test with p<0.01 to identify significant terms.
 ```{r}
-##Fishers Exact Test
+##Fishers Exact Test with p<0.01 to identify significant terms
 GO_PP_down_TvA_FE <- runTest(GO_PP_down_TvA, algorithm="elim", statistic="fisher")
 
+##Rank-based Kolmogorov-Smirnov test
+GO_PP_down_TvA_KS <- runTest(GO_PP_down_TvA, algorithm="elim", statistic="ks")
+
 ##Table of Results
-GO_PP_down_TvA_En<-GenTable(GO_PP_down_TvA, Fisher = GO_PP_down_TvA_FE,
-  orderBy = "Fisher",  topNodes = 100, numChar = 51)
+GO_PP_down_TvA_En<-GenTable(GO_PP_down_TvA, Fisher = GO_PP_down_TvA_FE, KS = GO_PP_down_TvA_KS, orderBy = "Fisher", topNodes = 1145, numChar = 51)
 GO_PP_down_TvA_En$Fisher<-as.numeric(GO_PP_down_TvA_En$Fisher)
-
-##Filter for Significant Terms
-GO_PP_down_TvA_En<-GO_PP_down_TvA_En[GO_PP_down_TvA_En$Fisher<0.01,]
-
-##Fix order of Terms for Plotting
-GO_PP_down_TvA_En$Term<-factor(GO_PP_down_TvA_En$Term, levels = c(GO_PP_down_TvA_En$Term))
+GO_PP_down_TvA_En$KS<-as.numeric(GO_PP_down_TvA_En$KS)
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_down_TvA_En$Contrast<-"Temperature.Ambient"
 GO_PP_down_TvA_En$Timepoint<-"PP"
 GO_PP_down_TvA_En$Expression<-"Repressed"
 
-GO_PP_down_TvA_En
+##Filter for Significant Terms
+GO_PP_down_TvA_En_FE<-GO_PP_down_TvA_En[GO_PP_down_TvA_En$Fisher<0.01,]
+GO_PP_down_TvA_En_KS<-GO_PP_down_TvA_En[GO_PP_down_TvA_En$KS<0.01,]
 
+##Fix order of Terms for Plotting
+GO_PP_down_TvA_En_FE$Term<-factor(GO_PP_down_TvA_En_FE$Term, levels = c(GO_PP_down_TvA_En_FE$Term))
+
+GO_PP_down_TvA_En_KS<-GO_PP_down_TvA_En_KS[order(GO_PP_down_TvA_En_KS$KS),]
+GO_PP_down_TvA_En_KS$Term<-factor(GO_PP_down_TvA_En_KS$Term, levels = c(GO_PP_down_TvA_En_KS$Term))
+
+GO_PP_down_TvA_En_FE
+GO_PP_down_TvA_En_KS
 ```
 
 
-Plot Results
+Plot Terms (GSE)
 ```{r}
-GO_PP_down_TvA.plot<-ggplot(GO_PP_down_TvA_En,
+showSigOfNodes(GO_PP_down_TvA, score(GO_PP_down_TvA_FE), firstSigNodes = 20, useInfo = 'all')
+```
+
+
+Plot GSE Results
+```{r}
+GO_PP_down_TvA_FE.plot<-ggplot(GO_PP_down_TvA_En_FE,
   aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
   expand_limits(y = 1.5) + ylim(1,5.25)+
   geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
   geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
    xlab('') + ylab('Enrichment score') +
-  labs(title = 'Temperature vs Ambient', subtitle = 'GO Biological Processes', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'Post-Priming Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
    theme_bw() +
   theme(legend.position = 'right',legend.background = element_rect(),
     plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
@@ -241,67 +296,299 @@ GO_PP_down_TvA.plot<-ggplot(GO_PP_down_TvA_En,
     axis.title.x = element_text(size = axis.title.sz,  colour="black"),
     axis.title.y = element_text(size = axis.title.sz,  colour="black"),
     axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
-  coord_flip();GO_PP_down_TvA.plot
+  coord_flip();GO_PP_down_TvA_FE.plot
+```
+
+
+Plot O-R Results
+```{r}
+GO_PP_down_TvA_KS.plot<-ggplot(GO_PP_down_TvA_En_KS,
+  aes(x = Term, y = -log10(KS), size = -log10(KS), fill = -log10(KS)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'Post-Priming Downregulated (O-R)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_PP_down_TvA_KS.plot
+```
+
+
+
+### Combined vs Ambient
+
+#### Upregulated Genes
+Focusing on Gene Set Enrichment (Fisher's Exact test, selecting significant genes with p<0.01). Retaining GO terms significant for either test at p < 0.01.
+```{r}
+##Fishers Exact Test with p<0.01 to identify significant terms
+GO_PP_up_CvA_FE <- runTest(GO_PP_up_CvA, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_PP_up_CvA_En<-GenTable(GO_PP_up_CvA, Fisher = GO_PP_up_CvA_FE,
+  orderBy = "Fisher", topNodes = 422, numChar = 51)
+GO_PP_up_CvA_En$Fisher<-as.numeric(GO_PP_up_CvA_En$Fisher)
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_up_CvA_En$Contrast<-"Combined.Ambient"
+GO_PP_up_CvA_En$Timepoint<-"PP"
+GO_PP_up_CvA_En$Expression<-"Induced"
+
+##Filter for Significant Terms
+GO_PP_up_CvA_En_FE<-GO_PP_up_CvA_En[GO_PP_up_CvA_En$Fisher<0.01,]
+
+##Fix order of Terms for Plotting
+GO_PP_up_CvA_En_FE$Term<-factor(GO_PP_up_CvA_En_FE$Term, levels = rev(GO_PP_up_CvA_En_FE$Term))
+
+GO_PP_up_CvA_En_FE
+```
+
+
+Plot Terms (GSE)
+```{r}
+showSigOfNodes(GO_PP_up_CvA, score(GO_PP_up_CvA_FE), firstSigNodes = 9, useInfo = 'all')
+```
+
+
+Plot GSE Results
+```{r}
+GO_PP_up_CvA_FE.plot<-ggplot(GO_PP_up_CvA_En_FE,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Combined vs Ambient', subtitle = 'Post-Priming Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_PP_up_CvA_FE.plot
+
+```
+
+
+#### Downregulated Genes
+```{r}
+##Fishers Exact Test with p<0.01 to identify significant terms
+GO_PP_down_CvA_FE <- runTest(GO_PP_down_CvA, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_PP_down_CvA_En<-GenTable(GO_PP_down_CvA, Fisher = GO_PP_down_CvA_FE, orderBy = "Fisher", topNodes = 535, numChar = 51)
+GO_PP_down_CvA_En$Fisher<-as.numeric(GO_PP_down_CvA_En$Fisher)
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_down_CvA_En$Contrast<-"Combined.Ambient"
+GO_PP_down_CvA_En$Timepoint<-"PP"
+GO_PP_down_CvA_En$Expression<-"Repressed"
+
+##Filter for Significant Terms
+GO_PP_down_CvA_En_FE<-GO_PP_down_CvA_En[GO_PP_down_CvA_En$Fisher<0.01,]
+
+##Fix order of Terms for Plotting
+GO_PP_down_CvA_En_FE$Term<-factor(GO_PP_down_CvA_En_FE$Term, levels = c(GO_PP_down_CvA_En_FE$Term))
+
+GO_PP_down_CvA_En_FE
+```
+
+
+Plot Terms (GSE)
+```{r}
+showSigOfNodes(GO_PP_down_CvA, score(GO_PP_down_CvA_FE), firstSigNodes = 21, useInfo = 'all')
+```
+
+
+Plot GSE Results
+```{r}
+GO_PP_down_CvA_FE.plot<-ggplot(GO_PP_down_CvA_En_FE,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Combined vs Ambient', subtitle = 'Post-Priming Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_PP_down_CvA_FE.plot
 ```
 
 
 ### Challenge
 
 #### Gene Rank Lists
-Gene Lists must be named numerical vectors for topGO. For gene set enrichment analysis (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For over-representation analysis with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above. More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
+Creating Gene Lists for each timepoint. For GSEA (Fisher's Exact test) and the Temperature and Naive contrast, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in sigDiffGenes function above (p < 0.05).
 
 ```{r}
 ##Dataframe of DESeq Results of all Genes
 DES_Chal_res<-DE_Chal %>%
   unnest(genes) %>%
   mutate(contrast = paste(num, den, sep = ".")) %>%
-  dplyr::select(.,contrast, gene, log2FoldChange, padj)
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, padj)
 
 ```
 
 
-Create Named Vectors
+Temperature vs Naive
 ```{r}
-##Temperature vs Naive
-GL_Chal_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
-names(GL_Chal_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+## All Timepoints
+GL_Chal_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_Chal_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
 GL_Chal_up_TvV<-na.omit(GL_Chal_up_TvV)
 
-GL_Chal_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
-names(GL_Chal_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_Chal_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_Chal_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
 GL_Chal_down_TvV<-na.omit(GL_Chal_down_TvV)
 
+
+##C1
+GL_C1_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C1_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+GL_C1_up_TvV<-na.omit(GL_C1_up_TvV)
+
+GL_C1_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C1_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_C1_down_TvV<-na.omit(GL_C1_down_TvV)
+
+
+##C2
+GL_C2_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C2_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+GL_C2_up_TvV<-na.omit(GL_C2_up_TvV)
+
+GL_C2_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C2_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_C2_down_TvV<-na.omit(GL_C2_down_TvV)
+
+
+##C3
+GL_C3_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C3_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+GL_C3_up_TvV<-na.omit(GL_C3_up_TvV)
+
+GL_C3_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C3_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_C3_down_TvV<-na.omit(GL_C3_down_TvV)
+
+
+##C4
+GL_C4_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C4_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+GL_C4_up_TvV<-na.omit(GL_C4_up_TvV)
+
+GL_C4_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C4_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_C4_down_TvV<-na.omit(GL_C4_down_TvV)
+
+
+##C5
+GL_C5_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C5_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+GL_C5_up_TvV<-na.omit(GL_C5_up_TvV)
+
+GL_C5_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C5_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_C5_down_TvV<-na.omit(GL_C5_down_TvV)
+
+
+##C6
+GL_C6_up_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C6_up_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange > 0)]
+GL_C6_up_TvV<-na.omit(GL_C6_up_TvV)
+
+GL_C6_down_TvV<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C6_down_TvV)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Naive" & DES_Chal_res$log2FoldChange < 0)]
+GL_C6_down_TvV<-na.omit(GL_C6_down_TvV)
 
 ```
 
 
 
 #### topGO Datasets
-Create topGO Datasets, focused on Biological Processes
+Create topGO Datasets, focused on Biological Processes. 
 ```{r}
-##Temperature vs Naive
-GO_Chal_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_up_TvV, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+##All Challenge
+GO_Chal_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
 
-GO_Chal_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_down_TvV, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+GO_Chal_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C1
+GO_C1_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C1_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C1_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C1_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C2
+GO_C2_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C2_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C2_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C2_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C3
+GO_C3_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C3_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C3_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C3_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C4
+GO_C4_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C4_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C4_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C4_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C5
+GO_C5_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C5_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C5_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C5_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C6
+GO_C6_up_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_up_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C6_down_TvV <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_down_TvV, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
 
 ```
 
 
 ### Temperature vs Naive
+Focusing on GSEA with Fishers Exact test with p<0.05 to identify significant terms.
+
+### All Challenge
 
 #### Upregulated Genes
-Fishers Exact test with p<0.01 to identify significant terms.
 ```{r}
 ##Fishers Exact Test
 GO_Chal_up_TvV_FE <- runTest(GO_Chal_up_TvV, algorithm="elim", statistic="fisher")
 
 ##Table of Results
 GO_Chal_up_TvV_En<-GenTable(GO_Chal_up_TvV, Fisher = GO_Chal_up_TvV_FE,
-  orderBy = "Fisher",  topNodes = 100, numChar = 51)
+  orderBy = "Fisher",  topNodes = 74, numChar = 51)
 GO_Chal_up_TvV_En$Fisher<-as.numeric(GO_Chal_up_TvV_En$Fisher)
 
 ##Filter for Significant Terms
-GO_Chal_up_TvV_En<-GO_Chal_up_TvV_En[GO_Chal_up_TvV_En$Fisher<0.01,]
+GO_Chal_up_TvV_En<-GO_Chal_up_TvV_En[GO_Chal_up_TvV_En$Fisher<0.05,]
 
 ##Fix order of Terms for Plotting
 GO_Chal_up_TvV_En$Term<-factor(GO_Chal_up_TvV_En$Term, levels = rev(GO_Chal_up_TvV_En$Term))
@@ -315,7 +602,13 @@ GO_Chal_up_TvV_En
 ```
 
 
-Plot Results
+Plot Terms
+```{r}
+showSigOfNodes(GO_Chal_up_TvV, score(GO_Chal_up_TvV_FE), firstSigNodes = 9, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
 ```{r}
 GO_Chal_up_TvV.plot<-ggplot(GO_Chal_up_TvV_En,
   aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
@@ -323,7 +616,7 @@ GO_Chal_up_TvV.plot<-ggplot(GO_Chal_up_TvV_En,
   geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
   geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
    xlab('') + ylab('Enrichment score') +
-  labs(title = 'Temperature vs Naive', subtitle = 'GO Biological Processes', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
    theme_bw() +
   theme(legend.position = 'right',legend.background = element_rect(),
     plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
@@ -340,7 +633,7 @@ GO_Chal_up_TvV.plot<-ggplot(GO_Chal_up_TvV_En,
 
 
 #### Downregulated Genes
-Fishers Exact test with p<0.01 to identify significant terms.
+Fishers Exact test with p<0.05 to identify significant terms.
 ```{r}
 ##Fishers Exact Test
 GO_Chal_down_TvV_FE <- runTest(GO_Chal_down_TvV, algorithm="elim", statistic="fisher")
@@ -351,7 +644,7 @@ GO_Chal_down_TvV_En<-GenTable(GO_Chal_down_TvV, Fisher = GO_Chal_down_TvV_FE,
 GO_Chal_down_TvV_En$Fisher<-as.numeric(GO_Chal_down_TvV_En$Fisher)
 
 ##Filter for Significant Terms
-GO_Chal_down_TvV_En<-GO_Chal_down_TvV_En[GO_Chal_down_TvV_En$Fisher<0.01,]
+GO_Chal_down_TvV_En<-GO_Chal_down_TvV_En[GO_Chal_down_TvV_En$Fisher<0.05,]
 
 ##Fix order of Terms for Plotting
 GO_Chal_down_TvV_En$Term<-factor(GO_Chal_down_TvV_En$Term, levels = c(GO_Chal_down_TvV_En$Term))
@@ -366,7 +659,13 @@ GO_Chal_down_TvV_En
 ```
 
 
-Plot Results
+Plot Terms
+```{r}
+showSigOfNodes(GO_Chal_down_TvV, score(GO_Chal_down_TvV_FE), firstSigNodes = 20, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
 ```{r}
 GO_Chal_down_TvV.plot<-ggplot(GO_Chal_down_TvV_En,
   aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
@@ -374,7 +673,7 @@ GO_Chal_down_TvV.plot<-ggplot(GO_Chal_down_TvV_En,
   geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
   geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
    xlab('') + ylab('Enrichment score') +
-  labs(title = 'Temperature vs Naive', subtitle = 'GO Biological Processes', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
    theme_bw() +
   theme(legend.position = 'right',legend.background = element_rect(),
     plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
@@ -389,11 +688,784 @@ GO_Chal_down_TvV.plot<-ggplot(GO_Chal_down_TvV_En,
 ```
 
 
+### Challenge C1
+
+#### Upregulated Genes
+```{r}
+##Fishers Exact Test
+GO_C1_up_TvV_FE <- runTest(GO_C1_up_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C1_up_TvV_En<-GenTable(GO_C1_up_TvV, Fisher = GO_C1_up_TvV_FE,
+  orderBy = "Fisher",  topNodes = 49, numChar = 51)
+GO_C1_up_TvV_En$Fisher<-as.numeric(GO_C1_up_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C1_up_TvV_En<-GO_C1_up_TvV_En[GO_C1_up_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C1_up_TvV_En$Term<-factor(GO_C1_up_TvV_En$Term, levels = rev(GO_C1_up_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C1_up_TvV_En$Contrast<-"Temperature.Naive"
+GO_C1_up_TvV_En$Timepoint<-"C1"
+GO_C1_up_TvV_En$Expression<-"Induced"
+
+GO_C1_up_TvV_En
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C1_up_TvV, score(GO_C1_up_TvV_FE), firstSigNodes = 3, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C1_up_TvV.plot<-ggplot(GO_C1_up_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C1 Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C1_up_TvV.plot
+
+```
+
+
+#### Downregulated Genes
+No significantly downregulated DEG at C1
+```{r}
+##Fishers Exact Test
+GO_C1_down_TvV_FE <- runTest(GO_C1_down_TvV, algorithm="elim", statistic="fisher")
+
+```
+
+
+### Challenge C2
+
+#### Upregulated Genes
+```{r}
+##Fishers Exact Test
+GO_C2_up_TvV_FE <- runTest(GO_C2_up_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C2_up_TvV_En<-GenTable(GO_C2_up_TvV, Fisher = GO_C2_up_TvV_FE,
+  orderBy = "Fisher",  topNodes = 227, numChar = 51)
+GO_C2_up_TvV_En$Fisher<-as.numeric(GO_C2_up_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C2_up_TvV_En<-GO_C2_up_TvV_En[GO_C2_up_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C2_up_TvV_En$Term<-factor(GO_C2_up_TvV_En$Term, levels = rev(GO_C2_up_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C2_up_TvV_En$Contrast<-"Temperature.Naive"
+GO_C2_up_TvV_En$Timepoint<-"C2"
+GO_C2_up_TvV_En$Expression<-"Induced"
+
+GO_C2_up_TvV_En
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C2_up_TvV, score(GO_C2_up_TvV_FE), firstSigNodes = 11, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C2_up_TvV.plot<-ggplot(GO_C2_up_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C2 Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C2_up_TvV.plot
+
+```
+
+
+#### Downregulated Genes
+Fishers Exact test with p<0.05 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_C2_down_TvV_FE <- runTest(GO_C2_down_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C2_down_TvV_En<-GenTable(GO_C2_down_TvV, Fisher = GO_C2_down_TvV_FE,
+  orderBy = "Fisher",  topNodes = 103, numChar = 51)
+GO_C2_down_TvV_En$Fisher<-as.numeric(GO_C2_down_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C2_down_TvV_En<-GO_C2_down_TvV_En[GO_C2_down_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C2_down_TvV_En$Term<-factor(GO_C2_down_TvV_En$Term, levels = c(GO_C2_down_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C2_down_TvV_En$Contrast<-"Temperature.Naive"
+GO_C2_down_TvV_En$Timepoint<-"C2"
+GO_C2_down_TvV_En$Expression<-"Repressed"
+
+GO_C2_down_TvV_En
+
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C2_down_TvV, score(GO_C2_down_TvV_FE), firstSigNodes = 9, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C2_down_TvV.plot<-ggplot(GO_C2_down_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C2 Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C2_down_TvV.plot
+```
+
+
+### Challenge C3
+
+#### Upregulated Genes
+```{r}
+##Fishers Exact Test
+GO_C3_up_TvV_FE <- runTest(GO_C3_up_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C3_up_TvV_En<-GenTable(GO_C3_up_TvV, Fisher = GO_C3_up_TvV_FE,
+  orderBy = "Fisher",  topNodes = 459 , numChar = 51)
+GO_C3_up_TvV_En$Fisher<-as.numeric(GO_C3_up_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C3_up_TvV_En<-GO_C3_up_TvV_En[GO_C3_up_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C3_up_TvV_En$Term<-factor(GO_C3_up_TvV_En$Term, levels = rev(GO_C3_up_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C3_up_TvV_En$Contrast<-"Temperature.Naive"
+GO_C3_up_TvV_En$Timepoint<-"C3"
+GO_C3_up_TvV_En$Expression<-"Induced"
+
+GO_C3_up_TvV_En
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C3_up_TvV, score(GO_C3_up_TvV_FE), firstSigNodes = 13, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C3_up_TvV.plot<-ggplot(GO_C3_up_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C3 Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C3_up_TvV.plot
+
+```
+
+
+#### Downregulated Genes
+Fishers Exact test with p<0.05 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_C3_down_TvV_FE <- runTest(GO_C3_down_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C3_down_TvV_En<-GenTable(GO_C3_down_TvV, Fisher = GO_C3_down_TvV_FE,
+  orderBy = "Fisher",  topNodes = 560, numChar = 51)
+GO_C3_down_TvV_En$Fisher<-as.numeric(GO_C3_down_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C3_down_TvV_En<-GO_C3_down_TvV_En[GO_C3_down_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C3_down_TvV_En$Term<-factor(GO_C3_down_TvV_En$Term, levels = c(GO_C3_down_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C3_down_TvV_En$Contrast<-"Temperature.Naive"
+GO_C3_down_TvV_En$Timepoint<-"C3"
+GO_C3_down_TvV_En$Expression<-"Repressed"
+
+GO_C3_down_TvV_En
+
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C3_down_TvV, score(GO_C3_down_TvV_FE), firstSigNodes = 37, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C3_down_TvV.plot<-ggplot(GO_C3_down_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C3 Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C3_down_TvV.plot
+```
+
+
+### Challenge C4
+
+#### Upregulated Genes
+```{r}
+##Fishers Exact Test
+GO_C4_up_TvV_FE <- runTest(GO_C4_up_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C4_up_TvV_En<-GenTable(GO_C4_up_TvV, Fisher = GO_C4_up_TvV_FE,
+  orderBy = "Fisher",  topNodes = 7, numChar = 51)
+GO_C4_up_TvV_En$Fisher<-as.numeric(GO_C4_up_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C4_up_TvV_En<-GO_C4_up_TvV_En[GO_C4_up_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C4_up_TvV_En$Term<-factor(GO_C4_up_TvV_En$Term, levels = rev(GO_C4_up_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C4_up_TvV_En$Contrast<-"Temperature.Naive"
+GO_C4_up_TvV_En$Timepoint<-"C4"
+GO_C4_up_TvV_En$Expression<-"Induced"
+
+GO_C4_up_TvV_En
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C4_up_TvV, score(GO_C4_up_TvV_FE), firstSigNodes = 1, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C4_up_TvV.plot<-ggplot(GO_C4_up_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C4 Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C4_up_TvV.plot
+
+```
+
+
+#### Downregulated Genes
+Fishers Exact test with p<0.05 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_C4_down_TvV_FE <- runTest(GO_C4_down_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C4_down_TvV_En<-GenTable(GO_C4_down_TvV, Fisher = GO_C4_down_TvV_FE,
+  orderBy = "Fisher",  topNodes = 12, numChar = 51)
+GO_C4_down_TvV_En$Fisher<-as.numeric(GO_C4_down_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C4_down_TvV_En<-GO_C4_down_TvV_En[GO_C4_down_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C4_down_TvV_En$Term<-factor(GO_C4_down_TvV_En$Term, levels = c(GO_C4_down_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C4_down_TvV_En$Contrast<-"Temperature.Naive"
+GO_C4_down_TvV_En$Timepoint<-"C4"
+GO_C4_down_TvV_En$Expression<-"Repressed"
+
+GO_C4_down_TvV_En
+
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C4_down_TvV, score(GO_C4_down_TvV_FE), firstSigNodes = 1, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C4_down_TvV.plot<-ggplot(GO_C4_down_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C4 Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C4_down_TvV.plot
+```
+
+
+### Challenge C5
+
+#### Upregulated Genes
+```{r}
+##Fishers Exact Test
+GO_C5_up_TvV_FE <- runTest(GO_C5_up_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C5_up_TvV_En<-GenTable(GO_C5_up_TvV, Fisher = GO_C5_up_TvV_FE,
+  orderBy = "Fisher",  topNodes = 368, numChar = 51)
+GO_C5_up_TvV_En$Fisher<-as.numeric(GO_C5_up_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C5_up_TvV_En<-GO_C5_up_TvV_En[GO_C5_up_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C5_up_TvV_En$Term<-factor(GO_C5_up_TvV_En$Term, levels = rev(GO_C5_up_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C5_up_TvV_En$Contrast<-"Temperature.Naive"
+GO_C5_up_TvV_En$Timepoint<-"C5"
+GO_C5_up_TvV_En$Expression<-"Induced"
+
+GO_C5_up_TvV_En
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C5_up_TvV, score(GO_C5_up_TvV_FE), firstSigNodes = 14, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C5_up_TvV.plot<-ggplot(GO_C5_up_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C5 Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C5_up_TvV.plot
+
+```
+
+
+#### Downregulated Genes
+Fishers Exact test with p<0.05 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_C5_down_TvV_FE <- runTest(GO_C5_down_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C5_down_TvV_En<-GenTable(GO_C5_down_TvV, Fisher = GO_C5_down_TvV_FE,
+  orderBy = "Fisher",  topNodes = 362, numChar = 51)
+GO_C5_down_TvV_En$Fisher<-as.numeric(GO_C5_down_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C5_down_TvV_En<-GO_C5_down_TvV_En[GO_C5_down_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C5_down_TvV_En$Term<-factor(GO_C5_down_TvV_En$Term, levels = c(GO_C5_down_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C5_down_TvV_En$Contrast<-"Temperature.Naive"
+GO_C5_down_TvV_En$Timepoint<-"C5"
+GO_C5_down_TvV_En$Expression<-"Repressed"
+
+GO_C5_down_TvV_En
+
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C5_down_TvV, score(GO_C5_down_TvV_FE), firstSigNodes = 50, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C5_down_TvV.plot<-ggplot(GO_C5_down_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C5 Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C5_down_TvV.plot
+```
+
+
+### Challenge C6
+
+#### Upregulated Genes
+```{r}
+##Fishers Exact Test
+GO_C6_up_TvV_FE <- runTest(GO_C6_up_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C6_up_TvV_En<-GenTable(GO_C6_up_TvV, Fisher = GO_C6_up_TvV_FE,
+  orderBy = "Fisher",  topNodes = 163, numChar = 51)
+GO_C6_up_TvV_En$Fisher<-as.numeric(GO_C6_up_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C6_up_TvV_En<-GO_C6_up_TvV_En[GO_C6_up_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C6_up_TvV_En$Term<-factor(GO_C6_up_TvV_En$Term, levels = rev(GO_C6_up_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C6_up_TvV_En$Contrast<-"Temperature.Naive"
+GO_C6_up_TvV_En$Timepoint<-"C6"
+GO_C6_up_TvV_En$Expression<-"Induced"
+
+GO_C6_up_TvV_En
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C6_up_TvV, score(GO_C6_up_TvV_FE), firstSigNodes = 9, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C6_up_TvV.plot<-ggplot(GO_C6_up_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C6 Upregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C6_up_TvV.plot
+
+```
+
+
+#### Downregulated Genes
+Fishers Exact test with p<0.05 to identify significant terms.
+```{r}
+##Fishers Exact Test
+GO_C6_down_TvV_FE <- runTest(GO_C6_down_TvV, algorithm="elim", statistic="fisher")
+
+##Table of Results
+GO_C6_down_TvV_En<-GenTable(GO_C6_down_TvV, Fisher = GO_C6_down_TvV_FE,
+  orderBy = "Fisher",  topNodes = 322, numChar = 51)
+GO_C6_down_TvV_En$Fisher<-as.numeric(GO_C6_down_TvV_En$Fisher)
+
+##Filter for Significant Terms
+GO_C6_down_TvV_En<-GO_C6_down_TvV_En[GO_C6_down_TvV_En$Fisher<0.05,]
+
+##Fix order of Terms for Plotting
+GO_C6_down_TvV_En$Term<-factor(GO_C6_down_TvV_En$Term, levels = c(GO_C6_down_TvV_En$Term))
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C6_down_TvV_En$Contrast<-"Temperature.Naive"
+GO_C6_down_TvV_En$Timepoint<-"C6"
+GO_C6_down_TvV_En$Expression<-"Repressed"
+
+GO_C6_down_TvV_En
+
+```
+
+
+Plot Terms
+```{r}
+showSigOfNodes(GO_C6_down_TvV, score(GO_C6_down_TvV_FE), firstSigNodes = 24, useInfo = 'all')
+```
+
+
+Plot Enrichment Results
+```{r}
+GO_C6_down_TvV.plot<-ggplot(GO_C6_down_TvV_En,
+  aes(x = Term, y = -log10(Fisher), size = -log10(Fisher), fill = -log10(Fisher)))+
+  expand_limits(y = 1.5) + ylim(1,5.25)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Naive', subtitle = 'Challenge C6 Downregulated (GSE)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+  coord_flip();GO_C6_down_TvV.plot
+```
+
+
 
 # Time Series Analysis 
 
 
 # Figures
+
+### PP Temperature vs Ambient GO
+```{r}
+##Create Panels
+GO_PP_TvA_fig<-plot_grid(GO_PP_up_TvA_FE.plot, GO_PP_down_TvA_FE.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GSEA.png", plot=GO_PP_TvA_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+#### Save KS Results to Compare Only
+```{r}
+##Create Panels
+GO_PP_TvA_KStest_fig<-plot_grid(GO_PP_up_TvA_KS.plot, GO_PP_down_TvA_KS.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_ORepComparison.png", plot=GO_PP_TvA_KStest_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+### PP Combined vs Ambient GO
+```{r}
+##Create Panels
+GO_PP_CvA_fig<-plot_grid(GO_PP_up_CvA_FE.plot, GO_PP_down_CvA_FE.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/PP_Combined_Ambient_GSEA.png", plot=GO_PP_CvA_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+### Challenge Temperature vs Naive GO
+```{r}
+##Create Panels
+GO_Chal_TvV_fig<-plot_grid(GO_Chal_up_TvV.plot, GO_Chal_down_TvV.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_Temperature_Naive_GSEA.png", plot=GO_Chal_TvV_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+#### Challenge C1 Temperature vs Naive GO
+Note: No significantly downregulated genes
+```{r}
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C1_Temperature_Naive_GSEA.png", plot=GO_C1_up_TvV.plot, dpi=300, width=8, height=6, units="in")
+
+```
+
+
+#### Challenge C2 Temperature vs Naive GO
+```{r}
+##Create Panels
+GO_C2_TvV_fig<-plot_grid(GO_C2_up_TvV.plot, GO_C2_down_TvV.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C2_Temperature_Naive_GSEA.png", plot=GO_C2_TvV_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+#### Challenge C3 Temperature vs Naive GO
+```{r}
+##Create Panels
+GO_C3_TvV_fig<-plot_grid(GO_C3_up_TvV.plot, GO_C3_down_TvV.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C3_Temperature_Naive_GSEA.png", plot=GO_C3_TvV_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+#### Challenge C4 Temperature vs Naive GO
+```{r}
+##Create Panels
+GO_C4_TvV_fig<-plot_grid(GO_C4_up_TvV.plot, GO_C4_down_TvV.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C4_Temperature_Naive_GSEA.png", plot=GO_C4_TvV_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+#### Challenge C5 Temperature vs Naive GO
+```{r}
+##Create Panels
+GO_C5_TvV_fig<-plot_grid(GO_C5_up_TvV.plot, GO_C5_down_TvV.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C5_Temperature_Naive_GSEA.png", plot=GO_C5_TvV_fig, dpi=300, width=8, height=12, units="in")
+
+```
+
+
+Save Downregulated with larger height
+```{r}
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C5_Temperature_Naive_GSEA_down.png", plot=GO_C5_down_TvV.plot, dpi=300, width=8, height=13, units="in")
+
+```
+
+
+#### Challenge C6 Temperature vs Naive GO
+```{r}
+##Create Panels
+GO_C6_TvV_fig<-plot_grid(GO_C6_up_TvV.plot, GO_C6_down_TvV.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Chal_C6_Temperature_Naive_GSEA.png", plot=GO_C6_TvV_fig, dpi=300, width=8, height=12, units="in")
+
+```
 
 
 # Tables
