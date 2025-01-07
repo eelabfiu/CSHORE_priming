@@ -1,0 +1,69 @@
+---
+title: "Create GO Annotation File"
+author: "Serena Hackerott"
+date: "12/5/2023"
+output:
+  html_notebook:
+    toc: yes
+    toc_float: yes
+  html_document:
+    toc: yes
+    df_print: paged
+---
+
+# Setup
+
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("stringr")) install.packages("stringr")
+if (!require("stringi")) install.packages("stringi")
+
+##Load Packages
+library(stringr)
+library(stringi)
+
+```
+
+
+### Load Annotation Data
+Load Acervicornis.annotations.proteinfer file downloaded from the [repository for Locatelli et al., 2023](https://github.com/mistergroot/apal_acer_genomes/tree/main).
+
+Note: Set working directory to that which contains this downloaded file.
+```{r}
+Annot<-read.delim("Acervicornis.annotations.proteinfer.txt", sep="\t")
+```
+
+
+# Extract GO Annotation File
+
+### Extract GO Terms Only
+```{r}
+##Subset Columns of Interest
+Annot.GO<-Annot[,c("GeneID", "GO.Terms")]
+
+##Loop to extract GO terms and combine them into a list separated by ";" with no spaces to TopGO
+Annot.GO.tab<-NULL;
+for (i in 1:nrow(Annot.GO)) {
+  temp<-c(str_extract_all(Annot.GO$GO.Terms[i], "GO:\\w+"))
+  Annot.GO.tab<-rbind(Annot.GO.tab, stri_join(temp[[1]], collapse=";"))
+  }
+
+##Combine with Gene ID
+ACER_GO<-data.frame(GeneID=Annot.GO$GeneID, GO=Annot.GO.tab[,1])
+
+```
+
+
+### Save GO Annotation File 
+```{r}
+##Save as Tab Delim File
+write.table(ACER_GO, "ACER_GO.txt", sep="\t", row.names=FALSE, col.names=FALSE, quote=FALSE)
+
+```
+
