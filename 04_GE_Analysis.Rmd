@@ -1453,7 +1453,7 @@ GO_PP_TvA_fig<-plot_grid(GO_PP_up_TvA_FE.plot, GO_PP_down_TvA_FE.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO.png", plot=GO_PP_TvA_fig, dpi=300, width=8, height=12, units="in")
+ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO.png", plot=GO_PP_TvA_fig, dpi=300, width=11, height=12, units="in")
 
 ```
 
