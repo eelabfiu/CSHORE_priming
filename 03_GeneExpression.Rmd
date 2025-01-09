@@ -153,7 +153,7 @@ ggsave(filename="Figures/03_GeneExp/FigS4_TagSeq_Stats.png", plot=countfig, dpi=
 ```
 
 
-# Differential Expression
+# Expression Datasets
 
 ### Run Initial DESeq
 Checking for batch effects across plates.
@@ -174,21 +174,27 @@ Low technical variation between plates (0.3-3%) so Plate can be removed from the
 
 ### Subset Datasets
 
+
+#### Filter Genes
+Filtering out Genes with less than 10 counts in Minimum number of Samples 
+Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Genotype)
+
+```{r}
+Genes_Keep <- rowSums(counts(TAGdds) > 10 ) >= 3
+table(Genes_Keep)
+
+##Filter CountsList by Keep
+TAGdds<-TAGdds[Genes_Keep,]
+```
+
+
 #### Post Priming
 ```{r}
-##Filter TAGdds to retain Post Priming Timepoint
+##Subset TAGdds to retain Post Priming Timepoint
 DDS_PP<-TAGdds[,colData(TAGdds)$Timepoint=="PP"]
 
 ##Drop unused Factor levels (drops Naive)
 colData(DDS_PP) <- droplevels(colData(DDS_PP))
-
-##Filtering out Genes with less than 10 counts in Minimum number of Samples 
-#Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Genotype)
-Genes_Keep_PP <- rowSums(counts(DDS_PP) > 10 ) >= 3
-table(Genes_Keep_PP)
-
-##Filter CountsList by Keep
-DDS_PP<-DDS_PP[Genes_Keep_PP,]
 
 ```
 
@@ -200,14 +206,6 @@ DDS_RE<-TAGdds[,colData(TAGdds)$Timepoint=="RE"]
 
 ##Drop unused Factor levels (drops Naive)
 colData(DDS_RE) <- droplevels(colData(DDS_RE))
-
-##Filtering out Genes with less than 10 counts in Minimum number of Samples 
-#Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Genotype)
-Genes_Keep_RE <- rowSums(counts(DDS_RE) > 10 ) >= 3
-table(Genes_Keep_RE)
-
-##Filter CountsList by Keep
-DDS_RE<-DDS_RE[Genes_Keep_RE,]
 
 ```
 
@@ -223,14 +221,6 @@ DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
 ##Drop unused Factor levels (drops Nutrient and Combined)
 colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
 
-##Filtering out Genes with less than 10 counts in Minimum number of Samples 
-#Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Timepoint)
-Genes_Keep_Chal <- rowSums(counts(DDS_Chal) > 10 ) >= 3
-table(Genes_Keep_Chal)
-
-##Filter CountsList by Keep
-DDS_Chal<-DDS_Chal[Genes_Keep_Chal,]
-
 ```
 
 
@@ -244,20 +234,14 @@ DDS_Chal_H<-DDS_Chal[,colData(DDS_Chal)$ChalTreat=="Heated"]
 ##Drop unused Factor levels (drops Ambient)
 colData(DDS_Chal_H) <- droplevels(colData(DDS_Chal_H))
 
-##Filtering out Genes with less than 10 counts in Minimum number of Samples 
-#Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Timepoint)
-Genes_Keep_Chal_H <- rowSums(counts(DDS_Chal_H) > 10 ) >= 3
-table(Genes_Keep_Chal_H)
-
-##Filter CountsList by Keep
-DDS_Chal_H<-DDS_Chal_H[Genes_Keep_Chal_H,]
-
 ```
 
 
-### Differential Expression
+# Differential Expression
+Checking for differentially expressed genes at p < 0.05 between contrasts of interest between treatments depending on the timepoint.
 
-#### Define Contrasts
+
+### Define Contrasts
 To determine the response to stress priming after priming (PP) and recovery (RE), compare each treatment (Temperature, Nutrients, Combined) to Ambient (control) treatment. 
 
 To compare the response to heat stress through the Challenge, compare each heated (Temperature Primed and Naive) treatment to the Ambient (control) and the Temperature Primed to the Naive treatment. 
@@ -272,7 +256,7 @@ contrasts_Chal<-tibble(num=c("Naive", "Temperature", "Temperature"),
 ```
 
 
-#### Post Priming
+### Post Priming
 ```{r}
 ##Update Design Formula
 design(DDS_PP) <- formula(~ Genotype + Treatment)
@@ -287,7 +271,7 @@ DE_PP<- crossing(contrasts_PP.RE) %>%
 
 ##Identify Significant Differential Expression plus Up and Down regulation
 DE_PP <- DE_PP %>%
-  mutate(sig = map(DE_PP.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.01), ]), "gene")),
+  mutate(sig = map(DE_PP.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.05), ]), "gene")),
           up = map(sig, ~ filter(., log2FoldChange > 0)),
         down = map(sig, ~ filter(., log2FoldChange < 0)), 
         genes=map(DE_PP.list, ~ rownames_to_column(data.frame(.), "gene"))) 
@@ -314,7 +298,7 @@ DE_PP_tab
 
 ```
 
-Following Priming, 152 genes were DE in Combined treatment and 507 in Temperature treatment. Only 2 DEG in Nutrient treatment. (p < 0.01)
+Following Priming, 444 genes were DE in Combined treatment and 1022 in Temperature treatment. Only 3 DEG in Nutrient treatment.
 
 
 Save Differential Expression Results
@@ -323,7 +307,7 @@ save(DE_PP, file="Outputs/DE_PP.RData")
 ```
 
 
-#### Recovery
+### Recovery
 
 ```{r}
 ##Update Design Formula
@@ -339,7 +323,7 @@ DE_RE<- crossing(contrasts_PP.RE) %>%
 
 ##Identify Significant Differential Expression plus Up and Down regulation
 DE_RE <- DE_RE %>%
-  mutate(sig = map(DE_RE.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.01), ]), "gene")),
+  mutate(sig = map(DE_RE.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.05), ]), "gene")),
           up = map(sig, ~ filter(., log2FoldChange > 0)),
         down = map(sig, ~ filter(., log2FoldChange < 0)), 
         genes=map(DE_RE.list, ~ rownames_to_column(data.frame(.), "gene"))) 
@@ -364,10 +348,16 @@ DE_RE_tab <- DE_RE %>%
 DE_RE_tab
 ```
 
-After the Recovery phase, only 1 DEG remained present in the Combined treatment (p<0.01). 
+After the Recovery phase, only 2 DEGs remained present in the Combined treatment. 
 
 
-#### Challenge
+Save Differential Expression Results
+```{r}
+save(DE_RE, file="Outputs/DE_RE.RData")
+```
+
+
+### Challenge
 Thermal Challenge includes Timepoints C1-C6
 C1: 2:30pm 4/25/2022 (2:17-2:50pm) 28C
 C2: 4:45pm 4/25/2022 (4:00-5:30pm) 31C
@@ -415,7 +405,7 @@ DE_Chal <- crossing(Timepoint = "all", contrasts_Chal) %>%
 ```{r}
 ##Identify Significant Differential Expression plus Up and Down regulation
 DE_Chal <- DE_Chal %>%
-  mutate(sig = map(DE_Chal.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.01), ]), "gene")),
+  mutate(sig = map(DE_Chal.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.05), ]), "gene")),
           up = map(sig, ~ filter(., log2FoldChange > 0)),
         down = map(sig, ~ filter(., log2FoldChange < 0)), 
         genes=map(DE_Chal.list, ~ rownames_to_column(data.frame(.), "gene"))) 
@@ -442,13 +432,90 @@ DE_Chal_tab
 ```
 
 
-Throughout the Thermal Challenge, the response to heat stress is dynamic in both Naive and Temperature Primed treatments, with some differences between Naive and Primed.
+Throughout the Thermal Challenge, the response to heat stress is dynamic in both Naive and Temperature Primed treatments, with differences between Naive and Primed.
 
 
 Save Differential Expression Results
 ```{r}
 save(DE_Chal, file="Outputs/DE_Chal.RData")
 ```
+
+
+### Challenge Heated
+Re-running models with Temperature vs Ambient alone to compare with multi-contrast approach
+
+
+#### Treatments by Timepoint
+Run model with only the Temperature vs Naive contrast
+
+```{r}
+##Update Design Formula
+design(DDS_Chal_H) <- formula(~ Genotype + Time.Treat)
+
+##Run DESeq
+DES_Chal_H<-DESeq(DDS_Chal_H)
+
+##Get Results for each Contrast of interest from Updated DESeq model
+#crosses Timepoint and Treatment
+DE_Chal_H<- crossing(Timepoint=c("C1", "C2", "C3", "C4", "C5", "C6"), contrasts_Chal[3,]) %>%
+  mutate(DE_Chal_H.list = pmap(list(Timepoint, num, den), function(x, y, z) {
+    results(DES_Chal_H, contrast = c("Time.Treat", paste0(x, ".", c(y, z))))}))
+```
+
+
+#### Treatments across All Timepoints
+Then, DEG's between Treatments across All Timepoints
+```{r}
+##Update Design Formula
+design(DDS_Chal_H) <- formula(~ Genotype + Timepoint + Treatment)
+
+##Run DESeq
+DES_Chal_H_all<-DESeq(DDS_Chal_H)
+
+##Get Results for each Contrast of interest and join with results from each Timepoint from above
+DE_Chal_H <- crossing(Timepoint = "all", contrasts_Chal[3,]) %>%
+  mutate(DE_Chal_H.list = map2(num, den, ~ results(DES_Chal_H_all, contrast = c("Treatment", .x, .y)))) %>%
+  bind_rows(DE_Chal_H)
+```
+
+
+#### Significant Differential Expression
+```{r}
+##Identify Significant Differential Expression plus Up and Down regulation
+DE_Chal_H <- DE_Chal_H %>%
+  mutate(sig = map(DE_Chal_H.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.05), ]), "gene")),
+          up = map(sig, ~ filter(., log2FoldChange > 0)),
+        down = map(sig, ~ filter(., log2FoldChange < 0)), 
+        genes=map(DE_Chal_H.list, ~ rownames_to_column(data.frame(.), "gene"))) 
+
+##Generate logP values for all differential expression contrasts
+DE_Chal_H <- DE_Chal_H %>% mutate(logP = map(DE_Chal_H.list, ~ data.frame(
+  gene = rownames(data.frame(.)),
+  logP = -log10(data.frame(.)$pvalue) * sign(data.frame(.)$log2FoldChange))))
+
+##Number of Significant DEGs
+DE_Chal_H_tab <- DE_Chal_H %>%
+  filter((num == "Temperature" & den == "Naive")) %>%
+  mutate(nsig = map_dbl( sig, ~ nrow(.)),
+          nup = map_dbl(  up, ~ nrow(.)),
+          ndn = map_dbl(down, ~ nrow(.)),
+          `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]")) %>%
+  mutate(Timepoint = case_when(Timepoint=="C1"~ "C1", Timepoint=="C2"~ "C2", Timepoint=="C3"~ "C3", Timepoint=="C4"~ "C4", Timepoint=="C5"~ "C5", Timepoint=="C6"~ "C6", Timepoint == "all" ~ "Challenge")) %>%
+  mutate(Timepoint = factor(Timepoint, levels = c("C1", "C2", "C3", "C4", "C5", "C6", "Challenge"))) %>%
+  dplyr::select(Timepoint, num, den, `DEGs [up, down]`) %>%
+  spread(Timepoint, `DEGs [up, down]`)
+
+DE_Chal_H_tab
+```
+
+Fairly similar (~order of magnitude) numbers of DEG between Temperature and Naive in the Heated only model as compared to above, but still different. May need to run each contrast separately. 
+
+
+Save Differential Expression Results
+```{r}
+save(DE_Chal_H, file="Outputs/DE_Chal_H.RData")
+```
+
 
 
 # Functional Analysis Data Organization
@@ -487,3 +554,36 @@ write.csv(TAGmeta_TS, "Outputs/TAGmeta_TS.csv", row.names=FALSE)
 
 
 # Tables
+
+### Counts of Differentially Expressed Genes
+
+#### Post-Priming and Recovery
+```{r}
+##Combine Results
+DEG_Counts_PP.RE<-data.frame(rbind(DE_PP_tab, DE_RE_tab))
+
+##Add Timepoint
+DEG_Counts_PP.RE$Timepoint<-c("Post-Priming", "Recovery")
+
+##Organize
+DEG_Counts_PP.RE<-DEG_Counts_PP.RE[,c("Timepoint", "Temperature.Ambient", "Combined.Ambient", "Nutrients.Ambient")]
+
+##Save
+write.csv(DEG_Counts_PP.RE, "Tables/CountsofDEGs_PPandRE.csv", row.names=FALSE)
+```
+
+
+#### Challenge
+```{r}
+##Combine Results
+DEG_Counts_Chal<-data.frame(rbind(DE_Chal_tab, DE_Chal_H_tab))
+
+##Add Model
+DEG_Counts_Chal$Model<-c("All Treatments", "Heated Only")
+
+##Organize
+DEG_Counts_Chal<-DEG_Counts_Chal[,c("Model", "num", "den", "C1", "C2", "C3", "C4", "C5", "C6", "Challenge")]
+
+##Save
+write.csv(DEG_Counts_Chal, "Tables/CountsofDEGs_Chal.csv", row.names=FALSE)
+```
