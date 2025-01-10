@@ -51,6 +51,9 @@ load("Outputs/DE_PP.RData")
 ##Challenge
 load("Outputs/DE_Chal.RData")
 
+##Challenge Heated
+load("Outputs/DE_Chal_H.RData")
+
 ```
 
 
@@ -75,12 +78,8 @@ TAGmeta_TS<-read.csv("Outputs/TAGmeta_TS.csv", header=TRUE)
 ### Gene Ontology 
 
 #### Gene Selection Function
-Fisher's Exact Test for Over-Representation Analysis (ORA). Genes of Interest will be identified using the topDiffGenes function based on adjusted p-values < 0.01 (DESeq) or with the sigDiffGenes function (for p-values < 0.05: specifically to compare Naive and Primed responses to the Thermal Challenge). 
+Fisher's Exact Test for Over-Representation Analysis (ORA). Genes of Interest will be identified using the sigDiffGenes function based on adjusted p-values < 0.05 (DESeq).
 ```{r}
-topDiffGenes <- function(allScore) {
-return(allScore < 0.01)}
-
-
 sigDiffGenes <- function(allScore) {
 return(allScore < 0.05)}
 
@@ -95,19 +94,21 @@ GOnode<-5
 ### Post-Priming
 
 #### Gene Rank Lists
-Gene Lists must be named numerical vectors for topGO. For over-representation analysis  (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For Over-Representation Analysis (ORA) with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above (p < 0.01). More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
+Gene Lists must be named numerical vectors for topGO. For over-representation analysis  (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For the significance-based Over-Representation Analysis (ORA) with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above (p < 0.05). For the rank-based Gene Set Enrichment Analysis (GSEA) with K-S Test, logP will be used to order genes by expression levels.  More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
 
 ```{r}
 ##Dataframe of DESeq Results of all Genes
 DES_PP_res<-DE_PP %>%
   unnest(genes) %>%
   mutate(contrast = paste(num, den, sep = ".")) %>%
-  dplyr::select(.,contrast, gene, log2FoldChange, padj)
+  dplyr::select(.,contrast, gene, log2FoldChange, pvalue, padj)
 
+##Add logP values
+DES_PP_res$logP<-(-log10(DES_PP_res$pvalue) * sign(DES_PP_res$log2FoldChange))
 ```
 
 
-Create Named Vectors
+Create Named Vectors with adjusted p values
 ```{r}
 ##Temperature vs Ambient
 GL_PP_up_TvA<-DES_PP_res$padj[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange > 0)]
@@ -131,28 +132,68 @@ GL_PP_down_CvA<-na.omit(GL_PP_down_CvA)
 ```
 
 
-#### topGO Datasets
-Create topGO Datasets, focused on Biological Processes
+Create Named Vectors of Ranks with absolute values of Log Fold Change
 ```{r}
 ##Temperature vs Ambient
-GO_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_TvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+GR_PP_up_TvA<-abs(DES_PP_res$log2FoldChange[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange > 0)])
+names(GR_PP_up_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange > 0)]
+GR_PP_up_TvA<-na.omit(GR_PP_up_TvA)
 
-GO_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_TvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+GR_PP_down_TvA<-abs(DES_PP_res$log2FoldChange[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange < 0)])
+names(GR_PP_down_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange < 0)]
+GR_PP_down_TvA<-na.omit(GR_PP_down_TvA)
+
 
 ##Combined vs Ambient
-GO_PP_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_CvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+GR_PP_up_CvA<-abs(DES_PP_res$log2FoldChange[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange > 0)])
+names(GR_PP_up_CvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange > 0)]
+GR_PP_up_CvA<-na.omit(GR_PP_up_CvA)
 
-GO_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_CvA, annot = annFUN.gene2GO, geneSel=topDiffGenes, nodeSize = GOnode)
+GR_PP_down_CvA<-abs(DES_PP_res$log2FoldChange[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange < 0)])
+names(GR_PP_down_CvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$log2FoldChange < 0)]
+GR_PP_down_CvA<-na.omit(GR_PP_down_CvA)
 
 ```
 
 
+#### topGO Datasets
+Create topGO Datasets, focused on Biological Processes
+
+Using Gene Lists with p values
+```{r}
+##Temperature vs Ambient
+GO_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_TvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_TvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+##Combined vs Ambient
+GO_PP_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_CvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_CvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
+
+Using Gene Ranks with LFC
+```{r}
+##Temperature vs Ambient
+GOrank_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_TvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GOrank_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_TvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes,  nodeSize = GOnode)
+
+##Combined vs Ambient
+GOrank_PP_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_CvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes,  nodeSize = GOnode)
+
+GOrank_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_CvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
 ### Temperature vs Ambient
 
 #### Upregulated Genes
-Performing Over-Representation Analysis (Fisher's Exact test, selecting significant genes with p<0.01) and Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based). Also comparing algorithms of weight01 (TopGO default algorithm) with elim. More details on algorithms in [Alexa et al 2006](https://academic.oup.com/bioinformatics/article/22/13/1600/193669).  Retaining GO terms significant for either test at p < 0.05 and plotting results separately.
+Performing Over-Representation Analysis (Fisher's Exact test, selecting significant genes with p<0.05) and Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based). Also comparing algorithms of weight01 (TopGO default algorithm) with elim. More details on algorithms in [Alexa et al 2006](https://academic.oup.com/bioinformatics/article/22/13/1600/193669).  Retaining GO terms significant for either test at p < 0.05 and plotting results separately.
 ```{r}
-##Fishers Exact Test with p<0.01 to identify significant terms
+##Fishers Exact Test
 ##Default weight01 algorithm
 GO_PP_up_TvA_FE <- runTest(GO_PP_up_TvA, algorithm="weight01", statistic="fisher")
 GO_PP_up_TvA_FE
@@ -162,35 +203,48 @@ GO_PP_up_TvA_FE.elim <- runTest(GO_PP_up_TvA, algorithm="elim", statistic="fishe
 GO_PP_up_TvA_FE.elim
 
 ##Rank-based Kolmogorov-Smirnov test
-GO_PP_up_TvA_KS <- runTest(GO_PP_up_TvA, algorithm="weight01", statistic="ks")
+GO_PP_up_TvA_KS <- runTest(GOrank_PP_up_TvA, algorithm="weight01", statistic="ks")
 GO_PP_up_TvA_KS
 
 ##Compare with elim algorithm
-GO_PP_up_TvA_KS.elim <- runTest(GO_PP_up_TvA, algorithm="elim", statistic="ks")
+GO_PP_up_TvA_KS.elim <- runTest(GOrank_PP_up_TvA, algorithm="elim", statistic="ks")
 GO_PP_up_TvA_KS.elim
 
 
 ##Table of Results
-GO_PP_up_TvA_En<-GenTable(GO_PP_up_TvA, Fisher = GO_PP_up_TvA_FE, Fisher.elim=GO_PP_up_TvA_FE.elim, KS = GO_PP_up_TvA_KS, KS.elim=GO_PP_up_TvA_KS.elim,
-  orderBy = "Fisher", topNodes = 1534, numChar = 51)
+
+##ORA
+GO_PP_up_TvA_En<-GenTable(GO_PP_up_TvA, Fisher = GO_PP_up_TvA_FE, Fisher.elim=GO_PP_up_TvA_FE.elim,
+  orderBy = "Fisher", topNodes = 987, numChar = 51)
 
 GO_PP_up_TvA_En$Fisher<-as.numeric(GO_PP_up_TvA_En$Fisher)
 GO_PP_up_TvA_En$Fisher.elim<-as.numeric(GO_PP_up_TvA_En$Fisher.elim)
 
-GO_PP_up_TvA_En$KS<-as.numeric(GO_PP_up_TvA_En$KS)
-GO_PP_up_TvA_En$KS.elim<-as.numeric(GO_PP_up_TvA_En$KS.elim)
-
-##Add Contrast, Timepoint, and Direction columns
 GO_PP_up_TvA_En$Contrast<-"Temperature.Ambient"
 GO_PP_up_TvA_En$Timepoint<-"PP"
 GO_PP_up_TvA_En$Expression<-"Induced"
+GO_PP_up_TvA_En$Method<-"ORA"
+
+
+##GSEA
+GOrank_PP_up_TvA_En<-GenTable(GOrank_PP_up_TvA, KS = GO_PP_up_TvA_KS, KS.elim=GO_PP_up_TvA_KS.elim,
+  orderBy = "KS", topNodes = 1659, numChar = 51)
+
+GOrank_PP_up_TvA_En$KS<-as.numeric(GOrank_PP_up_TvA_En$KS)
+GOrank_PP_up_TvA_En$KS.elim<-as.numeric(GOrank_PP_up_TvA_En$KS.elim)
+
+GOrank_PP_up_TvA_En$Contrast<-"Temperature.Ambient"
+GOrank_PP_up_TvA_En$Timepoint<-"PP"
+GOrank_PP_up_TvA_En$Expression<-"Induced"
+GO_PP_up_TvA_En$Method<-"GSEA"
+
 
 ##Filter for Significant Terms
 GO_PP_up_TvA_En_FE<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$Fisher<0.05,]
 GO_PP_up_TvA_En_FE.elim<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$Fisher.elim<0.05,]
 
-GO_PP_up_TvA_En_KS<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$KS<0.05,]
-GO_PP_up_TvA_En_KS.elim<-GO_PP_up_TvA_En[GO_PP_up_TvA_En$KS.elim<0.05,]
+GO_PP_up_TvA_En_KS<-GOrank_PP_up_TvA_En[GOrank_PP_up_TvA_En$KS<0.05,]
+GO_PP_up_TvA_En_KS.elim<-GOrank_PP_up_TvA_En[GOrank_PP_up_TvA_En$KS.elim<0.05,]
 
 ##Fix order of Terms for Plotting
 GO_PP_up_TvA_En_FE$Term<-factor(GO_PP_up_TvA_En_FE$Term, levels = rev(GO_PP_up_TvA_En_FE$Term))
@@ -212,7 +266,7 @@ GO_PP_up_TvA_En_KS.elim
 ```
 
 
-Within test types, algorithms result in similar functions but the default of weight01 is more conservative and also seems to provide a more concise summary. However, considerable differences in functions between test types. K-S test includes functions with 0 significantly expressed genes, which is potentially suspect. Yet, keeping in mind that the current cutoff is p < 0.01 for significant expression.  
+Within test types, algorithms result in similar functions but the default of weight01 is more conservative and also seems to provide a more concise summary. However, considerable differences in functions between test types and using significance threshold vs ranked expression levels.
 
 
 Plot Terms (ORA weight01 algorith)
@@ -306,7 +360,7 @@ Plot GSEA Results with elim algorithm (First 20 terms)
 ```{r}
 GO_PP_up_TvA_KS.elim.plot<-ggplot(head(GO_PP_up_TvA_En_KS.elim, n=20),
   aes(x = Term, y = -log10(KS.elim), size = -log10(KS.elim), fill = -log10(KS.elim)))+
-  expand_limits(y = 1.5) + ylim(1,5.25)+
+  expand_limits(y = 1.5) + ylim(1,5.75)+
   geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
   geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
    xlab('') + ylab('Enrichment score') +
@@ -330,27 +384,46 @@ GO_PP_up_TvA_KS.elim.plot<-ggplot(head(GO_PP_up_TvA_En_KS.elim, n=20),
 #### Downregulated Genes
 Focusing on default weigh01 algorithm. Will again compare Fishers (ORA) and KS (GSEA) tests.
 ```{r}
-##Fishers Exact Test with p<0.01 to identify significant terms
+##Fishers Exact Test 
+##Default weight01 algorithm
 GO_PP_down_TvA_FE <- runTest(GO_PP_down_TvA, algorithm="weight01", statistic="fisher")
 GO_PP_down_TvA_FE
 
 ##Rank-based Kolmogorov-Smirnov test
-GO_PP_down_TvA_KS <- runTest(GO_PP_down_TvA, algorithm="weight01", statistic="ks")
+GO_PP_down_TvA_KS <- runTest(GOrank_PP_down_TvA, algorithm="weight01", statistic="ks")
 GO_PP_down_TvA_KS
 
-##Table of Results
-GO_PP_down_TvA_En<-GenTable(GO_PP_down_TvA, Fisher = GO_PP_down_TvA_FE, KS = GO_PP_down_TvA_KS, orderBy = "Fisher", topNodes = 1776, numChar = 51)
-GO_PP_down_TvA_En$Fisher<-as.numeric(GO_PP_down_TvA_En$Fisher)
-GO_PP_down_TvA_En$KS<-as.numeric(GO_PP_down_TvA_En$KS)
 
-##Add Contrast, Timepoint, and Direction columns
+##Table of Results
+
+##ORA
+GO_PP_down_TvA_En<-GenTable(GO_PP_down_TvA, Fisher = GO_PP_down_TvA_FE, 
+  orderBy = "Fisher", topNodes = 1180, numChar = 51)
+
+GO_PP_down_TvA_En$Fisher<-as.numeric(GO_PP_down_TvA_En$Fisher)
+
 GO_PP_down_TvA_En$Contrast<-"Temperature.Ambient"
 GO_PP_down_TvA_En$Timepoint<-"PP"
 GO_PP_down_TvA_En$Expression<-"Repressed"
+GO_PP_down_TvA_En$Method<-"ORA"
+
+
+##GSEA
+GOrank_PP_down_TvA_En<-GenTable(GOrank_PP_down_TvA, KS = GO_PP_down_TvA_KS, 
+  orderBy = "KS", topNodes = 1911, numChar = 51)
+
+GOrank_PP_down_TvA_En$KS<-as.numeric(GOrank_PP_down_TvA_En$KS)
+
+GOrank_PP_down_TvA_En$Contrast<-"Temperature.Ambient"
+GOrank_PP_down_TvA_En$Timepoint<-"PP"
+GOrank_PP_down_TvA_En$Expression<-"Repressed"
+GO_PP_down_TvA_En$Method<-"GSEA"
+
 
 ##Filter for Significant Terms
 GO_PP_down_TvA_En_FE<-GO_PP_down_TvA_En[GO_PP_down_TvA_En$Fisher<0.05,]
-GO_PP_down_TvA_En_KS<-GO_PP_down_TvA_En[GO_PP_down_TvA_En$KS<0.05,]
+
+GO_PP_down_TvA_En_KS<-GOrank_PP_down_TvA_En[GOrank_PP_down_TvA_En$KS<0.05,]
 
 ##Fix order of Terms for Plotting
 GO_PP_down_TvA_En_FE$Term<-factor(GO_PP_down_TvA_En_FE$Term, levels = c(GO_PP_down_TvA_En_FE$Term))
@@ -358,8 +431,10 @@ GO_PP_down_TvA_En_FE$Term<-factor(GO_PP_down_TvA_En_FE$Term, levels = c(GO_PP_do
 GO_PP_down_TvA_En_KS<-GO_PP_down_TvA_En_KS[order(GO_PP_down_TvA_En_KS$KS),]
 GO_PP_down_TvA_En_KS$Term<-factor(GO_PP_down_TvA_En_KS$Term, levels = c(GO_PP_down_TvA_En_KS$Term))
 
+
 GO_PP_down_TvA_En_FE
 GO_PP_down_TvA_En_KS
+
 ```
 
 
@@ -397,11 +472,11 @@ Plot GSEA Results (First 20 terms)
 ```{r}
 GO_PP_down_TvA_KS.plot<-ggplot(head(GO_PP_down_TvA_En_KS, n=20),
   aes(x = Term, y = -log10(KS), size = -log10(KS), fill = -log10(KS)))+
-  expand_limits(y = 1.5) + ylim(1,5.25)+
+  expand_limits(y = 1.5) + ylim(1,5.85)+
   geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
   geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#1AD3D1FF", high = "#4686FBFF")+
    xlab('') + ylab('Enrichment score') +
-  labs(title = 'Temperature vs Ambient', subtitle = 'Post-Priming Downregulated (O-R)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'Post-Priming Downregulated (GSEA)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
    theme_bw() +
   theme(legend.position = 'right',legend.background = element_rect(),
     plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
@@ -416,7 +491,7 @@ GO_PP_down_TvA_KS.plot<-ggplot(head(GO_PP_down_TvA_En_KS, n=20),
   coord_flip();GO_PP_down_TvA_KS.plot
 ```
 
-More similarity between the Fishers and KS test results with the downregulated genes, but still some terms showing up in KS results with 0 significant genes. Will continue with ORA and the default and more conservative weight01 algorithm. 
+Still differences between the Fishers and KS test results with the downregulated genes, and still a few terms showing up in KS results with 0 significant genes. Will continue with ORA and the default and more conservative weight01 algorithm. 
 
 
 ### Combined vs Ambient
@@ -430,7 +505,7 @@ GO_PP_up_CvA_FE
 
 ##Table of Results
 GO_PP_up_CvA_En<-GenTable(GO_PP_up_CvA, Fisher = GO_PP_up_CvA_FE,
-  orderBy = "Fisher", topNodes = 484, numChar = 51)
+  orderBy = "Fisher", topNodes = 857, numChar = 51)
 GO_PP_up_CvA_En$Fisher<-as.numeric(GO_PP_up_CvA_En$Fisher)
 
 ##Add Contrast, Timepoint, and Direction columns
@@ -486,7 +561,7 @@ GO_PP_down_CvA_FE <- runTest(GO_PP_down_CvA, algorithm="weight01", statistic="fi
 GO_PP_down_CvA_FE
 
 ##Table of Results
-GO_PP_down_CvA_En<-GenTable(GO_PP_down_CvA, Fisher = GO_PP_down_CvA_FE, orderBy = "Fisher", topNodes = 612, numChar = 51)
+GO_PP_down_CvA_En<-GenTable(GO_PP_down_CvA, Fisher = GO_PP_down_CvA_FE, orderBy = "Fisher", topNodes = 880, numChar = 51)
 GO_PP_down_CvA_En$Fisher<-as.numeric(GO_PP_down_CvA_En$Fisher)
 
 ##Add Contrast, Timepoint, and Direction columns
@@ -684,7 +759,7 @@ GO_Chal_up_TvV_FE
 
 ##Table of Results
 GO_Chal_up_TvV_En<-GenTable(GO_Chal_up_TvV, Fisher = GO_Chal_up_TvV_FE,
-  orderBy = "Fisher",  topNodes = 74, numChar = 51)
+  orderBy = "Fisher",  topNodes = 77, numChar = 51)
 GO_Chal_up_TvV_En$Fisher<-as.numeric(GO_Chal_up_TvV_En$Fisher)
 
 ##Filter for Significant Terms
@@ -1476,12 +1551,13 @@ ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO_CompareAlg.png", p
 ```{r}
 ##Create Panels
 GO_PP_TvA_FEtest.v.KStest_fig<-plot_grid(GO_PP_up_TvA_FE.plot, GO_PP_up_TvA_KS.plot, 
+                                         GO_PP_down_TvA_FE.plot, GO_PP_down_TvA_KS.plot,
                             rel_widths=c(1, 1), rel_heights=c(1, 1), 
-                            ncol=1, nrow=2, byrow=T, labels = c('A', 'B'), 
+                            ncol=2, nrow=2, byrow=T, labels = c('A', 'B', 'C', 'D'), 
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO_CompareTests.png", plot=GO_PP_TvA_FEtest.v.KStest_fig, dpi=300, width=10, height=12, units="in")
+ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO_CompareTests.png", plot=GO_PP_TvA_FEtest.v.KStest_fig, dpi=300, width=20, height=12, units="in")
 
 ```
 
