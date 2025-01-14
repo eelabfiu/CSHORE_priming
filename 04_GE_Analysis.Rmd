@@ -24,13 +24,15 @@ if (!require("tidyverse")) install.packages("tidyverse")
 if (!require("ggplot2")) install.packages("ggplot2")
 if (!require("cowplot")) install.packages("cowplot")
 if (!require("topGO")) BiocManager::install("topGO")
+if (!require("devtools")) install.packages("devtools")
+if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
 
 ##Load Packages
 library(tidyverse) #Required for data organization
 library(ggplot2) #Required for ggplots
 library(cowplot) #Required for plotting panel figures
 library(topGO) #Required for GO term enrichment analysis with nonmodel organisms
-
+library(ggvenn) #Required for custom Venn Diagrams 
 ```
 
 
@@ -47,6 +49,9 @@ Load DEG Results data created in 03_GeneExpression.Rmd
 ```{r}
 ##Post Priming
 load("Outputs/DE_PP.RData")
+
+##Recovery
+load("Outputs/DE_RE.RData")
 
 ##Challenge
 load("Outputs/DE_Chal.RData")
@@ -72,6 +77,41 @@ TAGmeta_TS<-read.csv("Outputs/TAGmeta_TS.csv", header=TRUE)
 ```
 
 
+# Similarity of DEG
+Compare the similarity of DEG between priming treatments at the PP timepoint. 
+
+### DEG Lists
+
+#### Differential Expression Results
+```{r}
+##Dataframe of DESeq Results of all Genes
+DES_PP_res<-DE_PP %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,contrast, gene, log2FoldChange, pvalue, padj)
+
+```
+
+
+#### Gene Lists
+Creating a list of DEG for each priming treatment, selected based on adjusted p value < 0.05
+```{r}
+PP_DEG<-list(
+  Temperature = DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$padj < 0.05)],
+  Nutrients =DES_PP_res$gene[which(DES_PP_res$contrast=="Nutrients.Ambient" & DES_PP_res$padj < 0.05)], 
+  Combined = DES_PP_res$gene[which(DES_PP_res$contrast=="Combined.Ambient" & DES_PP_res$padj < 0.05)]
+)
+```
+
+
+### Venn Diagram
+```{r}
+DEG_PP_Venn.plot<-ggvenn(PP_DEG, 
+       fill_color=c(Treat.colors.o[3:5]), 
+       text_size=sig.sz,
+       set_name_size=levels.sz);DEG_PP_Venn.plot
+```
+
 
 # Functional Enrichment 
 
@@ -85,6 +125,15 @@ return(allScore < 0.05)}
 
 ```
 
+
+Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based). This function will not be used to select significant genes as in ORA, but will instead be useful to report "highly responsive" genes in the summary table. Responsive Genes will be identified using the RespGenes function based on  log2FoldChange values > 1 (DESeq).
+```{r}
+RespGenes <- function(allScore) {
+return(allScore > 1)}
+
+```
+
+
 Setting nodeSize to 5 to remove GO Terms with <5 Annotated Genes 
 ```{r}
 GOnode<-5
@@ -92,10 +141,6 @@ GOnode<-5
 
 
 ### Post-Priming
-
-#### Gene Rank Lists
-Gene Lists must be named numerical vectors for topGO. For over-representation analysis  (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For the significance-based Over-Representation Analysis (ORA) with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above (p < 0.05). For the rank-based Gene Set Enrichment Analysis (GSEA) with K-S Test, logP will be used to order genes by expression levels.  More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
-
 ```{r}
 ##Dataframe of DESeq Results of all Genes
 DES_PP_res<-DE_PP %>%
@@ -107,6 +152,9 @@ DES_PP_res<-DE_PP %>%
 DES_PP_res$logP<-(-log10(DES_PP_res$pvalue) * sign(DES_PP_res$log2FoldChange))
 ```
 
+
+#### Gene Rank Lists
+Gene Lists must be named numerical vectors for topGO. For over-representation analysis  (rank-based), the list includes all genes and the number is the adjusted p-value from differential expression analysis (DESeq). For the significance-based Over-Representation Analysis (ORA) with Fisher's Exact Test, genes of interested will be identified from this list based on the adjusted p-value and cutoff set in topDiffGenes function above (p < 0.05). For the rank-based Gene Set Enrichment Analysis (GSEA) with K-S Test, logP will be used to order genes by expression levels.  More details in [TopGO package](https://www.bioconductor.org/packages/release/bioc/vignettes/topGO/inst/doc/topGO.pdf)
 
 Create Named Vectors with adjusted p values
 ```{r}
@@ -177,14 +225,14 @@ GO_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP
 Using Gene Ranks with LFC
 ```{r}
 ##Temperature vs Ambient
-GOrank_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_TvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+GOrank_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_TvA, annot = annFUN.gene2GO, geneSel=RespGenes, nodeSize = GOnode)
 
-GOrank_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_TvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes,  nodeSize = GOnode)
+GOrank_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_TvA, annot = annFUN.gene2GO, geneSel=RespGenes,  nodeSize = GOnode)
 
 ##Combined vs Ambient
-GOrank_PP_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_CvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes,  nodeSize = GOnode)
+GOrank_PP_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_CvA, annot = annFUN.gene2GO, geneSel=RespGenes,  nodeSize = GOnode)
 
-GOrank_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_CvA, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+GOrank_PP_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_CvA, annot = annFUN.gene2GO, geneSel=RespGenes, nodeSize = GOnode)
 
 ```
 
@@ -228,7 +276,7 @@ GO_PP_up_TvA_En$Method<-"ORA"
 
 ##GSEA
 GOrank_PP_up_TvA_En<-GenTable(GOrank_PP_up_TvA, KS = GO_PP_up_TvA_KS, KS.elim=GO_PP_up_TvA_KS.elim,
-  orderBy = "KS", topNodes = 1659, numChar = 51)
+  orderBy = "KS", topNodes = 1661, numChar = 51)
 
 GOrank_PP_up_TvA_En$KS<-as.numeric(GOrank_PP_up_TvA_En$KS)
 GOrank_PP_up_TvA_En$KS.elim<-as.numeric(GOrank_PP_up_TvA_En$KS.elim)
@@ -236,7 +284,7 @@ GOrank_PP_up_TvA_En$KS.elim<-as.numeric(GOrank_PP_up_TvA_En$KS.elim)
 GOrank_PP_up_TvA_En$Contrast<-"Temperature.Ambient"
 GOrank_PP_up_TvA_En$Timepoint<-"PP"
 GOrank_PP_up_TvA_En$Expression<-"Induced"
-GO_PP_up_TvA_En$Method<-"GSEA"
+GOrank_PP_up_TvA_En$Method<-"GSEA"
 
 
 ##Filter for Significant Terms
@@ -417,7 +465,7 @@ GOrank_PP_down_TvA_En$KS<-as.numeric(GOrank_PP_down_TvA_En$KS)
 GOrank_PP_down_TvA_En$Contrast<-"Temperature.Ambient"
 GOrank_PP_down_TvA_En$Timepoint<-"PP"
 GOrank_PP_down_TvA_En$Expression<-"Repressed"
-GO_PP_down_TvA_En$Method<-"GSEA"
+GOrank_PP_down_TvA_En$Method<-"GSEA"
 
 
 ##Filter for Significant Terms
@@ -491,13 +539,13 @@ GO_PP_down_TvA_KS.plot<-ggplot(head(GO_PP_down_TvA_En_KS, n=20),
   coord_flip();GO_PP_down_TvA_KS.plot
 ```
 
-Still differences between the Fishers and KS test results with the downregulated genes, and still a few terms showing up in KS results with 0 significant genes. Will continue with ORA and the default and more conservative weight01 algorithm. 
+Still differences between the Fishers and KS test results with the downregulated genes. Will continue to focus on ORA and the default and more conservative weight01 algorithm. 
 
 
 ### Combined vs Ambient
 
 #### Upregulated Genes
-Focusing on Over-Representation analysis (ORA) (Fisher's Exact test, selecting significant genes with p<0.01). Retaining GO terms significant for either test at p < 0.05.
+Focusing on Over-Representation analysis (ORA) (Fisher's Exact test, selecting significant genes with p<0.05). Retaining GO terms significant for either test at p < 0.05.
 ```{r}
 ##Fishers Exact Test with p<0.01 to identify significant terms
 GO_PP_up_CvA_FE <- runTest(GO_PP_up_CvA, algorithm="weight01", statistic="fisher")
@@ -554,6 +602,66 @@ GO_PP_up_CvA_FE.plot<-ggplot(head(GO_PP_up_CvA_En_FE, n=20),
 ```
 
 
+Also using GSEA to compare with Recovery timepoint.
+
+Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based) with default of weight01 algorithm. Retaining GO terms significant at p < 0.05.
+```{r}
+##Rank-based Kolmogorov-Smirnov test
+GO_PP_up_CvA_KS <- runTest(GOrank_PP_up_CvA, algorithm="weight01", statistic="ks")
+GO_PP_up_CvA_KS
+
+
+##Table of Results
+
+##GSEA
+GOrank_PP_up_CvA_En<-GenTable(GOrank_PP_up_CvA, KS = GO_PP_up_CvA_KS, 
+  orderBy = "KS", topNodes = 1784, numChar = 51)
+
+GOrank_PP_up_CvA_En$KS<-as.numeric(GOrank_PP_up_CvA_En$KS)
+
+GOrank_PP_up_CvA_En$Contrast<-"Combined.Ambient"
+GOrank_PP_up_CvA_En$Timepoint<-"PP"
+GOrank_PP_up_CvA_En$Expression<-"Induced"
+GOrank_PP_up_CvA_En$Method<-"GSEA"
+
+
+##Filter for Significant Terms
+GO_PP_up_CvA_En_KS<-GOrank_PP_up_CvA_En[GOrank_PP_up_CvA_En$KS<0.05,]
+
+##Fix order of Terms for Plotting
+GO_PP_up_CvA_En_KS<-GO_PP_up_CvA_En_KS[order(GO_PP_up_CvA_En_KS$KS),]
+GO_PP_up_CvA_En_KS$Term<-factor(GO_PP_up_CvA_En_KS$Term, levels = rev(GO_PP_up_CvA_En_KS$Term))
+
+GO_PP_up_CvA_En_KS
+
+```
+
+
+```{r}
+GO_PP_up_CvA_KS.plot<-ggplot(head(GO_PP_up_CvA_En_KS, n=20),
+  aes(x = Term, y = -log10(KS), size = -log10(KS), fill = -log10(KS)))+
+  expand_limits(y = 1.5) + ylim(1,6)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Combined vs Ambient', subtitle = 'Post-Priming Upregulated (GSEA)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+   geom_text(aes(label=Significant), size=sig.sz-1)+
+  coord_flip();GO_PP_up_CvA_KS.plot
+
+```
+
+
+
 #### Downregulated Genes
 ```{r}
 ##Fishers Exact Test with p<0.01 to identify significant terms
@@ -606,6 +714,183 @@ GO_PP_down_CvA_FE.plot<-ggplot(head(GO_PP_down_CvA_En_FE, n=20),
     axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
      geom_text(aes(label=Significant), size=sig.sz-1)+
   coord_flip();GO_PP_down_CvA_FE.plot
+```
+
+
+### Recovery
+```{r}
+##Dataframe of DESeq Results of all Genes
+DES_RE_res<-DE_RE %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,contrast, gene, log2FoldChange, pvalue, padj)
+
+```
+
+
+#### Gene Rank Lists
+Will focus on GSEA (rank-based) due to lack of significant differential expression remaining at Recovery timepoint. 
+
+Create Named Vectors of Ranks with absolute values of Log Fold Change
+```{r}
+##Temperature vs Ambient
+GR_RE_up_TvA<-abs(DES_RE_res$log2FoldChange[which(DES_RE_res$contrast=="Temperature.Ambient" & DES_RE_res$log2FoldChange > 0)])
+names(GR_RE_up_TvA)<-DES_RE_res$gene[which(DES_RE_res$contrast=="Temperature.Ambient" & DES_RE_res$log2FoldChange > 0)]
+GR_RE_up_TvA<-na.omit(GR_RE_up_TvA)
+
+GR_RE_down_TvA<-abs(DES_RE_res$log2FoldChange[which(DES_RE_res$contrast=="Temperature.Ambient" & DES_RE_res$log2FoldChange < 0)])
+names(GR_RE_down_TvA)<-DES_RE_res$gene[which(DES_RE_res$contrast=="Temperature.Ambient" & DES_RE_res$log2FoldChange < 0)]
+GR_RE_down_TvA<-na.omit(GR_RE_down_TvA)
+
+
+##Combined vs Ambient
+GR_RE_up_CvA<-abs(DES_RE_res$log2FoldChange[which(DES_RE_res$contrast=="Combined.Ambient" & DES_RE_res$log2FoldChange > 0)])
+names(GR_RE_up_CvA)<-DES_RE_res$gene[which(DES_RE_res$contrast=="Combined.Ambient" & DES_RE_res$log2FoldChange > 0)]
+GR_RE_up_CvA<-na.omit(GR_RE_up_CvA)
+
+GR_RE_down_CvA<-abs(DES_RE_res$log2FoldChange[which(DES_RE_res$contrast=="Combined.Ambient" & DES_RE_res$log2FoldChange < 0)])
+names(GR_RE_down_CvA)<-DES_RE_res$gene[which(DES_RE_res$contrast=="Combined.Ambient" & DES_RE_res$log2FoldChange < 0)]
+GR_RE_down_CvA<-na.omit(GR_RE_down_CvA)
+
+```
+
+
+#### topGO Datasets
+Create topGO Datasets, focused on Biological Processes
+
+Using Gene Ranks with LFC
+```{r}
+##Temperature vs Ambient
+GOrank_RE_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_RE_up_TvA, annot = annFUN.gene2GO, geneSel=RespGenes, nodeSize = GOnode)
+
+GOrank_RE_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_RE_down_TvA, annot = annFUN.gene2GO, geneSel=RespGenes,  nodeSize = GOnode)
+
+##Combined vs Ambient
+GOrank_RE_up_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_RE_up_CvA, annot = annFUN.gene2GO, geneSel=RespGenes,  nodeSize = GOnode)
+
+GOrank_RE_down_CvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_RE_down_CvA, annot = annFUN.gene2GO, geneSel=RespGenes, nodeSize = GOnode)
+
+```
+
+
+### Temperature vs Ambient
+
+#### Upregulated Genes
+Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based) with default of weight01 algorithm. Retaining GO terms significant at p < 0.05.
+```{r}
+##Rank-based Kolmogorov-Smirnov test
+GO_RE_up_TvA_KS <- runTest(GOrank_RE_up_TvA, algorithm="weight01", statistic="ks")
+GO_RE_up_TvA_KS
+
+
+##Table of Results
+
+##GSEA
+GOrank_RE_up_TvA_En<-GenTable(GOrank_RE_up_TvA, KS = GO_RE_up_TvA_KS, 
+  orderBy = "KS", topNodes = 1683, numChar = 51)
+
+GOrank_RE_up_TvA_En$KS<-as.numeric(GOrank_RE_up_TvA_En$KS)
+
+GOrank_RE_up_TvA_En$Contrast<-"Temperature.Ambient"
+GOrank_RE_up_TvA_En$Timepoint<-"RE"
+GOrank_RE_up_TvA_En$Expression<-"Induced"
+GOrank_RE_up_TvA_En$Method<-"GSEA"
+
+
+##Filter for Significant Terms
+GO_RE_up_TvA_En_KS<-GOrank_RE_up_TvA_En[GOrank_RE_up_TvA_En$KS<0.05,]
+
+##Fix order of Terms for Plotting
+GO_RE_up_TvA_En_KS<-GO_RE_up_TvA_En_KS[order(GO_RE_up_TvA_En_KS$KS),]
+GO_RE_up_TvA_En_KS$Term<-factor(GO_RE_up_TvA_En_KS$Term, levels = rev(GO_RE_up_TvA_En_KS$Term))
+
+GO_RE_up_TvA_En_KS
+
+```
+
+
+Plot GSEA Results with default algorithm (First 20 terms)
+```{r}
+GO_RE_up_TvA_KS.plot<-ggplot(head(GO_RE_up_TvA_En_KS, n=20),
+  aes(x = Term, y = -log10(KS), size = -log10(KS), fill = -log10(KS)))+
+  expand_limits(y = 1.5) + ylim(1,6)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Temperature vs Ambient', subtitle = 'Recovery Upregulated (GSEA)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+   geom_text(aes(label=Significant), size=sig.sz-1)+
+  coord_flip();GO_RE_up_TvA_KS.plot
+
+```
+
+
+### Combined vs Ambient
+
+#### Upregulated Genes
+Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based) with default of weight01 algorithm. Retaining GO terms significant at p < 0.05.
+```{r}
+##Rank-based Kolmogorov-Smirnov test
+GO_RE_up_CvA_KS <- runTest(GOrank_RE_up_CvA, algorithm="weight01", statistic="ks")
+GO_RE_up_CvA_KS
+
+
+##Table of Results
+
+##GSEA
+GOrank_RE_up_CvA_En<-GenTable(GOrank_RE_up_CvA, KS = GO_RE_up_CvA_KS, 
+  orderBy = "KS", topNodes = 1718, numChar = 51)
+
+GOrank_RE_up_CvA_En$KS<-as.numeric(GOrank_RE_up_CvA_En$KS)
+
+GOrank_RE_up_CvA_En$Contrast<-"Combined.Ambient"
+GOrank_RE_up_CvA_En$Timepoint<-"RE"
+GOrank_RE_up_CvA_En$Expression<-"Induced"
+GOrank_RE_up_CvA_En$Method<-"GSEA"
+
+
+##Filter for Significant Terms
+GO_RE_up_CvA_En_KS<-GOrank_RE_up_CvA_En[GOrank_RE_up_CvA_En$KS<0.05,]
+
+##Fix order of Terms for Plotting
+GO_RE_up_CvA_En_KS<-GO_RE_up_CvA_En_KS[order(GO_RE_up_CvA_En_KS$KS),]
+GO_RE_up_CvA_En_KS$Term<-factor(GO_RE_up_CvA_En_KS$Term, levels = rev(GO_RE_up_CvA_En_KS$Term))
+
+GO_RE_up_CvA_En_KS
+
+```
+
+
+```{r}
+GO_RE_up_CvA_KS.plot<-ggplot(head(GO_RE_up_CvA_En_KS, n=20),
+  aes(x = Term, y = -log10(KS), size = -log10(KS), fill = -log10(KS)))+
+  expand_limits(y = 1.5) + ylim(1,6)+
+  geom_hline(yintercept = c(-log10(0.01), -log10(0.001)), linetype = c("longdash", "solid"), colour = c("black", "black"), linewidth = c(1, 1)) +
+  geom_point(shape = 21) + scale_size(range = c(2,12)) + scale_fill_continuous(low = "#EDD03AFF", high = "#FB8022FF")+
+   xlab('') + ylab('Enrichment score') +
+  labs(title = 'Combined vs Ambient', subtitle = 'Recovery Upregulated (GSEA)', caption = 'Cut-off lines at p=0.01 and p=0.001') +
+   theme_bw() +
+  theme(legend.position = 'right',legend.background = element_rect(),
+    plot.title = element_text(size = axis.title.sz, face = 'bold', vjust = 1,  colour="black"),
+    plot.subtitle = element_text(size = axis.txt.sz,  vjust = 1,  colour="black"),
+    plot.caption = element_text(size = leg.txt.sz, vjust = 1, face='italic',  colour="black"),
+    axis.text.x = element_text(size = axis.txt.sz,  hjust = 1.10,  colour="black"),
+    axis.text.y = element_text(size = axis.txt.sz, vjust = 0.5,  colour="black"),
+    axis.title.x = element_text(size = axis.title.sz,  colour="black"),
+    axis.title.y = element_text(size = axis.title.sz,  colour="black"),
+    axis.line = element_line(colour = 'black'), legend.key = element_blank(), legend.text = element_text(size = leg.txt.sz), title = element_text(size = leg.txt.sz))+
+   geom_text(aes(label=Significant), size=sig.sz-1)+
+  coord_flip();GO_RE_up_CvA_KS.plot
+
 ```
 
 
@@ -1519,7 +1804,17 @@ GO_C6_down_TvV.plot<-ggplot(GO_C6_down_TvV_En,
 
 # Figures
 
+### DEG Venn Diagram
+```{r}
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/PP_DEG_Venn.png", plot=DEG_PP_Venn.plot, dpi=300, width=6, height=6, units="in", bg="white")
+
+```
+
+
 ### PP Temperature vs Ambient GO
+Focus on ORA (FE Test) with default (weight01) algorithm 
 ```{r}
 ##Create Panels
 GO_PP_TvA_fig<-plot_grid(GO_PP_up_TvA_FE.plot, GO_PP_down_TvA_FE.plot, 
@@ -1533,7 +1828,8 @@ ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO.png", plot=GO_PP_T
 ```
 
 
-#### Save FE elim Results to Compare Only
+#### Save ORA elim Results to Compare Only
+Compares algorithms
 ```{r}
 ##Create Panels
 GO_PP_TvA_default.v.elim_fig<-plot_grid(GO_PP_up_TvA_FE.plot, GO_PP_up_TvA_FE.elim.plot, 
@@ -1547,7 +1843,8 @@ ggsave(filename="Figures/03_GeneExp/PP_Temperature_Ambient_GO_CompareAlg.png", p
 ```
 
 
-#### Save KS Results to Compare Only
+#### Save GSEA Results to Compare Only
+Compares ORA with GSEA (K-S Test)
 ```{r}
 ##Create Panels
 GO_PP_TvA_FEtest.v.KStest_fig<-plot_grid(GO_PP_up_TvA_FE.plot, GO_PP_up_TvA_KS.plot, 
@@ -1572,6 +1869,22 @@ GO_PP_CvA_fig<-plot_grid(GO_PP_up_CvA_FE.plot, GO_PP_down_CvA_FE.plot,
 
 ##Save Figure
 ggsave(filename="Figures/03_GeneExp/PP_Combined_Ambient_GO.png", plot=GO_PP_CvA_fig, dpi=300, width=10, height=12, units="in")
+
+```
+
+
+### Recovery GSEA
+Focusing on GSEA due to lack of DEG after recovery. Comparing GSEA at PP and RE timepoints. Focusing on upregulated genes to test the frontloading hypothesis.
+```{r}
+##Create Panels
+GO_RE_GSEA_fig<-plot_grid(GO_PP_up_TvA_KS.plot, GO_RE_up_TvA_KS.plot, 
+                          GO_PP_up_CvA_KS.plot, GO_RE_up_CvA_KS.plot,
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=2, byrow=T, labels = c('A', 'B', 'C', 'D'), 
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/RE_GSEA_GO.png", plot=GO_RE_GSEA_fig, dpi=300, width=20, height=12, units="in")
 
 ```
 
