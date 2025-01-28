@@ -1,0 +1,456 @@
+---
+title: "Custom_figures"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Functional Enrichment Combined Figure 
+## GO:BP
+```{r fig.height=23, fig.width= 15}
+library(clusterProfiler)
+library(ggplot2)
+library(dplyr)
+library(stringr)
+library(forcats)
+library(GO.db)
+library(simplifyEnrichment)
+library(rrvgo)
+library(AnnotationDbi)
+
+
+# GO:BP Naive
+
+GO_res_T1 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Naive_vs_Ambient_TP_1/ gseGO_results.tab")
+#GO_res_T2 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Naive_vs_Ambient_TP_2/ gseGO_results.tab")
+GO_res_T3 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Naive_vs_Ambient_TP_3/ gseGO_results.tab")
+GO_res_T4 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Naive_vs_Ambient_TP_4/ gseGO_results.tab")
+GO_res_T5 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Naive_vs_Ambient_TP_5/ gseGO_results.tab")
+GO_res_T6 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Naive_vs_Ambient_TP_6/ gseGO_results.tab")
+
+gene_count.GO_T1 <- GO_res_T1 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+#gene_count.GO_T2 <- GO_res_T2 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T3 <- GO_res_T3 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T4 <- GO_res_T4 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T5 <- GO_res_T5 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T6 <- GO_res_T6 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+
+df_T1 <- left_join(GO_res_T1, gene_count.GO_T1, by = "ID") %>% mutate(GeneRatio = count/setSize)
+#df_T2 <- left_join(GO_res_T2, gene_count.GO_T2, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T3 <- left_join(GO_res_T3, gene_count.GO_T3, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T4 <- left_join(GO_res_T4, gene_count.GO_T4, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T5 <- left_join(GO_res_T5, gene_count.GO_T5, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T6 <- left_join(GO_res_T6, gene_count.GO_T6, by = "ID") %>% mutate(GeneRatio = count/setSize)
+
+
+merged.res <- as.data.frame(merge_result(list(C1=df_T1,
+                                              #C2=df_T2,
+                                              C3=df_T3,
+                                              C4=df_T4,
+                                              C5=df_T5,
+                                              C6=df_T6
+                                              )))
+
+## Set up/downregulation
+merged.res$type = "upregulated"
+merged.res$type[merged.res$NES < 0] = "downregulated"
+
+target_ancestors <- c("GO:0001666","GO:0071456","GO:0002250","GO:0002376","GO:0002283","GO:0002252",
+                      "GO:0002684","GO:0008152","GO:0030324","GO:0042990","GO:0006950",
+                      "GO:0007610","GO:0008285","GO:0043522","GO:0010467","GO:0001501")
+
+merged.res<-merged.res[merged.res$qvalue < 0.05,]
+
+# Ancestor analysis
+
+find_relation_to_ancestors = function (target_ancestors, GOs_to_check, ontology = 'BP') 
+{
+    if (nrow(GOs_to_check) == 0) {
+        return(data.frame(NULL))
+    }
+    GOs_to_check = GOs_to_check#[GOs_to_check$ONTOLOGY == ontology,]
+    onto = switch(ontology, MF = GOMFANCESTOR, BP = GOBPANCESTOR, 
+        CC = GOCCANCESTOR)
+    onto = AnnotationDbi::as.list(onto)
+    onto = stack(onto[GOs_to_check$ID])
+    relations_found <- data.frame(term_id = NULL, ancestor = NULL)
+    names_of_ancestor <- c()
+    for (GO in unique(onto$ind)) {
+        sub_onto <- onto[onto$ind == GO, ]
+        if (any(sub_onto$values %in% target_ancestors)) {
+            found_ancestor <- sub_onto$values[sub_onto$values %in% 
+                target_ancestors][1]
+            temp_df <- data.frame(term_id = GO, ancestor = found_ancestor)
+            relations_found <- rbind(relations_found, temp_df)
+        }
+        else if (GO %in% target_ancestors) {
+            temp_df <- data.frame(term_id = GO, ancestor = GO)
+            relations_found <- rbind(relations_found, temp_df)
+        }
+    }
+    if (nrow(relations_found) == 0) {
+        message("NO terms associated with given ancestors were found")
+        return(data.frame(NULL))
+    }
+    num_ancestors <- length(unique(relations_found$ancestor))
+    cols <- RColorBrewer::brewer.pal(12, name = "Paired")
+    names(cols) <- unique(relations_found$ancestor)
+    relations_found$group_color <- cols[relations_found$ancestor]
+    GOs_ancestor_found <- GOs_to_check[GOs_to_check$ID %in% 
+        relations_found$term_id, ]
+    #GOs_ancestor_found <- subset(GOs_ancestor_found, select = -c(group_color))
+    GOs_ancestor_found <- merge(GOs_ancestor_found, relations_found, 
+        by.x="ID", by.y="term_id")
+    GOs_ancestor_found <- GOs_ancestor_found[order(GOs_ancestor_found$ancestor), 
+        ]
+    GOs_ancestor_found$group_color <- factor(GOs_ancestor_found$group_color, 
+        levels = unique(GOs_ancestor_found$group_color))
+    goterms <- Term(target_ancestors)
+    goterms <- as.data.frame(goterms) %>% na.omit()
+    goterms$ancestor <- row.names(goterms)
+    colnames(goterms) <- c("ancestor_name", "ancestor")
+    GOs_ancestor_found <- merge(GOs_ancestor_found, goterms, 
+        by = "ancestor")
+    return(GOs_ancestor_found)
+}
+
+GOs_ancestors_clust<-find_relation_to_ancestors(target_ancestors,merged.res)
+
+
+set.seed(888)
+go_id = merged.res$ID
+mat = GO_similarity(go_id, ont = "BP")
+df = simplifyGO(mat) %>%
+  dplyr::arrange(-cluster)
+df$term <- Term(df$id)
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.Hs.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res$qvalue), merged.res$ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.7,
+                                orgdb=org.Hs.eg.db)
+
+pdf("Figures/FigSn_GOTreemap_NaiveChallenge.pdf", width=10, height=10)
+treemapPlot(reducedTerms)
+dev.off()
+
+#Plot Full GO:BP enrichment comparizon
+num_cols<-length(unique(GOs_ancestors_clust$Cluster))
+
+GOs_ancestors_clust$Description <- factor(GOs_ancestors_clust$Description, levels = df$term, ordered = T)
+
+plt <-ggplot(GOs_ancestors_clust, aes(x = Cluster, y = Description, color=ancestor_name, shape=type)) +
+    geom_point(aes(size=setSize,shape=type),show.legend = TRUE) +
+    scale_shape_manual(values=c("\u25B2","\u25BC"),breaks = c('upregulated','downregulated'))
+if(length(unique(GOs_ancestors_clust$setSize))>1){
+    plt<-plt+    scale_size(name   = "term size",
+                            range = c(5,15))
+                
+}
+plt<-plt+
+    scale_y_discrete(labels = function(x) str_wrap(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=0)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(color = guide_legend(override.aes = list(name = "", size = 8, shape = "\u25B2"))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    labs(shape="direction", colour="GO ancestor term") +
+    ylab("") +
+    xlab("") +
+    facet_wrap(~Cluster,scales='free_x',ncol=num_cols)
+
+## GO gene set enrichment
+# Upregulated (Higher expression in Lab_cross)
+# Downregulated (Lower expression in Lab_cross)
+# Color by ancestor
+plt
+
+#ggsave(filename = "Figures/FigSn_GOenrichment_NaiveChallenge.pdf", plt, width = 10, height = 10)
+cairo_pdf("Figures/FigSn_GOenrichment_NaiveChallenge.pdf", width = 13, height = 10)
+plt
+dev.off()
+#Plot By Reduced terms 
+
+
+GO_reduced <- merged.res %>%
+  left_join(reducedTerms, by = c("ID" = "go")) %>%
+  group_by(parent, Cluster) %>%
+  reframe(
+    NES = mean(NES, na.rm = TRUE),
+    GeneRatio = mean(GeneRatio),
+    parent = parent,
+    parentTerm = parentTerm,
+    Cluster = Cluster,
+    cluster = cluster
+  ) %>%
+  na.omit() %>%
+  unique() %>%
+  dplyr::arrange(-cluster, )
+
+GO_reduced$parentTerm <- factor(GO_reduced$parentTerm, levels = unique(GO_reduced$parentTerm), ordered = T)
+GO_reduced$type = "upregulated"
+GO_reduced$type[GO_reduced$NES < 0] = "downregulated"
+
+num_cols<-length(unique(GO_reduced$Cluster))
+plt1 <-ggplot(GO_reduced, aes(x = Cluster, y = parentTerm, color=type, shape=type)) +
+    geom_point(aes(size=GeneRatio,shape=type),show.legend = TRUE) +
+    scale_shape_manual(name = "direction", values=c("\u25B2","\u25BC"),breaks = c('upregulated','downregulated')) +
+    scale_color_manual(name = "direction",breaks = c('upregulated','downregulated'), values = c("#B31B21", "#1465AC")) 
+                      
+if(length(unique(GO_reduced$GeneRatio))>1){
+    plt1<-plt1+    scale_size(name   = "geneRatio",
+                            range = c(5,15))
+                
+}
+plt1<-plt1+
+    scale_y_discrete(labels = function(x) str_wrap(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=0)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    ylab("") +
+    xlab("") +
+    facet_wrap(~Cluster,scales='free_x',ncol=num_cols)
+
+## KEGG gene set enrichment
+# Upregulated (Higher expression in Lab_cross)
+# Downregulated (Lower expression in Lab_cross)
+
+
+plt1
+
+#pdf.options(encoding=)
+#ggsave(filename = "gene_expression/figures/FigSn_Reduced_GOBP_Abdominal.pdf", plt1, width = 15, height = 14)
+cairo_pdf("Figures/FigSn_Reduced_GOBP_NaiveChallenge.pdf", width = 13, height = 10)
+plt1
+dev.off()
+```
+
+## Temperature Challenge
+```{r}
+#GO:BP Temperature challenge
+
+GO_res_T1 <- read_delim(file = "Outputs/TS_Outputs/TvsA/GSEA_results/Temperature_vs_Ambient_TP_1/ gseGO_results.tab")
+#GO_res_T2 <- read_delim(file = "Outputs/TS_Outputs/VvsA/GSEA_results/Temperature_vs_Ambient_TP_2/ gseGO_results.tab")
+GO_res_T3 <- read_delim(file = "Outputs/TS_Outputs/TvsA/GSEA_results/Temperature_vs_Ambient_TP_3/ gseGO_results.tab")
+GO_res_T4 <- read_delim(file = "Outputs/TS_Outputs/TvsA/GSEA_results/Temperature_vs_Ambient_TP_4/ gseGO_results.tab")
+GO_res_T5 <- read_delim(file = "Outputs/TS_Outputs/TvsA/GSEA_results/Temperature_vs_Ambient_TP_5/ gseGO_results.tab")
+GO_res_T6 <- read_delim(file = "Outputs/TS_Outputs/TvsA/GSEA_results/Temperature_vs_Ambient_TP_6/ gseGO_results.tab")
+
+gene_count.GO_T1 <- GO_res_T1 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+#gene_count.GO_T2 <- GO_res_T2 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T3 <- GO_res_T3 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T4 <- GO_res_T4 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T5 <- GO_res_T5 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+gene_count.GO_T6 <- GO_res_T6 %>% group_by(ID) %>% summarise(count = sum(str_count(core_enrichment, "/")) + 1)
+
+df_T1 <- left_join(GO_res_T1, gene_count.GO_T1, by = "ID") %>% mutate(GeneRatio = count/setSize)
+#df_T2 <- left_join(GO_res_T2, gene_count.GO_T2, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T3 <- left_join(GO_res_T3, gene_count.GO_T3, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T4 <- left_join(GO_res_T4, gene_count.GO_T4, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T5 <- left_join(GO_res_T5, gene_count.GO_T5, by = "ID") %>% mutate(GeneRatio = count/setSize)
+df_T6 <- left_join(GO_res_T6, gene_count.GO_T6, by = "ID") %>% mutate(GeneRatio = count/setSize)
+
+
+merged.res <- as.data.frame(merge_result(list(C1=df_T1,
+                                              #C2=df_T2,
+                                              C3=df_T3,
+                                              C4=df_T4,
+                                              C5=df_T5,
+                                              C6=df_T6
+                                              )))
+
+## Set up/downregulation
+merged.res$type = "upregulated"
+merged.res$type[merged.res$NES < 0] = "downregulated"
+
+target_ancestors <- c("GO:0001666","GO:0071456","GO:0002250","GO:0002376","GO:0002283","GO:0002252",
+                      "GO:0002684","GO:0008152","GO:0030324","GO:0042990","GO:0006950",
+                      "GO:0007610","GO:0008285","GO:0043522","GO:0010467","GO:0001501")
+
+merged.res<-merged.res[merged.res$qvalue < 0.05,]
+
+# Ancestor analysis
+
+find_relation_to_ancestors = function (target_ancestors, GOs_to_check, ontology = 'BP') 
+{
+    if (nrow(GOs_to_check) == 0) {
+        return(data.frame(NULL))
+    }
+    GOs_to_check = GOs_to_check#[GOs_to_check$ONTOLOGY == ontology,]
+    onto = switch(ontology, MF = GOMFANCESTOR, BP = GOBPANCESTOR, 
+        CC = GOCCANCESTOR)
+    onto = AnnotationDbi::as.list(onto)
+    onto = stack(onto[GOs_to_check$ID])
+    relations_found <- data.frame(term_id = NULL, ancestor = NULL)
+    names_of_ancestor <- c()
+    for (GO in unique(onto$ind)) {
+        sub_onto <- onto[onto$ind == GO, ]
+        if (any(sub_onto$values %in% target_ancestors)) {
+            found_ancestor <- sub_onto$values[sub_onto$values %in% 
+                target_ancestors][1]
+            temp_df <- data.frame(term_id = GO, ancestor = found_ancestor)
+            relations_found <- rbind(relations_found, temp_df)
+        }
+        else if (GO %in% target_ancestors) {
+            temp_df <- data.frame(term_id = GO, ancestor = GO)
+            relations_found <- rbind(relations_found, temp_df)
+        }
+    }
+    if (nrow(relations_found) == 0) {
+        message("NO terms associated with given ancestors were found")
+        return(data.frame(NULL))
+    }
+    num_ancestors <- length(unique(relations_found$ancestor))
+    cols <- RColorBrewer::brewer.pal(12, name = "Paired")
+    names(cols) <- unique(relations_found$ancestor)
+    relations_found$group_color <- cols[relations_found$ancestor]
+    GOs_ancestor_found <- GOs_to_check[GOs_to_check$ID %in% 
+        relations_found$term_id, ]
+    #GOs_ancestor_found <- subset(GOs_ancestor_found, select = -c(group_color))
+    GOs_ancestor_found <- merge(GOs_ancestor_found, relations_found, 
+        by.x="ID", by.y="term_id")
+    GOs_ancestor_found <- GOs_ancestor_found[order(GOs_ancestor_found$ancestor), 
+        ]
+    GOs_ancestor_found$group_color <- factor(GOs_ancestor_found$group_color, 
+        levels = unique(GOs_ancestor_found$group_color))
+    goterms <- Term(target_ancestors)
+    goterms <- as.data.frame(goterms) %>% na.omit()
+    goterms$ancestor <- row.names(goterms)
+    colnames(goterms) <- c("ancestor_name", "ancestor")
+    GOs_ancestor_found <- merge(GOs_ancestor_found, goterms, 
+        by = "ancestor")
+    return(GOs_ancestor_found)
+}
+
+GOs_ancestors_clust<-find_relation_to_ancestors(target_ancestors,merged.res)
+
+
+set.seed(888)
+go_id = merged.res$ID
+mat = GO_similarity(go_id, ont = "BP")
+df = simplifyGO(mat) %>%
+  dplyr::arrange(-cluster)
+df$term <- Term(df$id)
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.Hs.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res$qvalue), merged.res$ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.7,
+                                orgdb=org.Hs.eg.db)
+
+pdf("Figures/FigSn_GOTreemap_TemperatureChallenge.pdf", width=10, height=10)
+treemapPlot(reducedTerms)
+dev.off()
+
+#Plot Full GO:BP enrichment comparizon
+num_cols<-length(unique(GOs_ancestors_clust$Cluster))
+
+GOs_ancestors_clust$Description <- factor(GOs_ancestors_clust$Description, levels = df$term, ordered = T)
+
+plt <-ggplot(GOs_ancestors_clust, aes(x = Cluster, y = Description, color=ancestor_name, shape=type)) +
+    geom_point(aes(size=setSize,shape=type),show.legend = TRUE) +
+    scale_shape_manual(values=c("\u25B2","\u25BC"),breaks = c('upregulated','downregulated'))
+if(length(unique(GOs_ancestors_clust$setSize))>1){
+    plt<-plt+    scale_size(name   = "term size",
+                            range = c(5,15))
+                
+}
+plt<-plt+
+    scale_y_discrete(labels = function(x) str_wrap(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=0)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(color = guide_legend(override.aes = list(name = "", size = 8, shape = "\u25B2"))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    labs(shape="direction", colour="GO ancestor term") +
+    ylab("") +
+    xlab("") +
+    facet_wrap(~Cluster,scales='free_x',ncol=num_cols)
+
+## GO gene set enrichment
+# Upregulated (Higher expression in Lab_cross)
+# Downregulated (Lower expression in Lab_cross)
+# Color by ancestor
+plt
+
+#ggsave(filename = "Figures/FigSn_GOenrichment_TemperatureChallenge.pdf", plt, width = 10, height = 10)
+cairo_pdf("Figures/FigSn_GOenrichment_TemperatureChallenge.pdf", width = 10, height = 5)
+plt
+dev.off()
+#Plot By Reduced terms 
+
+
+GO_reduced <- merged.res %>%
+  left_join(reducedTerms, by = c("ID" = "go")) %>%
+  group_by(parent, Cluster) %>%
+  reframe(
+    NES = mean(NES, na.rm = TRUE),
+    GeneRatio = mean(GeneRatio),
+    parent = parent,
+    parentTerm = parentTerm,
+    Cluster = Cluster,
+    cluster = cluster
+  ) %>%
+  na.omit() %>%
+  unique() %>%
+  dplyr::arrange(-cluster, )
+
+GO_reduced$parentTerm <- factor(GO_reduced$parentTerm, levels = unique(GO_reduced$parentTerm), ordered = T)
+GO_reduced$type = "upregulated"
+GO_reduced$type[GO_reduced$NES < 0] = "downregulated"
+
+num_cols<-length(unique(GO_reduced$Cluster))
+plt1 <-ggplot(GO_reduced, aes(x = Cluster, y = parentTerm, color=type, shape=type)) +
+    geom_point(aes(size=GeneRatio,shape=type),show.legend = TRUE) +
+    scale_shape_manual(name = "direction", values=c("\u25B2","\u25BC"),breaks = c('upregulated','downregulated')) +
+    scale_color_manual(name = "direction",breaks = c('upregulated','downregulated'), values = c("#B31B21", "#1465AC")) 
+                      
+if(length(unique(GO_reduced$GeneRatio))>1){
+    plt1<-plt1+    scale_size(name   = "geneRatio",
+                            range = c(5,15))
+                
+}
+plt1<-plt1+
+    scale_y_discrete(labels = function(x) str_wrap(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=0)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    ylab("") +
+    xlab("") +
+    facet_wrap(~Cluster,scales='free_x',ncol=num_cols)
+
+## KEGG gene set enrichment
+# Upregulated (Higher expression in Lab_cross)
+# Downregulated (Lower expression in Lab_cross)
+
+
+plt1
+
+#pdf.options(encoding=)
+#ggsave(filename = "gene_expression/figures/FigSn_Reduced_GOBP_Abdominal.pdf", plt1, width = 15, height = 14)
+cairo_pdf("Figures/FigSn_Reduced_GOBP_TemperatureChallenge.pdf", width = 13, height = 6)
+plt1
+dev.off()
+```
+

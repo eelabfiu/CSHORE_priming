@@ -1,0 +1,4 @@
+,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
+1,query_1,TRUE,0.0356813779232777,6,58,2,0.0344827586206897,0.333333333333333,calcium ion homeostasis,GO_BP,,22530,1413,
+2,query_1,TRUE,0.0280252325651049,649,57,8,0.140350877192982,0.012326656394453,calcium ion binding,GO_MF,,23105,76,
+3,query_1,TRUE,0.0327516052028335,9,57,2,0.0350877192982456,0.222222222222222,signaling receptor inhibitor activity,GO_MF,,23105,1036,

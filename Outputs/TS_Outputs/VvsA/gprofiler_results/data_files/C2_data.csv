@@ -1,0 +1,6 @@
+,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
+1,query_1,TRUE,0.000482941053841921,701,656,43,0.0655487804878049,0.0613409415121255,extracellular region,GO_CC,,22429,12,
+2,query_1,TRUE,0.0170405803548137,4110,656,157,0.239329268292683,0.0381995133819951,membrane,GO_CC,,22429,10,
+3,query_1,TRUE,0.0220271628285411,11,656,4,0.00609756097560976,0.363636363636364,spindle microtubule,GO_CC,,22429,272,
+4,query_1,TRUE,0.011810436102173,208,694,18,0.0259365994236311,0.0865384615384615,transmembrane signaling receptor activity,GO_MF,,23105,141,
+5,query_1,TRUE,0.0174692526981469,9,694,4,0.00576368876080692,0.444444444444444,dipeptidyl-peptidase activity,GO_MF,,23105,1098,

@@ -1,0 +1,7 @@
+,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
+1,query_1,TRUE,0.00701306083837502,4,46,2,0.0434782608695652,0.5,complement activation,GO_BP,,22530,168,
+2,query_1,TRUE,0.024449993266768,7,46,2,0.0434782608695652,0.285714285714286,vitamin A import into cell,GO_BP,,22530,274,
+3,query_1,TRUE,0.000412588983943372,1231,40,11,0.275,0.00893582453290008,plasma membrane,GO_CC,,22429,11,
+4,query_1,TRUE,0.045880850189118,23,40,2,0.05,0.0869565217391304,cation channel complex,GO_CC,,22429,282,
+5,query_1,TRUE,0.0097631843574147,111,47,4,0.0851063829787234,0.036036036036036,serine-type endopeptidase activity,GO_MF,,23105,111,
+6,query_1,TRUE,0.0143157220127509,8,47,2,0.0425531914893617,0.25,retinol transmembrane transporter activity,GO_MF,,23105,177,

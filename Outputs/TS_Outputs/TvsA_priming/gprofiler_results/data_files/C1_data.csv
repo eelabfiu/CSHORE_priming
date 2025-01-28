@@ -1,0 +1,7 @@
+,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
+1,query_1,TRUE,0.0161436468040188,524,147,13,0.0884353741496599,0.0248091603053435,transmembrane transport,GO_BP,,22530,132,
+2,query_1,TRUE,0.00128719860809194,656,153,16,0.104575163398693,0.024390243902439,extracellular space,GO_CC,,22429,38,
+3,query_1,TRUE,0.00289638783279392,701,153,16,0.104575163398693,0.0228245363766049,extracellular region,GO_CC,,22429,12,
+4,query_1,TRUE,0.00344071882931404,129,153,7,0.0457516339869281,0.0542635658914729,extracellular matrix,GO_CC,,22429,90,
+5,query_1,TRUE,0.00841294834525785,33,153,4,0.0261437908496732,0.121212121212121,myosin II complex,GO_CC,,22429,507,
+6,query_1,TRUE,0.00159245501410469,63,166,6,0.036144578313253,0.0952380952380952,extracellular matrix structural constituent,GO_MF,,23105,82,

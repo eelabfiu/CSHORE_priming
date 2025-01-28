@@ -1,0 +1,4 @@
+,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
+1,query_1,TRUE,0.0135537544109554,32,48,3,0.0625,0.09375,modulation of process of another organism,GO_BP,,22530,203,
+2,query_1,TRUE,0.0177819273460297,98,48,4,0.0833333333333333,0.0408163265306122,regulation of response to stress,GO_BP,,22530,344,
+3,query_1,TRUE,0.0388166947492606,8,48,2,0.0416666666666667,0.25,regulation of innate immune response,GO_BP,,22530,1573,

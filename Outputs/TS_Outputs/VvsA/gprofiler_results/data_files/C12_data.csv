@@ -1,0 +1,5 @@
+,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
+1,query_1,TRUE,0.00801175490867817,307,86,8,0.0930232558139535,0.0260586319218241,monoatomic ion transport,GO_BP,,22530,133,
+2,query_1,TRUE,0.0499811686963542,5,86,2,0.0232558139534884,0.4,peptidyl-tyrosine sulfation,GO_BP,,22530,655,
+3,query_1,TRUE,0.00112269906722206,255,89,8,0.0898876404494382,0.0313725490196078,monoatomic ion channel activity,GO_MF,,23105,98,
+4,query_1,TRUE,0.0253684285840387,5,89,2,0.0224719101123595,0.4,protein-tyrosine sulfotransferase activity,GO_MF,,23105,396,

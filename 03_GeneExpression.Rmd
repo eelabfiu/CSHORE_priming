@@ -152,6 +152,39 @@ ggsave(filename="Figures/03_GeneExp/FigS4_TagSeq_Stats.png", plot=countfig, dpi=
 
 ```
 
+## Outlier detection
+```{r outlier detection}
+library(glmpca)
+### Remove genes counted zero times
+dds <- TAGdds[ rowSums(counts(TAGdds)) > 0, ]
+
+# GLM PCA
+gpca <- glmpca(counts(dds), L=2)
+gpca.dat <- gpca$factors
+gpca.dat$Sample <- dds$RandN
+gpca.dat$Treatment <- dds$Treatment
+gpca.dat$timepoint<- dds$Timepoint
+gpca.dat2 <- gpca.dat[gpca.dat$timepoint %in% c("C1", "C2", "C3", "C4","C5","C6"),]
+gpca.dat2 <- droplevels.data.frame(gpca.dat2)
+pglmpca <- ggplot(gpca.dat2, aes(x = dim1, y = dim2, color = Treatment, label = Sample, shape = timepoint)) +
+  geom_point(size =3,) + coord_fixed() +   
+  ggtitle("glmpca - Generalized PCA, ")
+pglmpca
+
+library(PoiClaClu)
+library(RColorBrewer)
+library(pheatmap)
+poisd <- PoissonDistance(t(counts(dds)))
+samplePoisDistMatrix <- as.matrix(poisd$dd)
+colnames(samplePoisDistMatrix) <- rownames(colData(dds))
+colors <- colorRampPalette( rev(brewer.pal(9, "Blues")) )(255)
+
+pheatmap(samplePoisDistMatrix,
+         clustering_distance_rows = poisd$dd,
+         clustering_distance_cols = poisd$dd,
+         col = colors)
+
+```
 
 # Expression Datasets
 
