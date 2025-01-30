@@ -378,6 +378,37 @@ acer_gos <- upload_GMT_file("Data/ACER_gmt.zip")
 # token created gp__2qxU_cIds_Ge0
 ```
 
+# Modify functions
+
+```{r}
+# include l2fShirkage in the DESeq analysis
+
+DE_using_DESeq2 <- function (time_object, groups, samples_to_use, exp_name, main_key, 
+    condition_factor = NULL) 
+{
+    filter_type <- slot(time_object, "DE_p_filter")
+    pval_thresh <- slot(time_object, "DE_p_thresh")
+    l2fc_thresh <- slot(time_object, "DE_l2fc_thresh")
+    dds <- slot(time_object, "DESeq2_obj")[, samples_to_use]
+    if (main_key == "temporal") {
+        dds@colData@listData[["condition"]] <- condition_factor
+    }
+    dds <- DESeq(dds)
+    DE_results <- lfcShrink(dds, coef=paste("condition", groups[1], "vs", 
+        groups[2], sep = "_"), type="apeglm")
+    DE_results <- DE_results[order(DE_results["padj"]), ]
+    DE_results <- merge(as.data.frame(DE_results), as.data.frame(counts(dds, 
+        normalized = TRUE)), by = "row.names", sort = FALSE)
+    names(DE_results)[1] <- "gene_id"
+    DE_results <- na.omit(DE_results)
+    DE_sig <- DE_results[DE_results[filter_type] < pval_thresh & 
+        abs(DE_results$log2FoldChange) > l2fc_thresh, ]
+    res_list <- list(sub_dds = dds, DE_raw_data = DE_results, 
+        DE_sig_data = DE_sig)
+    time_object@DE_results[[main_key]][[exp_name]] <- res_list
+    return(time_object)
+}
+```
 
 # Check DE for V vs A
 ```{r pipeline for DE and clustering VvsA}
@@ -400,13 +431,13 @@ VvsA_TS_object <- add_experiment_data(VvsA_TS_object,
                                         sample_dta_path="Data/Challenge_VvsA/sample_meta.csv",
                                         count_dta_path="Data/Challenge_VvsA/counts/")
 VvsA_TS_object <- add_semantic_similarity_data(VvsA_TS_object,"BP")
-
+DE_using_DESeq2
 # DESeq2 -------------------
 VvsA_TS_object <- normalize_timeSeries_with_deseq2(time_object=VvsA_TS_object)
 #Perform conditional differential gene expression analysis
 VvsA_TS_object<-conditional_DE_wrapper(VvsA_TS_object)
 #Perform temporal differential gene expression analysis
-VvsA_TS_object<-temporal_DE_wrapper(VvsA_TS_object,do_all_combinations=TRUE)
+VvsA_TS_object<-temporal_DE_wrapper(VvsA_TS_object,do_all_combinations=FALSE)
 
 # PART -------------------
 #Extract genes for PART clustering based on defined log(2)foldChange threshold
@@ -423,7 +454,6 @@ VvsA_TS_object<-prep_counts_for_PART(object=VvsA_TS_object,target_genes=signi_ge
 
 #Sets a seed for reproducibility
 set.seed('123456')
-
 
 VvsA_TS_object<-compute_PART(VvsA_TS_object,part_recursion=120,part_min_clust=50,
                         custom_seed=123456,dist_param="euclidean", hclust_param="average")

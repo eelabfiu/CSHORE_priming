@@ -308,6 +308,7 @@ GO_PP_up_TvA_En_KS.elim$Term<-factor(GO_PP_up_TvA_En_KS.elim$Term, levels = rev(
 
 
 GO_PP_up_TvA_En_FE
+write.csv(GO_PP_up_TvA_En_FE, file = "Outputs/TvsA_PP_up_topGO.csv")
 GO_PP_up_TvA_En_FE.elim
 GO_PP_up_TvA_En_KS
 GO_PP_up_TvA_En_KS.elim
@@ -481,6 +482,7 @@ GO_PP_down_TvA_En_KS$Term<-factor(GO_PP_down_TvA_En_KS$Term, levels = c(GO_PP_do
 
 
 GO_PP_down_TvA_En_FE
+write.csv(GO_PP_down_TvA_En_FE, file = "Outputs/TvsA_PP_down_topGO.csv")
 GO_PP_down_TvA_En_KS
 
 ```
@@ -568,6 +570,7 @@ GO_PP_up_CvA_En_FE<-GO_PP_up_CvA_En[GO_PP_up_CvA_En$Fisher<0.05,]
 GO_PP_up_CvA_En_FE$Term<-factor(GO_PP_up_CvA_En_FE$Term, levels = rev(GO_PP_up_CvA_En_FE$Term))
 
 GO_PP_up_CvA_En_FE
+write.csv(GO_PP_up_CvA_En_FE, file = "Outputs/CvsA_PP_up_topGO.csv")
 ```
 
 
@@ -684,6 +687,7 @@ GO_PP_down_CvA_En_FE<-GO_PP_down_CvA_En[GO_PP_down_CvA_En$Fisher<0.05,]
 GO_PP_down_CvA_En_FE$Term<-factor(GO_PP_down_CvA_En_FE$Term, levels = c(GO_PP_down_CvA_En_FE$Term))
 
 GO_PP_down_CvA_En_FE
+write.csv(GO_PP_down_CvA_En_FE, file = "Outputs/CvsA_PP_down_topGO.csv")
 ```
 
 

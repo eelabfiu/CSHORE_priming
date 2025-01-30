@@ -9,13 +9,13 @@ output:
   html_notebook:
     toc: yes
     toc_float: yes
----s
+---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-```{r load result objects and orgDb}
+```{r load result objects and orgDb} 
 library(clusterProfiler)
 library(ggplot2)
 library(enrichplot) 
@@ -30,7 +30,7 @@ library(GO.db)
 # GO Gene Set enrichment Analysis GSEA
 ## Load GO annot for A.cervicornis 
 
-```{r eval=FALSE, include=FALSE}
+```{r eval=FALSE, include=FALSE} 
 go.all <- read.delim("Data/ACER_GO.txt", sep = "\t", header = F) %>%
   separate_rows(.,V2, sep = ";")
   
@@ -44,7 +44,7 @@ go.all <- go.all[go.all$go_id != "", ] %>%
 ```
 
 ## Priming/Recovery Temperature
-```{r FE for TvsA_Priming}
+```{r FE for TvsA_Priming} 
 
 name_result_folder<-'Outputs/TS_Outputs/TvsA_priming/'
 
@@ -53,7 +53,7 @@ names(TvsA_P_TS_object@DE_results$conditional)
 
 #Select target DE results
 target_DE='conditional'
-target_name='Temperature_vs_Ambient_TP_3' #Change Time point and re-run to complete analysis
+target_name='Temperature_vs_Ambient_TP_1' #Change Time point and re-run to complete analysis
 
 #Extract gene list
 extracted_de <- TvsA_P_TS_object@DE_results[[target_DE]][[target_name]]$DE_raw_data[,c('gene_id','log2FoldChange')] 
@@ -284,7 +284,7 @@ ggsave(plot = cnet,filename = paste0(results_folder,"category_network.png"),widt
 ```
 
 ## Challenge Temperature vs Ambient
-```{r FE for TvsA_Challenge}
+```{r FE for TvsA_Challenge} 
 
 name_result_folder<-'Outputs/TS_Outputs/TvsA/'
 
@@ -364,7 +364,7 @@ ggsave(plot = cnet,filename = paste0(results_folder,"category_network.png"),widt
 ```
 
 ## Challenge Naive vs Ambient
-```{r FE for TvsA_Challenge}
+```{r FE for TvsA_Challenge} 
 
 name_result_folder<-'Outputs/TS_Outputs/VvsA/'
 
@@ -373,7 +373,7 @@ names(VvsA_TS_object@DE_results$conditional)
 
 #Select target DE results
 target_DE='conditional'
-target_name='Naive_vs_Ambient_TP_6' #Change Time point and re-run to complete analysis
+target_name='Naive_vs_Ambient_TP_2' #Change Time point and re-run to complete analysis
 
 #Extract gene list
 extracted_de <- VvsA_TS_object@DE_results[[target_DE]][[target_name]]$DE_raw_data[,c('gene_id','log2FoldChange')] 
