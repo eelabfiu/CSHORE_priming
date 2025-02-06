@@ -2,7 +2,7 @@
 title: "Comparing Methods to Analyze Gene Expression"
 author: "Serena Hackerott and Javier Rodriguez-Casariego"
 date: "2/6/2024"
-Outputs:
+output:
   html_document:
     toc: true
     df_print: paged
