@@ -1,0 +1,1684 @@
+---
+title: "Organize Gene Expression Data Throughout Stress Priming"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "3/12/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("topGO")) BiocManager::install("topGO")
+if (!require("devtools")) install.packages("devtools")
+if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
+
+##Load Packages
+library(tidyverse) #Required for data organization
+library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
+library(topGO) #Required for GO term enrichment analysis with nonmodel organisms
+library(ggvenn) #Required for custom Venn Diagrams 
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+
+### Differential Expression Files
+Load DEG Results data created in 03_UpdatedGeneExpression.Rmd
+```{r}
+##Priming
+load("Outputs/DE_Cross.RData")
+
+##Challenge
+load("Outputs/DE_Chal.RData")
+
+```
+
+
+### Annotation Files
+Note: Code for creating GO term annotation file is in GO_Annot.Rmd
+```{r}
+##Load data for topGO
+gene2go<-readMappings(file="Data/ACER_GO.txt", IDsep=";", sep="\t")
+```
+
+
+```{r eval=FALSE, include=FALSE} 
+go.all <- read.delim("Data/ACER_GO.txt", sep = "\t", header = F) %>%
+  separate_rows(.,V2, sep = ";")
+  
+colnames(go.all) <- c("gene", "go_id")
+
+## remove the genes that don't have a GO annotation and add Term and Ontology.
+go.all <- go.all[go.all$go_id != "", ] %>%
+  dplyr::mutate(term = Term(go_id),
+                ontology = Ontology(go_id)) %>%
+  na.omit()
+
+```
+
+
+# Gene Ontology Functional Enrichment 
+
+### Selection Parameters
+
+Fisher's Exact Test for Over-Representation Analysis (ORA). Genes of Interest will be identified using the sigDiffGenes function based on adjusted p-values < 0.05 (DESeq).
+```{r}
+sigDiffGenes <- function(allScore) {
+return(allScore < 0.05)}
+
+```
+
+
+Setting nodeSize to 5 to remove GO Terms with <5 Annotated Genes 
+```{r}
+GOnode<-5
+```
+
+
+### Gene Lists
+From each model, creating Gene Lists for each timepoint. For Over-Representation Analysis (Fisher's Exact test), genes of interested will be identified from this list based on the adjusted p-value and cutoff set in sigDiffGenes function above (p < 0.05).
+
+#### Priming
+```{r}
+##Dataframe of DESeq Results of all Genes
+DES_Cross_res<-DE_Cross %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, padj)
+
+```
+
+
+Temperature vs Ambient
+```{r}
+## All Timepoints
+GL_Cross_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_Cross_up_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_Cross_up_T<-na.omit(GL_Cross_up_T)
+
+GL_Cross_down_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_Cross_down_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_Cross_down_T<-na.omit(GL_Cross_down_T)
+
+
+##PP
+GL_PP_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_PP_up_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_PP_up_T<-na.omit(GL_PP_up_T)
+
+GL_PP_down_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_PP_down_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_PP_down_T<-na.omit(GL_PP_down_T)
+
+
+##RE
+GL_RE_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_RE_up_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_RE_up_T<-na.omit(GL_RE_up_T)
+
+GL_RE_down_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_RE_down_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_RE_down_T<-na.omit(GL_RE_down_T)
+
+```
+
+
+Combined vs Ambient
+```{r}
+## All Timepoints
+GL_Cross_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_Cross_up_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_Cross_up_C<-na.omit(GL_Cross_up_C)
+
+GL_Cross_down_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_Cross_down_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_Cross_down_C<-na.omit(GL_Cross_down_C)
+
+
+##PP
+GL_PP_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_PP_up_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_PP_up_C<-na.omit(GL_PP_up_C)
+
+GL_PP_down_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_PP_down_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_PP_down_C<-na.omit(GL_PP_down_C)
+
+
+##RE
+GL_RE_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_RE_up_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_RE_up_C<-na.omit(GL_RE_up_C)
+
+GL_RE_down_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_RE_down_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_RE_down_C<-na.omit(GL_RE_down_C)
+
+```
+
+
+Nutrients vs Ambient
+```{r}
+## All Timepoints
+GL_Cross_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_Cross_up_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_Cross_up_N<-na.omit(GL_Cross_up_N)
+
+GL_Cross_down_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_Cross_down_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_Cross_down_N<-na.omit(GL_Cross_down_N)
+
+
+##PP
+GL_PP_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_PP_up_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_PP_up_N<-na.omit(GL_PP_up_N)
+
+GL_PP_down_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_PP_down_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_PP_down_N<-na.omit(GL_PP_down_N)
+
+
+##RE
+GL_RE_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_RE_up_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_RE_up_N<-na.omit(GL_RE_up_N)
+
+GL_RE_down_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+names(GL_RE_down_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
+GL_RE_down_N<-na.omit(GL_RE_down_N)
+
+```
+
+
+#### Challenge
+```{r}
+##Dataframe of DESeq Results of all Genes
+DES_Chal_res<-DE_Chal %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, padj)
+
+```
+
+
+Temperature vs Ambient
+```{r}
+## All Timepoints
+GL_Chal_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_Chal_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_Chal_up_T<-na.omit(GL_Chal_up_T)
+
+GL_Chal_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_Chal_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_Chal_down_T<-na.omit(GL_Chal_down_T)
+
+
+##C1
+GL_C1_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C1_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C1_up_T<-na.omit(GL_C1_up_T)
+
+GL_C1_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C1_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C1_down_T<-na.omit(GL_C1_down_T)
+
+
+##C2
+GL_C2_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C2_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C2_up_T<-na.omit(GL_C2_up_T)
+
+GL_C2_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C2_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C2_down_T<-na.omit(GL_C2_down_T)
+
+
+##C3
+GL_C3_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C3_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C3_up_T<-na.omit(GL_C3_up_T)
+
+GL_C3_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C3_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C3_down_T<-na.omit(GL_C3_down_T)
+
+
+##C4
+GL_C4_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C4_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C4_up_T<-na.omit(GL_C4_up_T)
+
+GL_C4_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C4_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C4_down_T<-na.omit(GL_C4_down_T)
+
+
+##C5
+GL_C5_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C5_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C5_up_T<-na.omit(GL_C5_up_T)
+
+GL_C5_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C5_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C5_down_T<-na.omit(GL_C5_down_T)
+
+
+##C6
+GL_C6_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C6_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C6_up_T<-na.omit(GL_C6_up_T)
+
+GL_C6_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C6_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C6_down_T<-na.omit(GL_C6_down_T)
+
+```
+
+
+Naive vs Ambient
+```{r}
+## All Timepoints
+GL_Chal_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_Chal_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_Chal_up_V<-na.omit(GL_Chal_up_V)
+
+GL_Chal_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_Chal_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_Chal_down_V<-na.omit(GL_Chal_down_V)
+
+
+##C1
+GL_C1_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C1_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C1_up_V<-na.omit(GL_C1_up_V)
+
+GL_C1_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C1_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C1_down_V<-na.omit(GL_C1_down_V)
+
+
+##C2
+GL_C2_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C2_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C2_up_V<-na.omit(GL_C2_up_V)
+
+GL_C2_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C2_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C2_down_V<-na.omit(GL_C2_down_V)
+
+
+##C3
+GL_C3_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C3_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C3_up_V<-na.omit(GL_C3_up_V)
+
+GL_C3_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C3_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C3_down_V<-na.omit(GL_C3_down_V)
+
+
+##C4
+GL_C4_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C4_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C4_up_V<-na.omit(GL_C4_up_V)
+
+GL_C4_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C4_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C4_down_V<-na.omit(GL_C4_down_V)
+
+
+##C5
+GL_C5_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C5_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C5_up_V<-na.omit(GL_C5_up_V)
+
+GL_C5_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C5_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C5_down_V<-na.omit(GL_C5_down_V)
+
+
+##C6
+GL_C6_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+names(GL_C6_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
+GL_C6_up_V<-na.omit(GL_C6_up_V)
+
+GL_C6_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+names(GL_C6_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
+GL_C6_down_V<-na.omit(GL_C6_down_V)
+
+```
+
+
+
+### TopGO Datasets
+Create topGO Datasets, focused on Biological Processes. 
+
+#### Priming
+Temperature vs Ambient
+```{r}
+##All Priming
+GO_Cross_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Cross_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_Cross_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Cross_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##PP
+GO_PP_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##RE
+GO_RE_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_RE_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_RE_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_RE_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
+
+Combined vs Ambient
+```{r}
+##All Priming
+GO_Cross_up_C <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Cross_up_C, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_Cross_down_C <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Cross_down_C, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##PP
+GO_PP_up_C <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_C, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_C <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_C, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##RE
+GO_RE_up_C <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_RE_up_C, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_RE_down_C <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_RE_down_C, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
+
+Nutrients vs Ambient
+```{r}
+##All Priming
+GO_Cross_up_N <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Cross_up_N, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_Cross_down_N <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Cross_down_N, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##PP
+GO_PP_up_N <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_up_N, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_PP_down_N <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_PP_down_N, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##RE
+GO_RE_up_N <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_RE_up_N, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_RE_down_N <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_RE_down_N, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
+
+#### Challenge
+
+Temperature vs Ambient
+```{r}
+##All Challenge
+GO_Chal_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_Chal_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C1
+GO_C1_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C1_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C1_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C1_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C2
+GO_C2_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C2_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C2_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C2_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C3
+GO_C3_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C3_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C3_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C3_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C4
+GO_C4_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C4_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C4_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C4_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C5
+GO_C5_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C5_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C5_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C5_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C6
+GO_C6_up_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_up_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C6_down_T <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_down_T, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
+
+Naive vs Ambient
+```{r}
+##All Challenge
+GO_Chal_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_Chal_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C1
+GO_C1_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C1_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C1_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C1_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C2
+GO_C2_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C2_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C2_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C2_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C3
+GO_C3_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C3_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C3_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C3_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C4
+GO_C4_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C4_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C4_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C4_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C5
+GO_C5_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C5_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C5_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C5_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+
+##C6
+GO_C6_up_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_up_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+GO_C6_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_down_V, annot = annFUN.gene2GO, geneSel=sigDiffGenes, nodeSize = GOnode)
+
+```
+
+
+### Priming Temperature vs Ambient
+
+#### All Timepoints
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_Cross_up_T_FE <- runTest(GO_Cross_up_T, algorithm="weight01", statistic="fisher")
+GO_Cross_up_T_FE
+
+##Table of Results
+GO_Cross_up_T_En<-GenTable(GO_Cross_up_T, Fisher = GO_Cross_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Cross_up_T_En$Fisher<-as.numeric(GO_Cross_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_Cross_up_T_En<-GO_Cross_up_T_En[GO_Cross_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Cross_up_T_En$Contrast<-"Temperature.Ambient"
+GO_Cross_up_T_En$Timepoint<-"Priming"
+GO_Cross_up_T_En$Expression<-"Induced"
+
+GO_Cross_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_Cross_down_T_FE <- runTest(GO_Cross_down_T, algorithm="weight01", statistic="fisher")
+GO_Cross_down_T_FE
+
+##Table of Results
+GO_Cross_down_T_En<-GenTable(GO_Cross_down_T, Fisher = GO_Cross_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Cross_down_T_En$Fisher<-as.numeric(GO_Cross_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_Cross_down_T_En<-GO_Cross_down_T_En[GO_Cross_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Cross_down_T_En$Contrast<-"Temperature.Ambient"
+GO_Cross_down_T_En$Timepoint<-"Priming"
+GO_Cross_down_T_En$Expression<-"Repressed"
+
+GO_Cross_down_T_En
+
+```
+
+
+#### Post Priming
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_PP_up_T_FE <- runTest(GO_PP_up_T, algorithm="weight01", statistic="fisher")
+GO_PP_up_T_FE
+
+##Table of Results
+GO_PP_up_T_En<-GenTable(GO_PP_up_T, Fisher = GO_PP_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_PP_up_T_En$Fisher<-as.numeric(GO_PP_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_up_T_En<-GO_PP_up_T_En[GO_PP_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_up_T_En$Contrast<-"Temperature.Ambient"
+GO_PP_up_T_En$Timepoint<-"Post Priming"
+GO_PP_up_T_En$Expression<-"Induced"
+
+GO_PP_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_PP_down_T_FE <- runTest(GO_PP_down_T, algorithm="weight01", statistic="fisher")
+GO_PP_down_T_FE
+
+##Table of Results
+GO_PP_down_T_En<-GenTable(GO_PP_down_T, Fisher = GO_PP_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_PP_down_T_En$Fisher<-as.numeric(GO_PP_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_down_T_En<-GO_PP_down_T_En[GO_PP_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_down_T_En$Contrast<-"Temperature.Ambient"
+GO_PP_down_T_En$Timepoint<-"Post Priming"
+GO_PP_down_T_En$Expression<-"Repressed"
+
+GO_PP_down_T_En
+
+```
+
+
+#### Recovery
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_RE_up_T_FE <- runTest(GO_RE_up_T, algorithm="weight01", statistic="fisher")
+GO_RE_up_T_FE
+
+##Table of Results
+GO_RE_up_T_En<-GenTable(GO_RE_up_T, Fisher = GO_RE_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_RE_up_T_En$Fisher<-as.numeric(GO_RE_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_RE_up_T_En<-GO_RE_up_T_En[GO_RE_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_RE_up_T_En$Contrast<-"Temperature.Ambient"
+GO_RE_up_T_En$Timepoint<-"Recovery"
+GO_RE_up_T_En$Expression<-"Induced"
+
+GO_RE_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_RE_down_T_FE <- runTest(GO_RE_down_T, algorithm="weight01", statistic="fisher")
+GO_RE_down_T_FE
+
+##Table of Results
+GO_RE_down_T_En<-GenTable(GO_RE_down_T, Fisher = GO_RE_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_RE_down_T_En$Fisher<-as.numeric(GO_RE_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_RE_down_T_En<-GO_RE_down_T_En[GO_RE_down_T_En$Fisher<0.05,]
+
+GO_RE_down_T_En
+
+```
+
+
+### Priming Combined vs Ambient
+
+#### All Timepoints
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_Cross_up_C_FE <- runTest(GO_Cross_up_C, algorithm="weight01", statistic="fisher")
+GO_Cross_up_C_FE
+
+##Table of Results
+GO_Cross_up_C_En<-GenTable(GO_Cross_up_C, Fisher = GO_Cross_up_C_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Cross_up_C_En$Fisher<-as.numeric(GO_Cross_up_C_En$Fisher)
+
+##Filter for Significant Terms
+GO_Cross_up_C_En<-GO_Cross_up_C_En[GO_Cross_up_C_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Cross_up_C_En$Contrast<-"Combined.Ambient"
+GO_Cross_up_C_En$Timepoint<-"Priming"
+GO_Cross_up_C_En$Expression<-"Induced"
+
+GO_Cross_up_C_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_Cross_down_C_FE <- runTest(GO_Cross_down_C, algorithm="weight01", statistic="fisher")
+GO_Cross_down_C_FE
+
+##Table of Results
+GO_Cross_down_C_En<-GenTable(GO_Cross_down_C, Fisher = GO_Cross_down_C_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Cross_down_C_En$Fisher<-as.numeric(GO_Cross_down_C_En$Fisher)
+
+##Filter for Significant Terms
+GO_Cross_down_C_En<-GO_Cross_down_C_En[GO_Cross_down_C_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Cross_down_C_En$Contrast<-"Combined.Ambient"
+GO_Cross_down_C_En$Timepoint<-"Priming"
+GO_Cross_down_C_En$Expression<-"Repressed"
+
+GO_Cross_down_C_En
+
+```
+
+
+#### Post Priming
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_PP_up_C_FE <- runTest(GO_PP_up_C, algorithm="weight01", statistic="fisher")
+GO_PP_up_C_FE
+
+##Table of Results
+GO_PP_up_C_En<-GenTable(GO_PP_up_C, Fisher = GO_PP_up_C_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_PP_up_C_En$Fisher<-as.numeric(GO_PP_up_C_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_up_C_En<-GO_PP_up_C_En[GO_PP_up_C_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_up_C_En$Contrast<-"Combined.Ambient"
+GO_PP_up_C_En$Timepoint<-"Post Priming"
+GO_PP_up_C_En$Expression<-"Induced"
+
+GO_PP_up_C_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_PP_down_C_FE <- runTest(GO_PP_down_C, algorithm="weight01", statistic="fisher")
+GO_PP_down_C_FE
+
+##Table of Results
+GO_PP_down_C_En<-GenTable(GO_PP_down_C, Fisher = GO_PP_down_C_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_PP_down_C_En$Fisher<-as.numeric(GO_PP_down_C_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_down_C_En<-GO_PP_down_C_En[GO_PP_down_C_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_down_C_En$Contrast<-"Combined.Ambient"
+GO_PP_down_C_En$Timepoint<-"Post Priming"
+GO_PP_down_C_En$Expression<-"Repressed"
+
+GO_PP_down_C_En
+
+```
+
+
+#### Recovery
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_RE_up_C_FE <- runTest(GO_RE_up_C, algorithm="weight01", statistic="fisher")
+GO_RE_up_C_FE
+
+##Table of Results
+GO_RE_up_C_En<-GenTable(GO_RE_up_C, Fisher = GO_RE_up_C_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_RE_up_C_En$Fisher<-as.numeric(GO_RE_up_C_En$Fisher)
+
+##Filter for Significant Terms
+GO_RE_up_C_En<-GO_RE_up_C_En[GO_RE_up_C_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_RE_up_C_En$Contrast<-"Combined.Ambient"
+GO_RE_up_C_En$Timepoint<-"Recovery"
+GO_RE_up_C_En$Expression<-"Induced"
+
+GO_RE_up_C_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_RE_down_C_FE <- runTest(GO_RE_down_C, algorithm="weight01", statistic="fisher")
+GO_RE_down_C_FE
+
+##Table of Results
+GO_RE_down_C_En<-GenTable(GO_RE_down_C, Fisher = GO_RE_down_C_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_RE_down_C_En$Fisher<-as.numeric(GO_RE_down_C_En$Fisher)
+
+##Filter for Significant Terms
+GO_RE_down_C_En<-GO_RE_down_C_En[GO_RE_down_C_En$Fisher<0.05,]
+
+
+GO_RE_down_C_En
+
+```
+
+
+### Priming Nutrients vs Ambient
+
+#### All Timepoints
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_Cross_up_N_FE <- runTest(GO_Cross_up_N, algorithm="weight01", statistic="fisher")
+GO_Cross_up_N_FE
+
+##Table of Results
+GO_Cross_up_N_En<-GenTable(GO_Cross_up_N, Fisher = GO_Cross_up_N_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Cross_up_N_En$Fisher<-as.numeric(GO_Cross_up_N_En$Fisher)
+
+##Filter for Significant Terms
+GO_Cross_up_N_En<-GO_Cross_up_N_En[GO_Cross_up_N_En$Fisher<0.05,]
+
+
+GO_Cross_up_N_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_Cross_down_N_FE <- runTest(GO_Cross_down_N, algorithm="weight01", statistic="fisher")
+GO_Cross_down_N_FE
+
+##Table of Results
+GO_Cross_down_N_En<-GenTable(GO_Cross_down_N, Fisher = GO_Cross_down_N_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Cross_down_N_En$Fisher<-as.numeric(GO_Cross_down_N_En$Fisher)
+
+##Filter for Significant Terms
+GO_Cross_down_N_En<-GO_Cross_down_N_En[GO_Cross_down_N_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Cross_down_N_En$Contrast<-"Nutrients.Ambient"
+GO_Cross_down_N_En$Timepoint<-"Priming"
+GO_Cross_down_N_En$Expression<-"Repressed"
+
+GO_Cross_down_N_En
+
+```
+
+
+#### Post Priming
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_PP_up_N_FE <- runTest(GO_PP_up_N, algorithm="weight01", statistic="fisher")
+GO_PP_up_N_FE
+
+##Table of Results
+GO_PP_up_N_En<-GenTable(GO_PP_up_N, Fisher = GO_PP_up_N_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_PP_up_N_En$Fisher<-as.numeric(GO_PP_up_N_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_up_N_En<-GO_PP_up_N_En[GO_PP_up_N_En$Fisher<0.05,]
+
+
+GO_PP_up_N_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_PP_down_N_FE <- runTest(GO_PP_down_N, algorithm="weight01", statistic="fisher")
+GO_PP_down_N_FE
+
+##Table of Results
+GO_PP_down_N_En<-GenTable(GO_PP_down_N, Fisher = GO_PP_down_N_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_PP_down_N_En$Fisher<-as.numeric(GO_PP_down_N_En$Fisher)
+
+##Filter for Significant Terms
+GO_PP_down_N_En<-GO_PP_down_N_En[GO_PP_down_N_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_PP_down_N_En$Contrast<-"Nutrients.Ambient"
+GO_PP_down_N_En$Timepoint<-"Post Priming"
+GO_PP_down_N_En$Expression<-"Repressed"
+
+GO_PP_down_N_En
+
+```
+
+
+#### Recovery
+
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_RE_up_N_FE <- runTest(GO_RE_up_N, algorithm="weight01", statistic="fisher")
+GO_RE_up_N_FE
+
+##Table of Results
+GO_RE_up_N_En<-GenTable(GO_RE_up_N, Fisher = GO_RE_up_N_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_RE_up_N_En$Fisher<-as.numeric(GO_RE_up_N_En$Fisher)
+
+##Filter for Significant Terms
+GO_RE_up_N_En<-GO_RE_up_N_En[GO_RE_up_N_En$Fisher<0.05,]
+
+
+GO_RE_up_N_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_RE_down_N_FE <- runTest(GO_RE_down_N, algorithm="weight01", statistic="fisher")
+GO_RE_down_N_FE
+
+##Table of Results
+GO_RE_down_N_En<-GenTable(GO_RE_down_N, Fisher = GO_RE_down_N_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_RE_down_N_En$Fisher<-as.numeric(GO_RE_down_N_En$Fisher)
+
+##Filter for Significant Terms
+GO_RE_down_N_En<-GO_RE_down_N_En[GO_RE_down_N_En$Fisher<0.05,]
+
+
+GO_RE_down_N_En
+
+```
+
+
+### Challenge Temperature vs Ambient
+
+#### All Timepoints
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_Chal_up_T_FE <- runTest(GO_Chal_up_T, algorithm="weight01", statistic="fisher")
+GO_Chal_up_T_FE
+
+##Table of Results
+GO_Chal_up_T_En<-GenTable(GO_Chal_up_T, Fisher = GO_Chal_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Chal_up_T_En$Fisher<-as.numeric(GO_Chal_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_Chal_up_T_En<-GO_Chal_up_T_En[GO_Chal_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Chal_up_T_En$Contrast<-"Temperature.Ambient"
+GO_Chal_up_T_En$Timepoint<-"Challenge"
+GO_Chal_up_T_En$Expression<-"Induced"
+
+GO_Chal_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_Chal_down_T_FE <- runTest(GO_Chal_down_T, algorithm="weight01", statistic="fisher")
+GO_Chal_down_T_FE
+
+##Table of Results
+GO_Chal_down_T_En<-GenTable(GO_Chal_down_T, Fisher = GO_Chal_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Chal_down_T_En$Fisher<-as.numeric(GO_Chal_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_Chal_down_T_En<-GO_Chal_down_T_En[GO_Chal_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Chal_down_T_En$Contrast<-"Temperature.Ambient"
+GO_Chal_down_T_En$Timepoint<-"Challenge"
+GO_Chal_down_T_En$Expression<-"Repressed"
+
+GO_Chal_down_T_En
+
+```
+
+
+#### C1
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C1_up_T_FE <- runTest(GO_C1_up_T, algorithm="weight01", statistic="fisher")
+GO_C1_up_T_FE
+
+##Table of Results
+GO_C1_up_T_En<-GenTable(GO_C1_up_T, Fisher = GO_C1_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C1_up_T_En$Fisher<-as.numeric(GO_C1_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C1_up_T_En<-GO_C1_up_T_En[GO_C1_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C1_up_T_En$Contrast<-"Temperature.Ambient"
+GO_C1_up_T_En$Timepoint<-"Challenge C1"
+GO_C1_up_T_En$Expression<-"Induced"
+
+GO_C1_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C1_down_T_FE <- runTest(GO_C1_down_T, algorithm="weight01", statistic="fisher")
+GO_C1_down_T_FE
+
+##Table of Results
+GO_C1_down_T_En<-GenTable(GO_C1_down_T, Fisher = GO_C1_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C1_down_T_En$Fisher<-as.numeric(GO_C1_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C1_down_T_En<-GO_C1_down_T_En[GO_C1_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C1_down_T_En$Contrast<-"Temperature.Ambient"
+GO_C1_down_T_En$Timepoint<-"Challenge C1"
+GO_C1_down_T_En$Expression<-"Repressed"
+
+GO_C1_down_T_En
+
+```
+
+
+#### C2
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C2_up_T_FE <- runTest(GO_C2_up_T, algorithm="weight01", statistic="fisher")
+GO_C2_up_T_FE
+
+##Table of Results
+GO_C2_up_T_En<-GenTable(GO_C2_up_T, Fisher = GO_C2_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C2_up_T_En$Fisher<-as.numeric(GO_C2_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C2_up_T_En<-GO_C2_up_T_En[GO_C2_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C2_up_T_En$Contrast<-"Temperature.Ambient"
+GO_C2_up_T_En$Timepoint<-"Challenge C2"
+GO_C2_up_T_En$Expression<-"Induced"
+
+GO_C2_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C2_down_T_FE <- runTest(GO_C2_down_T, algorithm="weight01", statistic="fisher")
+GO_C2_down_T_FE
+
+##Table of Results
+GO_C2_down_T_En<-GenTable(GO_C2_down_T, Fisher = GO_C2_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C2_down_T_En$Fisher<-as.numeric(GO_C2_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C2_down_T_En<-GO_C2_down_T_En[GO_C2_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C2_down_T_En$Contrast<-"Temperature.Ambient"
+GO_C2_down_T_En$Timepoint<-"Challenge C2"
+GO_C2_down_T_En$Expression<-"Repressed"
+
+GO_C2_down_T_En
+
+```
+
+
+#### C3
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C3_up_T_FE <- runTest(GO_C3_up_T, algorithm="weight01", statistic="fisher")
+GO_C3_up_T_FE
+
+##Table of Results
+GO_C3_up_T_En<-GenTable(GO_C3_up_T, Fisher = GO_C3_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C3_up_T_En$Fisher<-as.numeric(GO_C3_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C3_up_T_En<-GO_C3_up_T_En[GO_C3_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C3_up_T_En$Contrast<-"Temperature.Ambient"
+GO_C3_up_T_En$Timepoint<-"Challenge C3"
+GO_C3_up_T_En$Expression<-"Induced"
+
+GO_C3_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C3_down_T_FE <- runTest(GO_C3_down_T, algorithm="weight01", statistic="fisher")
+GO_C3_down_T_FE
+
+##Table of Results
+GO_C3_down_T_En<-GenTable(GO_C3_down_T, Fisher = GO_C3_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C3_down_T_En$Fisher<-as.numeric(GO_C3_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C3_down_T_En<-GO_C3_down_T_En[GO_C3_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C3_down_T_En$Contrast<-"Temperature.Ambient"
+GO_C3_down_T_En$Timepoint<-"Challenge C3"
+GO_C3_down_T_En$Expression<-"Repressed"
+
+GO_C3_down_T_En
+
+```
+
+
+#### C4
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C4_up_T_FE <- runTest(GO_C4_up_T, algorithm="weight01", statistic="fisher")
+GO_C4_up_T_FE
+
+##Table of Results
+GO_C4_up_T_En<-GenTable(GO_C4_up_T, Fisher = GO_C4_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C4_up_T_En$Fisher<-as.numeric(GO_C4_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C4_up_T_En<-GO_C4_up_T_En[GO_C4_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C4_up_T_En$Contrast<-"Temperature.Ambient"
+GO_C4_up_T_En$Timepoint<-"Challenge C4"
+GO_C4_up_T_En$Expression<-"Induced"
+
+GO_C4_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C4_down_T_FE <- runTest(GO_C4_down_T, algorithm="weight01", statistic="fisher")
+GO_C4_down_T_FE
+
+##Table of Results
+GO_C4_down_T_En<-GenTable(GO_C4_down_T, Fisher = GO_C4_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C4_down_T_En$Fisher<-as.numeric(GO_C4_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C4_down_T_En<-GO_C4_down_T_En[GO_C4_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C4_down_T_En$Contrast<-"Temperature.Ambient"
+GO_C4_down_T_En$Timepoint<-"Challenge C4"
+GO_C4_down_T_En$Expression<-"Repressed"
+
+GO_C4_down_T_En
+
+```
+
+
+#### C5
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C5_up_T_FE <- runTest(GO_C5_up_T, algorithm="weight01", statistic="fisher")
+GO_C5_up_T_FE
+
+##Table of Results
+GO_C5_up_T_En<-GenTable(GO_C5_up_T, Fisher = GO_C5_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C5_up_T_En$Fisher<-as.numeric(GO_C5_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C5_up_T_En<-GO_C5_up_T_En[GO_C5_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C5_up_T_En$Contrast<-"Temperature.Ambient"
+GO_C5_up_T_En$Timepoint<-"Challenge C5"
+GO_C5_up_T_En$Expression<-"Induced"
+
+GO_C5_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C5_down_T_FE <- runTest(GO_C5_down_T, algorithm="weight01", statistic="fisher")
+GO_C5_down_T_FE
+
+##Table of Results
+GO_C5_down_T_En<-GenTable(GO_C5_down_T, Fisher = GO_C5_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C5_down_T_En$Fisher<-as.numeric(GO_C5_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C5_down_T_En<-GO_C5_down_T_En[GO_C5_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C5_down_T_En$Contrast<-"Temperature.Ambient"
+GO_C5_down_T_En$Timepoint<-"Challenge C5"
+GO_C5_down_T_En$Expression<-"Repressed"
+
+GO_C5_down_T_En
+
+```
+
+
+#### C6
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C6_up_T_FE <- runTest(GO_C6_up_T, algorithm="weight01", statistic="fisher")
+GO_C6_up_T_FE
+
+##Table of Results
+GO_C6_up_T_En<-GenTable(GO_C6_up_T, Fisher = GO_C6_up_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C6_up_T_En$Fisher<-as.numeric(GO_C6_up_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C6_up_T_En<-GO_C6_up_T_En[GO_C6_up_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C6_up_T_En$Contrast<-"Temperature.Ambient"
+GO_C6_up_T_En$Timepoint<-"Challenge C6"
+GO_C6_up_T_En$Expression<-"Induced"
+
+GO_C6_up_T_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C6_down_T_FE <- runTest(GO_C6_down_T, algorithm="weight01", statistic="fisher")
+GO_C6_down_T_FE
+
+##Table of Results
+GO_C6_down_T_En<-GenTable(GO_C6_down_T, Fisher = GO_C6_down_T_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C6_down_T_En$Fisher<-as.numeric(GO_C6_down_T_En$Fisher)
+
+##Filter for Significant Terms
+GO_C6_down_T_En<-GO_C6_down_T_En[GO_C6_down_T_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C6_down_T_En$Contrast<-"Temperature.Ambient"
+GO_C6_down_T_En$Timepoint<-"Challenge C6"
+GO_C6_down_T_En$Expression<-"Repressed"
+
+GO_C6_down_T_En
+
+```
+
+
+### Challenge Naive vs Ambient
+
+#### All Timepoints
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_Chal_up_V_FE <- runTest(GO_Chal_up_V, algorithm="weight01", statistic="fisher")
+GO_Chal_up_V_FE
+
+##Table of Results
+GO_Chal_up_V_En<-GenTable(GO_Chal_up_V, Fisher = GO_Chal_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Chal_up_V_En$Fisher<-as.numeric(GO_Chal_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_Chal_up_V_En<-GO_Chal_up_V_En[GO_Chal_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Chal_up_V_En$Contrast<-"Naive.Ambient"
+GO_Chal_up_V_En$Timepoint<-"Challenge"
+GO_Chal_up_V_En$Expression<-"Induced"
+
+GO_Chal_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_Chal_down_V_FE <- runTest(GO_Chal_down_V, algorithm="weight01", statistic="fisher")
+GO_Chal_down_V_FE
+
+##Table of Results
+GO_Chal_down_V_En<-GenTable(GO_Chal_down_V, Fisher = GO_Chal_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Chal_down_V_En$Fisher<-as.numeric(GO_Chal_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_Chal_down_V_En<-GO_Chal_down_V_En[GO_Chal_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_Chal_down_V_En$Contrast<-"Naive.Ambient"
+GO_Chal_down_V_En$Timepoint<-"Challenge"
+GO_Chal_down_V_En$Expression<-"Repressed"
+
+GO_Chal_down_V_En
+
+```
+
+
+#### C1
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C1_up_V_FE <- runTest(GO_C1_up_V, algorithm="weight01", statistic="fisher")
+GO_C1_up_V_FE
+
+##Table of Results
+GO_C1_up_V_En<-GenTable(GO_C1_up_V, Fisher = GO_C1_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C1_up_V_En$Fisher<-as.numeric(GO_C1_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C1_up_V_En<-GO_C1_up_V_En[GO_C1_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C1_up_V_En$Contrast<-"Naive.Ambient"
+GO_C1_up_V_En$Timepoint<-"Challenge C1"
+GO_C1_up_V_En$Expression<-"Induced"
+
+GO_C1_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C1_down_V_FE <- runTest(GO_C1_down_V, algorithm="weight01", statistic="fisher")
+GO_C1_down_V_FE
+
+##Table of Results
+GO_C1_down_V_En<-GenTable(GO_C1_down_V, Fisher = GO_C1_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C1_down_V_En$Fisher<-as.numeric(GO_C1_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C1_down_V_En<-GO_C1_down_V_En[GO_C1_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C1_down_V_En$Contrast<-"Naive.Ambient"
+GO_C1_down_V_En$Timepoint<-"Challenge C1"
+GO_C1_down_V_En$Expression<-"Repressed"
+
+GO_C1_down_V_En
+
+```
+
+
+#### C2
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C2_up_V_FE <- runTest(GO_C2_up_V, algorithm="weight01", statistic="fisher")
+GO_C2_up_V_FE
+
+##Table of Results
+GO_C2_up_V_En<-GenTable(GO_C2_up_V, Fisher = GO_C2_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C2_up_V_En$Fisher<-as.numeric(GO_C2_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C2_up_V_En<-GO_C2_up_V_En[GO_C2_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C2_up_V_En$Contrast<-"Naive.Ambient"
+GO_C2_up_V_En$Timepoint<-"Challenge C2"
+GO_C2_up_V_En$Expression<-"Induced"
+
+GO_C2_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C2_down_V_FE <- runTest(GO_C2_down_V, algorithm="weight01", statistic="fisher")
+GO_C2_down_V_FE
+
+##Table of Results
+GO_C2_down_V_En<-GenTable(GO_C2_down_V, Fisher = GO_C2_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C2_down_V_En$Fisher<-as.numeric(GO_C2_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C2_down_V_En<-GO_C2_down_V_En[GO_C2_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C2_down_V_En$Contrast<-"Naive.Ambient"
+GO_C2_down_V_En$Timepoint<-"Challenge C2"
+GO_C2_down_V_En$Expression<-"Repressed"
+
+GO_C2_down_V_En
+
+```
+
+
+#### C3
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C3_up_V_FE <- runTest(GO_C3_up_V, algorithm="weight01", statistic="fisher")
+GO_C3_up_V_FE
+
+##Table of Results
+GO_C3_up_V_En<-GenTable(GO_C3_up_V, Fisher = GO_C3_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C3_up_V_En$Fisher<-as.numeric(GO_C3_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C3_up_V_En<-GO_C3_up_V_En[GO_C3_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C3_up_V_En$Contrast<-"Naive.Ambient"
+GO_C3_up_V_En$Timepoint<-"Challenge C3"
+GO_C3_up_V_En$Expression<-"Induced"
+
+GO_C3_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C3_down_V_FE <- runTest(GO_C3_down_V, algorithm="weight01", statistic="fisher")
+GO_C3_down_V_FE
+
+##Table of Results
+GO_C3_down_V_En<-GenTable(GO_C3_down_V, Fisher = GO_C3_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C3_down_V_En$Fisher<-as.numeric(GO_C3_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C3_down_V_En<-GO_C3_down_V_En[GO_C3_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C3_down_V_En$Contrast<-"Naive.Ambient"
+GO_C3_down_V_En$Timepoint<-"Challenge C3"
+GO_C3_down_V_En$Expression<-"Repressed"
+
+GO_C3_down_V_En
+
+```
+
+
+#### C4
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C4_up_V_FE <- runTest(GO_C4_up_V, algorithm="weight01", statistic="fisher")
+GO_C4_up_V_FE
+
+##Table of Results
+GO_C4_up_V_En<-GenTable(GO_C4_up_V, Fisher = GO_C4_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C4_up_V_En$Fisher<-as.numeric(GO_C4_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C4_up_V_En<-GO_C4_up_V_En[GO_C4_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C4_up_V_En$Contrast<-"Naive.Ambient"
+GO_C4_up_V_En$Timepoint<-"Challenge C4"
+GO_C4_up_V_En$Expression<-"Induced"
+
+GO_C4_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C4_down_V_FE <- runTest(GO_C4_down_V, algorithm="weight01", statistic="fisher")
+GO_C4_down_V_FE
+
+##Table of Results
+GO_C4_down_V_En<-GenTable(GO_C4_down_V, Fisher = GO_C4_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C4_down_V_En$Fisher<-as.numeric(GO_C4_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C4_down_V_En<-GO_C4_down_V_En[GO_C4_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C4_down_V_En$Contrast<-"Naive.Ambient"
+GO_C4_down_V_En$Timepoint<-"Challenge C4"
+GO_C4_down_V_En$Expression<-"Repressed"
+
+GO_C4_down_V_En
+
+```
+
+
+#### C5
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C5_up_V_FE <- runTest(GO_C5_up_V, algorithm="weight01", statistic="fisher")
+GO_C5_up_V_FE
+
+##Table of Results
+GO_C5_up_V_En<-GenTable(GO_C5_up_V, Fisher = GO_C5_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C5_up_V_En$Fisher<-as.numeric(GO_C5_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C5_up_V_En<-GO_C5_up_V_En[GO_C5_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C5_up_V_En$Contrast<-"Naive.Ambient"
+GO_C5_up_V_En$Timepoint<-"Challenge C5"
+GO_C5_up_V_En$Expression<-"Induced"
+
+GO_C5_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C5_down_V_FE <- runTest(GO_C5_down_V, algorithm="weight01", statistic="fisher")
+GO_C5_down_V_FE
+
+##Table of Results
+GO_C5_down_V_En<-GenTable(GO_C5_down_V, Fisher = GO_C5_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C5_down_V_En$Fisher<-as.numeric(GO_C5_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C5_down_V_En<-GO_C5_down_V_En[GO_C5_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C5_down_V_En$Contrast<-"Naive.Ambient"
+GO_C5_down_V_En$Timepoint<-"Challenge C5"
+GO_C5_down_V_En$Expression<-"Repressed"
+
+GO_C5_down_V_En
+
+```
+
+
+#### C6
+Upregulated
+```{r}
+##Fishers Exact Test
+GO_C6_up_V_FE <- runTest(GO_C6_up_V, algorithm="weight01", statistic="fisher")
+GO_C6_up_V_FE
+
+##Table of Results
+GO_C6_up_V_En<-GenTable(GO_C6_up_V, Fisher = GO_C6_up_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C6_up_V_En$Fisher<-as.numeric(GO_C6_up_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C6_up_V_En<-GO_C6_up_V_En[GO_C6_up_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C6_up_V_En$Contrast<-"Naive.Ambient"
+GO_C6_up_V_En$Timepoint<-"Challenge C6"
+GO_C6_up_V_En$Expression<-"Induced"
+
+GO_C6_up_V_En
+
+```
+
+
+Downregulated
+```{r}
+##Fishers Exact Test
+GO_C6_down_V_FE <- runTest(GO_C6_down_V, algorithm="weight01", statistic="fisher")
+GO_C6_down_V_FE
+
+##Table of Results
+GO_C6_down_V_En<-GenTable(GO_C6_down_V, Fisher = GO_C6_down_V_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_C6_down_V_En$Fisher<-as.numeric(GO_C6_down_V_En$Fisher)
+
+##Filter for Significant Terms
+GO_C6_down_V_En<-GO_C6_down_V_En[GO_C6_down_V_En$Fisher<0.05,]
+
+##Add Contrast, Timepoint, and Direction columns
+GO_C6_down_V_En$Contrast<-"Naive.Ambient"
+GO_C6_down_V_En$Timepoint<-"Challenge C6"
+GO_C6_down_V_En$Expression<-"Repressed"
+
+GO_C6_down_V_En
+
+```
+
+
+### TopGO Results
+```{r}
+##Combine Results Tables
+GO_ORA_res<-rbind(GO_Cross_up_T_En, GO_Cross_down_T_En, GO_PP_up_T_En, GO_PP_down_T_En, 
+                  GO_RE_up_T_En, GO_RE_down_T_En,
+                  GO_Cross_up_C_En, GO_Cross_down_C_En, GO_PP_up_C_En, GO_PP_down_C_En,
+                  GO_RE_up_C_En, GO_RE_down_C_En,
+                  GO_Cross_up_N_En, GO_Cross_down_N_En, GO_PP_up_T_En, GO_PP_down_N_En,
+                  GO_RE_up_T_En, GO_RE_down_N_En,
+                  GO_Chal_up_T_En, GO_Chal_down_T_En, GO_C1_up_T_En, GO_C1_down_T_En, 
+                  GO_C2_up_T_En, GO_C2_down_T_En, GO_C3_up_T_En, GO_C3_down_T_En, 
+                  GO_C4_up_T_En, GO_C4_down_T_En, GO_C5_up_T_En, GO_C5_down_T_En, 
+                  GO_C6_up_T_En, GO_C6_down_T_En, 
+                  GO_Chal_up_V_En, GO_Chal_down_V_En, GO_C1_up_V_En, GO_C1_down_V_En, 
+                  GO_C2_up_V_En, GO_C2_down_V_En, GO_C3_up_V_En, GO_C3_down_V_En, 
+                  GO_C4_up_V_En, GO_C4_down_V_En, GO_C5_up_V_En, GO_C5_down_V_En, 
+                  GO_C6_up_V_En, GO_C6_down_V_En)
+
+##Save Results
+write.csv(GO_ORA_res, "Outputs/TopGO_SigTerms.csv", row.names=FALSE)
+
+```
+
+
+
