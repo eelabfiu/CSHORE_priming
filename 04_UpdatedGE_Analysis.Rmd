@@ -133,8 +133,8 @@ GL_PP_down_T<-na.omit(GL_PP_down_T)
 
 
 ##RE
-GL_RE_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-names(GL_RE_up_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_RE_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_RE_up_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
 GL_RE_up_T<-na.omit(GL_RE_up_T)
 
 GL_RE_down_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
@@ -167,8 +167,8 @@ GL_PP_down_C<-na.omit(GL_PP_down_C)
 
 
 ##RE
-GL_RE_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-names(GL_RE_up_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_RE_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_RE_up_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
 GL_RE_up_C<-na.omit(GL_RE_up_C)
 
 GL_RE_down_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
@@ -201,8 +201,8 @@ GL_PP_down_N<-na.omit(GL_PP_down_N)
 
 
 ##RE
-GL_RE_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-names(GL_RE_up_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+GL_RE_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
+names(GL_RE_up_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
 GL_RE_up_N<-na.omit(GL_RE_up_N)
 
 GL_RE_down_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="RE" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
@@ -556,7 +556,8 @@ GO_Cross_up_T_En<-GO_Cross_up_T_En[GO_Cross_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Cross_up_T_En$Contrast<-"Temperature.Ambient"
-GO_Cross_up_T_En$Timepoint<-"Priming"
+GO_Cross_up_T_En$Phase<-"Priming"
+GO_Cross_up_T_En$Timepoint<-"All Priming"
 GO_Cross_up_T_En$Expression<-"Induced"
 
 GO_Cross_up_T_En
@@ -580,7 +581,8 @@ GO_Cross_down_T_En<-GO_Cross_down_T_En[GO_Cross_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Cross_down_T_En$Contrast<-"Temperature.Ambient"
-GO_Cross_down_T_En$Timepoint<-"Priming"
+GO_Cross_down_T_En$Phase<-"Priming"
+GO_Cross_down_T_En$Timepoint<-"All Priming"
 GO_Cross_down_T_En$Expression<-"Repressed"
 
 GO_Cross_down_T_En
@@ -606,7 +608,8 @@ GO_PP_up_T_En<-GO_PP_up_T_En[GO_PP_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_up_T_En$Contrast<-"Temperature.Ambient"
-GO_PP_up_T_En$Timepoint<-"Post Priming"
+GO_PP_up_T_En$Phase<-"Priming"
+GO_PP_up_T_En$Timepoint<-"PP"
 GO_PP_up_T_En$Expression<-"Induced"
 
 GO_PP_up_T_En
@@ -630,7 +633,8 @@ GO_PP_down_T_En<-GO_PP_down_T_En[GO_PP_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_down_T_En$Contrast<-"Temperature.Ambient"
-GO_PP_down_T_En$Timepoint<-"Post Priming"
+GO_PP_down_T_En$Phase<-"Priming"
+GO_PP_down_T_En$Timepoint<-"PP"
 GO_PP_down_T_En$Expression<-"Repressed"
 
 GO_PP_down_T_En
@@ -653,11 +657,6 @@ GO_RE_up_T_En$Fisher<-as.numeric(GO_RE_up_T_En$Fisher)
 
 ##Filter for Significant Terms
 GO_RE_up_T_En<-GO_RE_up_T_En[GO_RE_up_T_En$Fisher<0.05,]
-
-##Add Contrast, Timepoint, and Direction columns
-GO_RE_up_T_En$Contrast<-"Temperature.Ambient"
-GO_RE_up_T_En$Timepoint<-"Recovery"
-GO_RE_up_T_En$Expression<-"Induced"
 
 GO_RE_up_T_En
 
@@ -703,7 +702,8 @@ GO_Cross_up_C_En<-GO_Cross_up_C_En[GO_Cross_up_C_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Cross_up_C_En$Contrast<-"Combined.Ambient"
-GO_Cross_up_C_En$Timepoint<-"Priming"
+GO_Cross_up_C_En$Phase<-"Priming"
+GO_Cross_up_C_En$Timepoint<-"All Priming"
 GO_Cross_up_C_En$Expression<-"Induced"
 
 GO_Cross_up_C_En
@@ -727,7 +727,8 @@ GO_Cross_down_C_En<-GO_Cross_down_C_En[GO_Cross_down_C_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Cross_down_C_En$Contrast<-"Combined.Ambient"
-GO_Cross_down_C_En$Timepoint<-"Priming"
+GO_Cross_down_C_En$Phase<-"Priming"
+GO_Cross_down_C_En$Timepoint<-"All Priming"
 GO_Cross_down_C_En$Expression<-"Repressed"
 
 GO_Cross_down_C_En
@@ -753,7 +754,8 @@ GO_PP_up_C_En<-GO_PP_up_C_En[GO_PP_up_C_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_up_C_En$Contrast<-"Combined.Ambient"
-GO_PP_up_C_En$Timepoint<-"Post Priming"
+GO_PP_up_C_En$Phase<-"Post Priming"
+GO_PP_up_C_En$Timepoint<-"PP"
 GO_PP_up_C_En$Expression<-"Induced"
 
 GO_PP_up_C_En
@@ -777,7 +779,8 @@ GO_PP_down_C_En<-GO_PP_down_C_En[GO_PP_down_C_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_down_C_En$Contrast<-"Combined.Ambient"
-GO_PP_down_C_En$Timepoint<-"Post Priming"
+GO_PP_down_C_En$Phase<-"Priming"
+GO_PP_down_C_En$Timepoint<-"PP"
 GO_PP_down_C_En$Expression<-"Repressed"
 
 GO_PP_down_C_En
@@ -801,10 +804,6 @@ GO_RE_up_C_En$Fisher<-as.numeric(GO_RE_up_C_En$Fisher)
 ##Filter for Significant Terms
 GO_RE_up_C_En<-GO_RE_up_C_En[GO_RE_up_C_En$Fisher<0.05,]
 
-##Add Contrast, Timepoint, and Direction columns
-GO_RE_up_C_En$Contrast<-"Combined.Ambient"
-GO_RE_up_C_En$Timepoint<-"Recovery"
-GO_RE_up_C_En$Expression<-"Induced"
 
 GO_RE_up_C_En
 
@@ -871,7 +870,8 @@ GO_Cross_down_N_En<-GO_Cross_down_N_En[GO_Cross_down_N_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Cross_down_N_En$Contrast<-"Nutrients.Ambient"
-GO_Cross_down_N_En$Timepoint<-"Priming"
+GO_Cross_down_N_En$Phase<-"Priming"
+GO_Cross_down_N_En$Timepoint<-"All Priming"
 GO_Cross_down_N_En$Expression<-"Repressed"
 
 GO_Cross_down_N_En
@@ -917,7 +917,8 @@ GO_PP_down_N_En<-GO_PP_down_N_En[GO_PP_down_N_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_down_N_En$Contrast<-"Nutrients.Ambient"
-GO_PP_down_N_En$Timepoint<-"Post Priming"
+GO_PP_down_N_En$Phase<-"Priming"
+GO_PP_down_N_En$Timepoint<-"PP"
 GO_PP_down_N_En$Expression<-"Repressed"
 
 GO_PP_down_N_En
@@ -986,7 +987,8 @@ GO_Chal_up_T_En<-GO_Chal_up_T_En[GO_Chal_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Chal_up_T_En$Contrast<-"Temperature.Ambient"
-GO_Chal_up_T_En$Timepoint<-"Challenge"
+GO_Chal_up_T_En$Phase<-"Challenge"
+GO_Chal_up_T_En$Timepoint<-"All Challenge"
 GO_Chal_up_T_En$Expression<-"Induced"
 
 GO_Chal_up_T_En
@@ -1010,7 +1012,8 @@ GO_Chal_down_T_En<-GO_Chal_down_T_En[GO_Chal_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Chal_down_T_En$Contrast<-"Temperature.Ambient"
-GO_Chal_down_T_En$Timepoint<-"Challenge"
+GO_Chal_down_T_En$Phase<-"Challenge"
+GO_Chal_down_T_En$Timepoint<-"All Challenge"
 GO_Chal_down_T_En$Expression<-"Repressed"
 
 GO_Chal_down_T_En
@@ -1035,7 +1038,8 @@ GO_C1_up_T_En<-GO_C1_up_T_En[GO_C1_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C1_up_T_En$Contrast<-"Temperature.Ambient"
-GO_C1_up_T_En$Timepoint<-"Challenge C1"
+GO_C1_up_T_En$Phase<-"Challenge"
+GO_C1_up_T_En$Timepoint<-"C1"
 GO_C1_up_T_En$Expression<-"Induced"
 
 GO_C1_up_T_En
@@ -1059,7 +1063,8 @@ GO_C1_down_T_En<-GO_C1_down_T_En[GO_C1_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C1_down_T_En$Contrast<-"Temperature.Ambient"
-GO_C1_down_T_En$Timepoint<-"Challenge C1"
+GO_C1_down_T_En$Phase<-"Challenge"
+GO_C1_down_T_En$Timepoint<-"C1"
 GO_C1_down_T_En$Expression<-"Repressed"
 
 GO_C1_down_T_En
@@ -1084,7 +1089,8 @@ GO_C2_up_T_En<-GO_C2_up_T_En[GO_C2_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C2_up_T_En$Contrast<-"Temperature.Ambient"
-GO_C2_up_T_En$Timepoint<-"Challenge C2"
+GO_C2_up_T_En$Phase<-"Challenge"
+GO_C2_up_T_En$Timepoint<-"C2"
 GO_C2_up_T_En$Expression<-"Induced"
 
 GO_C2_up_T_En
@@ -1108,7 +1114,8 @@ GO_C2_down_T_En<-GO_C2_down_T_En[GO_C2_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C2_down_T_En$Contrast<-"Temperature.Ambient"
-GO_C2_down_T_En$Timepoint<-"Challenge C2"
+GO_C2_down_T_En$Phase<-"Challenge"
+GO_C2_down_T_En$Timepoint<-"C2"
 GO_C2_down_T_En$Expression<-"Repressed"
 
 GO_C2_down_T_En
@@ -1133,7 +1140,8 @@ GO_C3_up_T_En<-GO_C3_up_T_En[GO_C3_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C3_up_T_En$Contrast<-"Temperature.Ambient"
-GO_C3_up_T_En$Timepoint<-"Challenge C3"
+GO_C3_up_T_En$Phase<-"Challenge"
+GO_C3_up_T_En$Timepoint<-"C3"
 GO_C3_up_T_En$Expression<-"Induced"
 
 GO_C3_up_T_En
@@ -1157,7 +1165,8 @@ GO_C3_down_T_En<-GO_C3_down_T_En[GO_C3_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C3_down_T_En$Contrast<-"Temperature.Ambient"
-GO_C3_down_T_En$Timepoint<-"Challenge C3"
+GO_C3_down_T_En$Phase<-"Challenge"
+GO_C3_down_T_En$Timepoint<-"C3"
 GO_C3_down_T_En$Expression<-"Repressed"
 
 GO_C3_down_T_En
@@ -1182,7 +1191,8 @@ GO_C4_up_T_En<-GO_C4_up_T_En[GO_C4_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C4_up_T_En$Contrast<-"Temperature.Ambient"
-GO_C4_up_T_En$Timepoint<-"Challenge C4"
+GO_C4_up_T_En$Phase<-"Challenge"
+GO_C4_up_T_En$Timepoint<-"C4"
 GO_C4_up_T_En$Expression<-"Induced"
 
 GO_C4_up_T_En
@@ -1206,7 +1216,8 @@ GO_C4_down_T_En<-GO_C4_down_T_En[GO_C4_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C4_down_T_En$Contrast<-"Temperature.Ambient"
-GO_C4_down_T_En$Timepoint<-"Challenge C4"
+GO_C4_down_T_En$Phase<-"Challenge"
+GO_C4_down_T_En$Timepoint<-"C4"
 GO_C4_down_T_En$Expression<-"Repressed"
 
 GO_C4_down_T_En
@@ -1231,7 +1242,8 @@ GO_C5_up_T_En<-GO_C5_up_T_En[GO_C5_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C5_up_T_En$Contrast<-"Temperature.Ambient"
-GO_C5_up_T_En$Timepoint<-"Challenge C5"
+GO_C5_up_T_En$Phase<-"Challenge"
+GO_C5_up_T_En$Timepoint<-"C5"
 GO_C5_up_T_En$Expression<-"Induced"
 
 GO_C5_up_T_En
@@ -1255,7 +1267,8 @@ GO_C5_down_T_En<-GO_C5_down_T_En[GO_C5_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C5_down_T_En$Contrast<-"Temperature.Ambient"
-GO_C5_down_T_En$Timepoint<-"Challenge C5"
+GO_C5_down_T_En$Phase<-"Challenge"
+GO_C5_down_T_En$Timepoint<-"C5"
 GO_C5_down_T_En$Expression<-"Repressed"
 
 GO_C5_down_T_En
@@ -1280,7 +1293,8 @@ GO_C6_up_T_En<-GO_C6_up_T_En[GO_C6_up_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C6_up_T_En$Contrast<-"Temperature.Ambient"
-GO_C6_up_T_En$Timepoint<-"Challenge C6"
+GO_C6_up_T_En$Phase<-"Challenge"
+GO_C6_up_T_En$Timepoint<-"C6"
 GO_C6_up_T_En$Expression<-"Induced"
 
 GO_C6_up_T_En
@@ -1304,7 +1318,8 @@ GO_C6_down_T_En<-GO_C6_down_T_En[GO_C6_down_T_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C6_down_T_En$Contrast<-"Temperature.Ambient"
-GO_C6_down_T_En$Timepoint<-"Challenge C6"
+GO_C6_down_T_En$Phase<-"Challenge"
+GO_C6_down_T_En$Timepoint<-"C6"
 GO_C6_down_T_En$Expression<-"Repressed"
 
 GO_C6_down_T_En
@@ -1331,7 +1346,8 @@ GO_Chal_up_V_En<-GO_Chal_up_V_En[GO_Chal_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Chal_up_V_En$Contrast<-"Naive.Ambient"
-GO_Chal_up_V_En$Timepoint<-"Challenge"
+GO_Chal_up_V_En$Phase<-"Challenge"
+GO_Chal_up_V_En$Timepoint<-"All Challenge"
 GO_Chal_up_V_En$Expression<-"Induced"
 
 GO_Chal_up_V_En
@@ -1355,7 +1371,8 @@ GO_Chal_down_V_En<-GO_Chal_down_V_En[GO_Chal_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_Chal_down_V_En$Contrast<-"Naive.Ambient"
-GO_Chal_down_V_En$Timepoint<-"Challenge"
+GO_Chal_down_V_En$Phase<-"Challenge"
+GO_Chal_down_V_En$Timepoint<-"All Challenge"
 GO_Chal_down_V_En$Expression<-"Repressed"
 
 GO_Chal_down_V_En
@@ -1380,7 +1397,8 @@ GO_C1_up_V_En<-GO_C1_up_V_En[GO_C1_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C1_up_V_En$Contrast<-"Naive.Ambient"
-GO_C1_up_V_En$Timepoint<-"Challenge C1"
+GO_C1_up_V_En$Phase<-"Challenge"
+GO_C1_up_V_En$Timepoint<-"C1"
 GO_C1_up_V_En$Expression<-"Induced"
 
 GO_C1_up_V_En
@@ -1404,7 +1422,8 @@ GO_C1_down_V_En<-GO_C1_down_V_En[GO_C1_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C1_down_V_En$Contrast<-"Naive.Ambient"
-GO_C1_down_V_En$Timepoint<-"Challenge C1"
+GO_C1_down_V_En$Phase<-"Challenge"
+GO_C1_down_V_En$Timepoint<-"C1"
 GO_C1_down_V_En$Expression<-"Repressed"
 
 GO_C1_down_V_En
@@ -1429,7 +1448,8 @@ GO_C2_up_V_En<-GO_C2_up_V_En[GO_C2_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C2_up_V_En$Contrast<-"Naive.Ambient"
-GO_C2_up_V_En$Timepoint<-"Challenge C2"
+GO_C2_up_V_En$Phase<-"Challenge"
+GO_C2_up_V_En$Timepoint<-"C2"
 GO_C2_up_V_En$Expression<-"Induced"
 
 GO_C2_up_V_En
@@ -1453,7 +1473,8 @@ GO_C2_down_V_En<-GO_C2_down_V_En[GO_C2_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C2_down_V_En$Contrast<-"Naive.Ambient"
-GO_C2_down_V_En$Timepoint<-"Challenge C2"
+GO_C2_down_V_En$Phase<-"Challenge"
+GO_C2_down_V_En$Timepoint<-"C2"
 GO_C2_down_V_En$Expression<-"Repressed"
 
 GO_C2_down_V_En
@@ -1478,7 +1499,8 @@ GO_C3_up_V_En<-GO_C3_up_V_En[GO_C3_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C3_up_V_En$Contrast<-"Naive.Ambient"
-GO_C3_up_V_En$Timepoint<-"Challenge C3"
+GO_C3_up_V_En$Phase<-"Challenge"
+GO_C3_up_V_En$Timepoint<-"C3"
 GO_C3_up_V_En$Expression<-"Induced"
 
 GO_C3_up_V_En
@@ -1502,7 +1524,8 @@ GO_C3_down_V_En<-GO_C3_down_V_En[GO_C3_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C3_down_V_En$Contrast<-"Naive.Ambient"
-GO_C3_down_V_En$Timepoint<-"Challenge C3"
+GO_C3_down_V_En$Phase<-"Challenge"
+GO_C3_down_V_En$Timepoint<-"C3"
 GO_C3_down_V_En$Expression<-"Repressed"
 
 GO_C3_down_V_En
@@ -1527,7 +1550,8 @@ GO_C4_up_V_En<-GO_C4_up_V_En[GO_C4_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C4_up_V_En$Contrast<-"Naive.Ambient"
-GO_C4_up_V_En$Timepoint<-"Challenge C4"
+GO_C4_up_V_En$Phase<-"Challenge"
+GO_C4_up_V_En$Timepoint<-"C4"
 GO_C4_up_V_En$Expression<-"Induced"
 
 GO_C4_up_V_En
@@ -1551,7 +1575,8 @@ GO_C4_down_V_En<-GO_C4_down_V_En[GO_C4_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C4_down_V_En$Contrast<-"Naive.Ambient"
-GO_C4_down_V_En$Timepoint<-"Challenge C4"
+GO_C4_down_V_En$Phase<-"Challenge"
+GO_C4_down_V_En$Timepoint<-"C4"
 GO_C4_down_V_En$Expression<-"Repressed"
 
 GO_C4_down_V_En
@@ -1576,7 +1601,8 @@ GO_C5_up_V_En<-GO_C5_up_V_En[GO_C5_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C5_up_V_En$Contrast<-"Naive.Ambient"
-GO_C5_up_V_En$Timepoint<-"Challenge C5"
+GO_C5_up_V_En$Phase<-"Challenge"
+GO_C5_up_V_En$Timepoint<-"C5"
 GO_C5_up_V_En$Expression<-"Induced"
 
 GO_C5_up_V_En
@@ -1600,7 +1626,8 @@ GO_C5_down_V_En<-GO_C5_down_V_En[GO_C5_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C5_down_V_En$Contrast<-"Naive.Ambient"
-GO_C5_down_V_En$Timepoint<-"Challenge C5"
+GO_C5_down_V_En$Phase<-"Challenge"
+GO_C5_down_V_En$Timepoint<-"C5"
 GO_C5_down_V_En$Expression<-"Repressed"
 
 GO_C5_down_V_En
@@ -1625,7 +1652,8 @@ GO_C6_up_V_En<-GO_C6_up_V_En[GO_C6_up_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C6_up_V_En$Contrast<-"Naive.Ambient"
-GO_C6_up_V_En$Timepoint<-"Challenge C6"
+GO_C6_up_V_En$Phase<-"Challenge"
+GO_C6_up_V_En$Timepoint<-"C6"
 GO_C6_up_V_En$Expression<-"Induced"
 
 GO_C6_up_V_En
@@ -1649,7 +1677,8 @@ GO_C6_down_V_En<-GO_C6_down_V_En[GO_C6_down_V_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_C6_down_V_En$Contrast<-"Naive.Ambient"
-GO_C6_down_V_En$Timepoint<-"Challenge C6"
+GO_C6_down_V_En$Phase<-"Challenge"
+GO_C6_down_V_En$Timepoint<-"C6"
 GO_C6_down_V_En$Expression<-"Repressed"
 
 GO_C6_down_V_En
@@ -1661,11 +1690,8 @@ GO_C6_down_V_En
 ```{r}
 ##Combine Results Tables
 GO_ORA_res<-rbind(GO_Cross_up_T_En, GO_Cross_down_T_En, GO_PP_up_T_En, GO_PP_down_T_En, 
-                  GO_RE_up_T_En, GO_RE_down_T_En,
                   GO_Cross_up_C_En, GO_Cross_down_C_En, GO_PP_up_C_En, GO_PP_down_C_En,
-                  GO_RE_up_C_En, GO_RE_down_C_En,
-                  GO_Cross_up_N_En, GO_Cross_down_N_En, GO_PP_up_T_En, GO_PP_down_N_En,
-                  GO_RE_up_T_En, GO_RE_down_N_En,
+                  GO_Cross_down_N_En, GO_PP_down_N_En,
                   GO_Chal_up_T_En, GO_Chal_down_T_En, GO_C1_up_T_En, GO_C1_down_T_En, 
                   GO_C2_up_T_En, GO_C2_down_T_En, GO_C3_up_T_En, GO_C3_down_T_En, 
                   GO_C4_up_T_En, GO_C4_down_T_En, GO_C5_up_T_En, GO_C5_down_T_En, 
