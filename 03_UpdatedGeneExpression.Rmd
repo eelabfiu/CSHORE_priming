@@ -1,7 +1,7 @@
 ---
 title: "Organize Gene Expression Data Throughout Stress Priming"
 author: "Serena Hackerott and Javier Rodriguez Casariego"
-date: "12/05/2024"
+date: "3/13/2025"
 output:
   html_document:
     toc: yes
@@ -23,11 +23,15 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 if (!require("DESeq2")) BiocManager::install("DESeq2")
 if (!require("tidyverse")) install.packages("tidyverse")
 if (!require("cowplot")) install.packages("cowplot")
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("apeglm")) BiocManager::install("apeglm")
 
 ##Load Packages
 library(DESeq2) #Required for Differential Expression Analysis
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
+library(apeglm) #Required for L2FC Shrinkage 
+
 
 ```
 
@@ -242,37 +246,21 @@ contrasts_Chal<-tibble(num=c("Naive", "Temperature", "Temperature"),
 
 ### Priming Across Stressors
 
-#### Treatments by Timepoint
-First, assessing DEG's across Treatments for each Priming Timepoint (PP and RE).
+#### DEG with DESeq
+Assessing DEG's across Treatments for each Priming Timepoint (PP and RE). Includes L2FC shrinkage in calculation of results.
 
 ```{r}
 ##Update Design Formula
 design(DDS_Cross) <- formula(~ Genotype + Time.Treat)
 
 ##Run DESeq
-DES_Cross<-DESeq(DDS_Cross)
+DES_Cross<-DESeq(DDS_Cross, betaPrior=TRUE)
 
 ##Get Results for each Contrast of interest from Updated DESeq model
 #crosses Timepoint and Treatment
 DE_Cross<- crossing(Timepoint=c("PP", "RE"), contrasts_Cross) %>%
   mutate(DE_Cross.list = pmap(list(Timepoint, num, den), function(x, y, z) {
     results(DES_Cross, contrast = c("Time.Treat", paste0(x, ".", c(y, z))))}))
-```
-
-
-#### Treatments across Both Timepoints
-Then, DEG's between Treatments across Both Timepoints
-```{r}
-##Update Design Formula
-design(DDS_Cross) <- formula(~ Genotype + Timepoint + Treatment)
-
-##Run DESeq
-DES_Cross_all<-DESeq(DDS_Cross)
-
-##Get Results for each Contrast of interest and join with results from each Timepoint from above
-DE_Cross <- crossing(Timepoint = "all", contrasts_Cross) %>%
-  mutate(DE_Cross.list = map2(num, den, ~ results(DES_Cross_all, contrast = c("Treatment", .x, .y)))) %>%
-  bind_rows(DE_Cross)
 ```
 
 
@@ -298,15 +286,16 @@ DE_Cross_tab <- DE_Cross %>%
           nup = map_dbl(  up, ~ nrow(.)),
           ndn = map_dbl(down, ~ nrow(.)),
           `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]")) %>%
-  mutate(Timepoint = case_when(Timepoint=="PP"~ "PP", Timepoint=="RE"~ "RE", Timepoint == "all" ~ "Priming")) %>%
-  mutate(Timepoint = factor(Timepoint, levels = c("PP", "RE", "Priming"))) %>%
+  mutate(Timepoint = case_when(Timepoint=="PP"~ "PP", Timepoint=="RE"~ "RE")) %>%
+  mutate(Timepoint = factor(Timepoint, levels = c("PP", "RE"))) %>%
   dplyr::select(Timepoint, num, den, `DEGs [up, down]`) %>%
   spread(Timepoint, `DEGs [up, down]`)
 
 DE_Cross_tab
 ```
 
-Differential gene expression is triggered by priming (PP), especially in the treatments exposed to elevated temperature (Temperature and Combined). Minimal changes in gene expression are retained after recovery (RE). Across both timepoints, the largest change is triggered in the Temperature treatment, followed by the Combined treatment.
+Differential gene expression is triggered by priming (PP), especially in the treatments exposed to elevated temperature (Temperature and Combined). The largest change is triggered in the Temperature treatment, followed by the Combined treatment. Minimal changes in gene expression are retained after recovery (RE).
+
 
 Save Differential Expression Results
 ```{r}
@@ -324,15 +313,15 @@ C5: 2:30am 4/26/2022 (2:10am-2:47am) 29C
 C6: 4:30am 4/26/2022 (3:30am-4:50am) 26C
 
 
-#### Treatments by Timepoint
-First, assessing DEG's across Treatments for each Timepoint within the Thermal Challenge.
+#### DEG with DESeq
+Assessing DEG's across Treatments for each Challenge Timepoint. Includes L2FC shrinkage in calculation of results.
 
 ```{r}
 ##Update Design Formula
 design(DDS_Chal) <- formula(~ Genotype + Time.Treat)
 
 ##Run DESeq
-DES_Chal<-DESeq(DDS_Chal)
+DES_Chal<-DESeq(DDS_Chal, betaPrior=TRUE)
 
 ##Get Results for each Contrast of interest from Updated DESeq model
 #crosses Timepoint and Treatment
@@ -341,21 +330,6 @@ DE_Chal<- crossing(Timepoint=c("C1", "C2", "C3", "C4", "C5", "C6"), contrasts_Ch
     results(DES_Chal, contrast = c("Time.Treat", paste0(x, ".", c(y, z))))}))
 ```
 
-
-#### Treatments across All Timepoints
-Then, DEG's between Treatments across All Timepoints
-```{r}
-##Update Design Formula
-design(DDS_Chal) <- formula(~ Genotype + Timepoint + Treatment)
-
-##Run DESeq
-DES_Chal_all<-DESeq(DDS_Chal)
-
-##Get Results for each Contrast of interest and join with results from each Timepoint from above
-DE_Chal <- crossing(Timepoint = "all", contrasts_Chal) %>%
-  mutate(DE_Chal.list = map2(num, den, ~ results(DES_Chal_all, contrast = c("Treatment", .x, .y)))) %>%
-  bind_rows(DE_Chal)
-```
 
 
 #### Significant Differential Expression
@@ -380,8 +354,8 @@ DE_Chal_tab <- DE_Chal %>%
           nup = map_dbl(  up, ~ nrow(.)),
           ndn = map_dbl(down, ~ nrow(.)),
           `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]")) %>%
-  mutate(Timepoint = case_when(Timepoint=="C1"~ "C1", Timepoint=="C2"~ "C2", Timepoint=="C3"~ "C3", Timepoint=="C4"~ "C4", Timepoint=="C5"~ "C5", Timepoint=="C6"~ "C6", Timepoint == "all" ~ "Challenge")) %>%
-  mutate(Timepoint = factor(Timepoint, levels = c("C1", "C2", "C3", "C4", "C5", "C6", "Challenge"))) %>%
+  mutate(Timepoint = case_when(Timepoint=="C1"~ "C1", Timepoint=="C2"~ "C2", Timepoint=="C3"~ "C3", Timepoint=="C4"~ "C4", Timepoint=="C5"~ "C5", Timepoint=="C6"~ "C6")) %>%
+  mutate(Timepoint = factor(Timepoint, levels = c("C1", "C2", "C3", "C4", "C5", "C6"))) %>%
   dplyr::select(Timepoint, num, den, `DEGs [up, down]`) %>%
   spread(Timepoint, `DEGs [up, down]`)
 
@@ -389,7 +363,7 @@ DE_Chal_tab
 ```
 
 
-Throughout the Thermal Challenge, the response to heat stress is dynamic in both Naive and Temperature Primed treatments, with differences between Naive and Primed. Across all timepoints, the overall DEG response in the Primed treatment is muted (fewer DEGs) compared to the Naive response. 
+Throughout the Thermal Challenge, the response to heat stress is dynamic in both Naive and Temperature Primed treatments, with differences between Naive and Primed. 
 
 
 Save Differential Expression Results
@@ -405,19 +379,15 @@ save(DE_Chal, file="Outputs/DE_Chal.RData")
 
 #### Post-Priming and Recovery
 ```{r}
-##Combine Results
-DEG_Counts_Cross<-data.frame(DE_Cross_tab)
 
 ##Save
-write.csv(DEG_Counts_PP.RE, "Tables/CountsofDEGs_PPandRE.csv", row.names=FALSE)
+write.csv(data.frame(DE_Cross_tab), "Tables/DEGcounts_Priming.csv", row.names=FALSE)
 ```
 
 
 #### Challenge
 ```{r}
-##Combine Results
-DEG_Counts_Chal<-data.frame(DE_Chal_tab)
 
 ##Save
-write.csv(DEG_Counts_Chal, "Tables/CountsofDEGs_Chal.csv", row.names=FALSE)
+write.csv(DEG_Counts_Chal<-data.frame(DE_Chal_tab), "Tables/DEGcounts_Challenge.csv", row.names=FALSE)
 ```
