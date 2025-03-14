@@ -1,0 +1,75 @@
+---
+title: "Custom Figures of Gene Expression and Enrichment"
+author: "Javier Rodriguez Casariego and Serena Hackerott"
+date: "3/14/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+Load DEG Results data created in 03_UpdatedGeneExpression.Rmd
+Load DEG Lists and Enrichment Results created in 04_UpdatedGE_Analysis.Rmd
+
+```{r}
+##Challenge DEG
+load("Outputs/DE_Chal.RData")
+
+##Gene Lists
+load("Outputs/DEG_Comparisons.RData")
+
+##TopGO Datasets
+
+##Results based on ORA of Each Timepoint and Contrast (Relative to Ambient)
+GO_Results_SigTerms<-read.csv("Outputs/TopGO_SigTerms.csv", header=TRUE)
+
+##Results based on Gene Lists either Unique to Primed or Different between Primed and Naive
+GO_Results_Primed<-read.csv("Outputs/TopGO_SigTerms_PrimedResponse.csv", header=TRUE)
+```
+
+
+# GO Functional Enrichment
+
+### Effect of Priming
+Compare GO Terms between Temperature and Combined treatments at PP Timepoint. Results in GO_Results_SigTerms Phase = Priming
+
+
+### Response to Heating
+Compare GO Terms between Temperature Primed and Naive treatments throughout each Challenge Timepoint. Results in GO_Results_SigTerms Phase = Challenge
+
+
+# Clustering Analysis
+
+### Genes Unique to Primed
+Clustering analysis on DEG (relative to Ambient) that are unique to the Temperature Primed treatment throughout the Challenge (n=3659, gene names in Chal_DEG_Primed.unique)
+
+
+### Genes Different Primed vs Naive
+Clustering analysis on DEG significant between the Temperature Primed and Naive treatments throughout the Challenge (n=417, gene names in Chal_DEG_Primed.different)

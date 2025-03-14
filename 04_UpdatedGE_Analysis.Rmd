@@ -1,5 +1,5 @@
 ---
-title: "Organize Gene Expression Data Throughout Stress Priming"
+title: "Analyze Gene Expression Throughout Stress Priming"
 author: "Serena Hackerott and Javier Rodriguez Casariego"
 date: "3/12/2025"
 output:
@@ -114,12 +114,43 @@ PP_DEG_up<-list(
 ```{r}
 DEG_PP_up_Venn.plot<-ggvenn(PP_DEG_up, 
        fill_color=c(Treat.colors.o[3:5]), 
-       text_size=sig.sz,
-       set_name_size=levels.sz);DEG_PP_up_Venn.plot
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_PP_up_Venn.plot
 ```
 
 
 #### Downregulated
+Creating a list of DEG for each priming treatment, selected based on adjusted p value < 0.05
+```{r}
+PP_DEG_down<-list(
+  Temperature = DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" &
+                                           DES_Cross_res$contrast=="Temperature.Ambient" &
+                                           DES_Cross_res$padj < 0.05 & 
+                                           DES_Cross_res$log2FoldChange < 0)],
+  Nutrients =DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" &
+                                           DES_Cross_res$contrast=="Nutrients.Ambient" &
+                                           DES_Cross_res$padj < 0.05 & 
+                                           DES_Cross_res$log2FoldChange < 0)], 
+  Combined = DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="PP" &
+                                           DES_Cross_res$contrast=="Combined.Ambient" &
+                                           DES_Cross_res$padj < 0.05 & 
+                                           DES_Cross_res$log2FoldChange < 0)]
+)
+```
+
+
+```{r}
+DEG_PP_down_Venn.plot<-ggvenn(PP_DEG_down, 
+       fill_color=c(Treat.colors.o[3:5]), 
+       text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_PP_down_Venn.plot
+```
 
 
 ### Challenge
@@ -133,7 +164,453 @@ DES_Chal_res<-DE_Chal %>%
 ```
 
 
+#### C1
+Creating lists of DEG for each heated treatment, selected based on adjusted p value < 0.05
+```{r}
+##Up
+C1_DEG_up<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)])
 
+##Down
+C1_DEG_down<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+```
+
+
+Upregulated
+```{r}
+DEG_C1_up_Venn.plot<-ggvenn(C1_DEG_up, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C1_up_Venn.plot
+```
+
+Downregulated
+```{r}
+DEG_C1_down_Venn.plot<-ggvenn(C1_DEG_down, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C1_down_Venn.plot
+```
+
+
+#### C2
+Creating lists of DEG for each heated treatment, selected based on adjusted p value < 0.05
+```{r}
+##Up
+C2_DEG_up<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)])
+
+##Down
+C2_DEG_down<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+```
+
+
+Upregulated
+```{r}
+DEG_C2_up_Venn.plot<-ggvenn(C2_DEG_up, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C2_up_Venn.plot
+```
+
+Downregulated
+```{r}
+DEG_C2_down_Venn.plot<-ggvenn(C2_DEG_down, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C2_down_Venn.plot
+```
+
+
+#### C3
+Creating lists of DEG for each heated treatment, selected based on adjusted p value < 0.05
+```{r}
+##Up
+C3_DEG_up<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)])
+
+##Down
+C3_DEG_down<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+```
+
+
+Upregulated
+```{r}
+DEG_C3_up_Venn.plot<-ggvenn(C3_DEG_up, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C3_up_Venn.plot
+```
+
+Downregulated
+```{r}
+DEG_C3_down_Venn.plot<-ggvenn(C3_DEG_down, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C3_down_Venn.plot
+```
+
+
+#### C4
+Creating lists of DEG for each heated treatment, selected based on adjusted p value < 0.05
+```{r}
+##Up
+C4_DEG_up<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)])
+
+##Down
+C4_DEG_down<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+```
+
+
+Upregulated
+```{r}
+DEG_C4_up_Venn.plot<-ggvenn(C4_DEG_up, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+       text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C4_up_Venn.plot
+```
+
+Downregulated
+```{r}
+DEG_C4_down_Venn.plot<-ggvenn(C4_DEG_down, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C4_down_Venn.plot
+```
+
+
+#### C5
+Creating lists of DEG for each heated treatment, selected based on adjusted p value < 0.05
+```{r}
+##Up
+C5_DEG_up<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)])
+
+##Down
+C5_DEG_down<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+```
+
+
+Upregulated
+```{r}
+DEG_C5_up_Venn.plot<-ggvenn(C5_DEG_up, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+       text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C5_up_Venn.plot
+```
+
+Downregulated
+```{r}
+DEG_C5_down_Venn.plot<-ggvenn(C5_DEG_down, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C5_down_Venn.plot
+```
+
+
+#### C6
+Creating lists of DEG for each heated treatment, selected based on adjusted p value < 0.05
+```{r}
+##Up
+C6_DEG_up<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)])
+
+##Down
+C6_DEG_down<-list(
+  Primed = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" &
+                                           DES_Chal_res$contrast=="Temperature.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)],
+  Naive = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" &
+                                           DES_Chal_res$contrast=="Naive.Ambient" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+```
+
+
+Upregulated
+```{r}
+DEG_C6_up_Venn.plot<-ggvenn(C6_DEG_up, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+        text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Upregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C6_up_Venn.plot
+```
+
+Downregulated
+```{r}
+DEG_C6_down_Venn.plot<-ggvenn(C6_DEG_down, 
+       fill_color=c(Treat.colors.o[c(3,2)]), 
+       text_size=levels.sz-1,
+        set_name_size=levels.sz, 
+       show_percentage = F)+
+  ggtitle("Downregulated")+
+  theme(plot.title = element_text(hjust = 0.5, size=panel.lab.sz-2));DEG_C6_down_Venn.plot
+```
+
+
+### Save Venn Diagrams
+
+#### Priming
+```{r}
+
+##Create Panels
+DEG_Venn_Priming_fig<-plot_grid(DEG_PP_up_Venn.plot, DEG_PP_down_Venn.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=1, byrow=T,
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/Fig4_DEG_Cross_Stressors.png", plot=DEG_Venn_Priming_fig, dpi=300, width=10, height=5, units="in", bg="white")
+
+```
+
+#### Challenge
+```{r}
+##Prepare for Panel
+DEG_C2_up_Venn.plot<-DEG_C2_up_Venn.plot + ggtitle(NULL)
+DEG_C2_down_Venn.plot<-DEG_C2_down_Venn.plot+ ggtitle(NULL)
+
+DEG_C3_up_Venn.plot<-DEG_C3_up_Venn.plot+ ggtitle(NULL)
+DEG_C3_down_Venn.plot<-DEG_C3_down_Venn.plot+ ggtitle(NULL)
+
+DEG_C4_up_Venn.plot<-DEG_C4_up_Venn.plot+ ggtitle(NULL)
+DEG_C4_down_Venn.plot<-DEG_C4_down_Venn.plot+ ggtitle(NULL)
+
+DEG_C5_up_Venn.plot<-DEG_C5_up_Venn.plot+ ggtitle(NULL)
+DEG_C5_down_Venn.plot<-DEG_C5_down_Venn.plot+ ggtitle(NULL)
+
+DEG_C6_up_Venn.plot<-DEG_C6_up_Venn.plot+ ggtitle(NULL)
+DEG_C6_down_Venn.plot<-DEG_C6_down_Venn.plot+ ggtitle(NULL)
+
+##Create Panels
+DEG_Venn_Challenge_fig<-plot_grid(DEG_C1_up_Venn.plot, DEG_C1_down_Venn.plot, 
+                                  DEG_C2_up_Venn.plot, DEG_C2_down_Venn.plot,
+                                  DEG_C3_up_Venn.plot, DEG_C3_down_Venn.plot,
+                                  DEG_C4_up_Venn.plot, DEG_C4_down_Venn.plot,
+                                  DEG_C5_up_Venn.plot, DEG_C5_down_Venn.plot,
+                                  DEG_C6_up_Venn.plot, DEG_C6_down_Venn.plot,
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=6, byrow=T, 
+                            labels=c("C1", "", "C2", "", "C3", "", "C4", "", "C5", "", "C6", ""),
+                            label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_GeneExp/FigS5_DEG_Challenge_Primed_Naive.png", plot=DEG_Venn_Challenge_fig, dpi=300, width=10, height=20, units="in", bg="white")
+
+```
+
+
+### Genes Unique to Primed
+
+#### Heat Response relative to Ambient
+Identifying genes responding to heat (relative to Ambient control) which are unique to the Temperature Primed treatment. 
+```{r}
+Chal_DEG_Primed<-list(
+  C1_up = setdiff(C1_DEG_up$Primed, C1_DEG_up$Naive), 
+  C1_down = setdiff(C1_DEG_down$Primed, C1_DEG_down$Naive),
+  C2_up = setdiff(C2_DEG_up$Primed, C2_DEG_up$Naive), 
+  C2_down = setdiff(C2_DEG_down$Primed, C2_DEG_down$Naive),
+  C3_up = setdiff(C3_DEG_up$Primed, C3_DEG_up$Naive), 
+  C3_down = setdiff(C3_DEG_down$Primed, C3_DEG_down$Naive),
+  C4_up = setdiff(C4_DEG_up$Primed, C4_DEG_up$Naive), 
+  C4_down = setdiff(C4_DEG_down$Primed, C4_DEG_down$Naive),
+  C5_up = setdiff(C5_DEG_up$Primed, C5_DEG_up$Naive), 
+  C5_down = setdiff(C5_DEG_down$Primed, C5_DEG_down$Naive),
+  C6_up = setdiff(C6_DEG_up$Primed, C6_DEG_up$Naive), 
+  C6_down = setdiff(C6_DEG_down$Primed, C6_DEG_down$Naive))
+
+Chal_DEG_Primed.unique<-unique(unlist(Chal_DEG_Primed))
+length(Chal_DEG_Primed.unique)
+```
+
+
+3659 genes respond differently to acute heating in the Temperature primed treatment compared to the Naive treatment. 
+
+
+#### Different between Primed and Naive
+Identifying genes that are significantly differentially expressed between the Temperature Primed and Naive treatments during the Thermal Challenge. 
+
+```{r}
+Chal_DEG_TvV<-list(
+  C1_up = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  C1_down = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C1" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)], 
+   C2_up = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  C2_down = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C2" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)], 
+   C3_up = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  C3_down = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C3" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)], 
+   C4_up = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  C4_down = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C4" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)], 
+   C5_up = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  C5_down = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C5" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)], 
+   C6_up = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange > 0)],
+  C6_down = DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" &
+                                           DES_Chal_res$contrast=="Temperature.Naive" &
+                                           DES_Chal_res$padj < 0.05 & 
+                                           DES_Chal_res$log2FoldChange < 0)])
+
+Chal_DEG_Primed.different<-unique(unlist(Chal_DEG_TvV))
+length(Chal_DEG_Primed.different)
+```
+
+417 genes are differentially expressed between the Primed and Naive corals throughout the Thermal Challenge. 
+
+
+### Save Gene Comparison Lists
+```{r}
+save(PP_DEG_up, PP_DEG_down, C1_DEG_up, C1_DEG_down, C2_DEG_up, C2_DEG_down, 
+     C3_DEG_up, C3_DEG_down, C4_DEG_up, C4_DEG_down, C5_DEG_up, C5_DEG_down, 
+     C6_DEG_up, C6_DEG_down,
+  Chal_DEG_Primed, Chal_DEG_Primed.unique, Chal_DEG_TvV, Chal_DEG_Primed.different, file="Outputs/DEG_Comparisons.RData")
+```
 
 # Gene Lists by GO Term
 Subset Biological Processes 
@@ -223,15 +700,6 @@ From each model, creating Gene Lists for each timepoint. For Over-Representation
 
 Temperature vs Ambient
 ```{r}
-## All Timepoints
-GL_Cross_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-names(GL_Cross_up_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-GL_Cross_up_T<-na.omit(GL_Cross_up_T)
-
-GL_Cross_down_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
-names(GL_Cross_down_T)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange < 0)]
-GL_Cross_down_T<-na.omit(GL_Cross_down_T)
-
 
 ##PP
 GL_PP_up_T<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Temperature.Ambient" & DES_Cross_res$log2FoldChange > 0)]
@@ -257,15 +725,6 @@ GL_RE_down_T<-na.omit(GL_RE_down_T)
 
 Combined vs Ambient
 ```{r}
-## All Timepoints
-GL_Cross_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-names(GL_Cross_up_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-GL_Cross_up_C<-na.omit(GL_Cross_up_C)
-
-GL_Cross_down_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
-names(GL_Cross_down_C)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange < 0)]
-GL_Cross_down_C<-na.omit(GL_Cross_down_C)
-
 
 ##PP
 GL_PP_up_C<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Combined.Ambient" & DES_Cross_res$log2FoldChange > 0)]
@@ -291,15 +750,6 @@ GL_RE_down_C<-na.omit(GL_RE_down_C)
 
 Nutrients vs Ambient
 ```{r}
-## All Timepoints
-GL_Cross_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-names(GL_Cross_up_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
-GL_Cross_up_N<-na.omit(GL_Cross_up_N)
-
-GL_Cross_down_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
-names(GL_Cross_down_N)<-DES_Cross_res$gene[which(DES_Cross_res$Timepoint=="all" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange < 0)]
-GL_Cross_down_N<-na.omit(GL_Cross_down_N)
-
 
 ##PP
 GL_PP_up_N<-DES_Cross_res$padj[which(DES_Cross_res$Timepoint=="PP" & DES_Cross_res$contrast=="Nutrients.Ambient" & DES_Cross_res$log2FoldChange > 0)]
@@ -327,15 +777,6 @@ GL_RE_down_N<-na.omit(GL_RE_down_N)
 
 Temperature vs Ambient
 ```{r}
-## All Timepoints
-GL_Chal_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
-names(GL_Chal_up_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
-GL_Chal_up_T<-na.omit(GL_Chal_up_T)
-
-GL_Chal_down_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
-names(GL_Chal_down_T)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange < 0)]
-GL_Chal_down_T<-na.omit(GL_Chal_down_T)
-
 
 ##C1
 GL_C1_up_T<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Temperature.Ambient" & DES_Chal_res$log2FoldChange > 0)]
@@ -401,15 +842,6 @@ GL_C6_down_T<-na.omit(GL_C6_down_T)
 
 Naive vs Ambient
 ```{r}
-## All Timepoints
-GL_Chal_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
-names(GL_Chal_up_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
-GL_Chal_up_V<-na.omit(GL_Chal_up_V)
-
-GL_Chal_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
-names(GL_Chal_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="all" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
-GL_Chal_down_V<-na.omit(GL_Chal_down_V)
-
 
 ##C1
 GL_C1_up_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C1" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange > 0)]
@@ -469,6 +901,25 @@ GL_C6_up_V<-na.omit(GL_C6_up_V)
 GL_C6_down_V<-DES_Chal_res$padj[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
 names(GL_C6_down_V)<-DES_Chal_res$gene[which(DES_Chal_res$Timepoint=="C6" & DES_Chal_res$contrast=="Naive.Ambient" & DES_Chal_res$log2FoldChange < 0)]
 GL_C6_down_V<-na.omit(GL_C6_down_V)
+
+```
+
+
+Temperature vs Naive
+
+Additionally, ORA will be conducted using gene lists identified as responding differently to the Thermal Challenge in the Temperature Primed treatment compared to the Naive. 
+```{r}
+
+##All Analyzed Genes
+GeneNames<-c(unique(DES_Chal_res$gene))
+
+##Genes unique in the Primed response to heat stress 
+GL_Chal_Primed.unique<- factor(as.integer(GeneNames %in% Chal_DEG_Primed.unique))
+names(GL_Chal_Primed.unique)<-GeneNames
+
+##Genes differentially expressed in Primed compared to Naive 
+GL_Chal_Primed.different<- factor(as.integer(GeneNames %in%  Chall_DEG_Primed.different))
+names(GL_Chal_Primed.different)<-GeneNames
 
 ```
 
@@ -613,6 +1064,18 @@ GO_C6_down_V <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_C6_d
 ```
 
 
+Temperature vs Naive
+```{r}
+
+##Unique Response
+GO_Chal_Primed.unique <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_Primed.unique, annot = annFUN.gene2GO,  nodeSize = GOnode)
+
+##Significantly Different
+GO_Chal_Primed.different <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GL_Chal_Primed.different, annot = annFUN.gene2GO,  nodeSize = GOnode)
+
+```
+
+
 ### Priming Temperature vs Ambient
 
 #### Post Priming
@@ -727,7 +1190,7 @@ GO_PP_up_C_En<-GO_PP_up_C_En[GO_PP_up_C_En$Fisher<0.05,]
 
 ##Add Contrast, Timepoint, and Direction columns
 GO_PP_up_C_En$Contrast<-"Combined.Ambient"
-GO_PP_up_C_En$Phase<-"Post Priming"
+GO_PP_up_C_En$Phase<-"Priming"
 GO_PP_up_C_En$Timepoint<-"PP"
 GO_PP_up_C_En$Expression<-"Induced"
 
@@ -840,12 +1303,6 @@ GO_PP_down_N_En$Fisher<-as.numeric(GO_PP_down_N_En$Fisher)
 
 ##Filter for Significant Terms
 GO_PP_down_N_En<-GO_PP_down_N_En[GO_PP_down_N_En$Fisher<0.05,]
-
-##Add Contrast, Timepoint, and Direction columns
-GO_PP_down_N_En$Contrast<-"Nutrients.Ambient"
-GO_PP_down_N_En$Phase<-"Priming"
-GO_PP_down_N_En$Timepoint<-"PP"
-GO_PP_down_N_En$Expression<-"Repressed"
 
 GO_PP_down_N_En
 
@@ -1510,7 +1967,56 @@ GO_C6_down_V_En
 ```
 
 
+### Challenge Primed vs Naive
+
+#### Unique to Primed 
+```{r}
+##Fishers Exact Test
+GO_Chal_Primed.unique_FE <- runTest(GO_Chal_Primed.unique, algorithm="weight01", statistic="fisher")
+GO_Chal_Primed.unique_FE
+
+##Table of Results
+GO_Chal_Primed.unique_En<-GenTable(GO_Chal_Primed.unique, Fisher = GO_Chal_Primed.unique_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Chal_Primed.unique_En$Fisher<-as.numeric(GO_Chal_Primed.unique_En$Fisher)
+
+##Filter for Significant Terms
+GO_Chal_Primed.unique_En<-GO_Chal_Primed.unique_En[GO_Chal_Primed.unique_En$Fisher<0.05,]
+
+##Add Contrast, Phase, and Difference columns
+GO_Chal_Primed.unique_En$Contrast<-"Temperature.Naive"
+GO_Chal_Primed.unique_En$Phase<-"Challenge"
+GO_Chal_Primed.unique_En$Difference<-"Unique"
+
+GO_Chal_Primed.unique_En
+```
+
+
+#### Different between Primed and Naive
+```{r}
+##Fishers Exact Test
+GO_Chal_Primed.different_FE <- runTest(GO_Chal_Primed.different, algorithm="weight01", statistic="fisher")
+GO_Chal_Primed.different_FE
+
+##Table of Results
+GO_Chal_Primed.different_En<-GenTable(GO_Chal_Primed.different, Fisher = GO_Chal_Primed.different_FE,
+  orderBy = "Fisher",  topNodes = 100, numChar = 55)
+GO_Chal_Primed.different_En$Fisher<-as.numeric(GO_Chal_Primed.different_En$Fisher)
+
+##Filter for Significant Terms
+GO_Chal_Primed.different_En<-GO_Chal_Primed.different_En[GO_Chal_Primed.different_En$Fisher<0.05,]
+
+##Add Contrast, Phase, and Difference columns
+GO_Chal_Primed.different_En$Contrast<-"Temperature.Naive"
+GO_Chal_Primed.different_En$Phase<-"Challenge"
+GO_Chal_Primed.different_En$Difference<-"Different"
+
+GO_Chal_Primed.different_En
+```
+
 ### TopGO Results
+
+#### Signficiant DEGs
 ```{r}
 ##Combine Results Tables
 GO_ORA_res<-rbind(GO_PP_up_T_En, GO_PP_down_T_En, GO_PP_up_C_En, GO_PP_down_C_En,
@@ -1530,4 +2036,14 @@ write.csv(GO_ORA_res, "Outputs/TopGO_SigTerms.csv", row.names=FALSE)
 ```
 
 
+#### Primed Specific Response
+```{r}
+
+##Combine Results Tables
+GO_ORA_Primed_res<-rbind(GO_Chal_Primed.unique_En, GO_Chal_Primed.different_En)
+
+##Save Results
+write.csv(GO_ORA_Primed_res, "Outputs/TopGO_SigTerms_PrimedResponse.csv", row.names=FALSE)
+
+```
 

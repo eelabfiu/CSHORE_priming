@@ -197,6 +197,11 @@ GR_PP_down_TvA<-abs(DES_PP_res$log2FoldChange[which(DES_PP_res$contrast=="Temper
 names(GR_PP_down_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$log2FoldChange < 0)]
 GR_PP_down_TvA<-na.omit(GR_PP_down_TvA)
 
+## All
+GR_PP_TvA<-abs(DES_PP_res$log2FoldChange[which(DES_PP_res$contrast=="Temperature.Ambient")])
+names(GR_PP_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient")]
+GR_PP_TvA<-na.omit(GR_PP_TvA)
+
 ```
 
 
@@ -219,6 +224,8 @@ Using Gene Ranks with LFC
 GOrank_PP_up_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_up_TvA, annot = annFUN.gene2GO, geneSel=RespGenes, nodeSize = GOnode)
 
 GOrank_PP_down_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_down_TvA, annot = annFUN.gene2GO, geneSel=RespGenes,  nodeSize = GOnode)
+
+GOrank_PP_TvA <-new("topGOdata", ontology="BP", gene2GO=gene2go, allGenes=GR_PP_TvA, annot = annFUN.gene2GO, geneSel=RespGenes,  nodeSize = GOnode)
 
 ```
 
@@ -259,6 +266,8 @@ TopGO_PP_up_TvA_ORA
 #### GSEA
 Gene Set Enrichment Analysis (GSEA) (Kolmogorov-Smirnov test, rank based on LFC, noting "highly expressed" genes with LFC > 1)
 
+For GSEA you need all genes without separating up and down-regulated, so I dont understand how this TopGO analysis works
+
 ```{r}
 ##Rank-based Kolmogorov-Smirnov test
 TopGO_PP_up_TvA_KS <- runTest(GOrank_PP_up_TvA, algorithm="weight01", statistic="ks")
@@ -295,6 +304,12 @@ GL_PP_all_TvA<-DES_PP_res$padj[which(DES_PP_res$contrast=="Temperature.Ambient")
 names(GL_PP_all_TvA)<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient")]
 GL_PP_all_TvA<-na.omit(GL_PP_all_TvA)
 
+gene_list <- DES_PP_res$gene %>%
+  unique()
+
+GL_PP_up_TvA<-DES_PP_res$gene[which(DES_PP_res$contrast=="Temperature.Ambient" & DES_PP_res$padj < 0.05 & DES_PP_res$log2FoldChange > 0)]
+
+
 ```
 
 
@@ -316,16 +331,14 @@ These are not working correctly
 
 #### ORA
 ```{r}
-enrichGO(geneList=GL_PP_up_TvA,
-         universe=GL_PP_all_TvA,
-             nPermSimple = 100000,
-             pvalueCutoff = 0.05,
-             verbose = TRUE,
-             pAdjustMethod = "BH",
-             eps=0,
-             TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
-             TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+cluster_PP_up_TvA_ORA <-enricher(GL_PP_up_TvA,
+         universe=gene_list,
+         pvalueCutoff = 0.05,
+         pAdjustMethod = "BH",
+         TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+         TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
+cluster_PP_up_TvA_ORA
 ```
 
 
