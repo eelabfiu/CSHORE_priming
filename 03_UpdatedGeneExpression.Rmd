@@ -112,7 +112,7 @@ TAGdds <- DESeqDataSetFromMatrix(TAGcounts,
 # Read in count totals of Raw and Mapped reads
 count_summ <- TAGstats %>%
   mutate(Raw = FastQC_total_sequences, Mapped = STAR_uniquely_mapped) %>%
-  select(RNA_N, Raw, Mapped) %>%
+  dplyr::select(RNA_N, Raw, Mapped) %>%
   gather(stage, count, -RNA_N) 
 
 # Summarize counts for only samples

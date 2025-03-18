@@ -1,0 +1,1188 @@
+---
+title: "Custom Figures of Gene Expression and Enrichment"
+author: "Javier Rodriguez Casariego and Serena Hackerott"
+date: "3/14/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+library(tidyverse)
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+Load DEG Results data created in 03_UpdatedGeneExpression.Rmd
+Load DEG Lists and Enrichment Results created in 04_UpdatedGE_Analysis.Rmd
+
+```{r}
+##Challenge DEG
+load("Outputs/DE_Chal.RData")
+
+##Gene Lists
+load("Outputs/DEG_Comparisons.RData")
+
+##TopGO Datasets
+
+##Results based on ORA of Each Timepoint and Contrast (Relative to Ambient)
+GO_Results_SigTerms<-read.csv("Outputs/TopGO_SigTerms.csv", header=TRUE)
+
+##Results based on Gene Lists either Unique to Primed or Different between Primed and Naive
+GO_Results_Primed<-read.csv("Outputs/TopGO_SigTerms_PrimedResponse.csv", header=TRUE)
+```
+
+
+# GO Functional Enrichment
+
+### Effect of Priming
+Compare GO Terms between Temperature and Combined treatments at PP Timepoint. Results in GO_Results_SigTerms Phase = Priming
+```{r, fig.height=9, fig.width=8}
+
+merged.res <- GO_Results_SigTerms %>%
+  dplyr::filter(Phase == "Priming")
+
+library(rrvgo)
+library(GO.db)
+library(simplifyEnrichment)
+library(AnnotationHub)
+
+# Use an acropora org.db for similarity
+ah <- AnnotationHub()
+query(ah, "Acropora")
+org.AMIL.eg.db <- ah[["AH117472"]]
+
+
+# Find reduced term for each dataset independently
+##TEMP_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Induced" ), 1]
+mat = GO_similarity(go_id, ont = "BP", db = org.AMIL.eg.db)
+df = simplifyGO(mat, plot = F) %>%
+  dplyr::arrange(-cluster)
+df$term <- Term(df$id)
+
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+temp_up_red <- merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##TEMP_DOWN
+set.seed(888)
+go_id = merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Repressed" ), 1]
+mat = GO_similarity(go_id, ont = "BP", db = org.AMIL.eg.db)
+df = simplifyGO(mat, plot = F) %>%
+  dplyr::arrange(-cluster)
+df$term <- Term(df$id)
+
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+temp_down_red <- merged.res[which(merged.res$Contrast == "Temperature.Ambient" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##COMB_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Induced" ), 1]
+mat = GO_similarity(go_id, ont = "BP", db = org.AMIL.eg.db)
+df = simplifyGO(mat, plot = F) %>%
+  dplyr::arrange(-cluster)
+df$term <- Term(df$id)
+
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+comb_up_red <- merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##COMB_DOWN
+set.seed(888)
+go_id = merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Repressed" ), 1]
+mat = GO_similarity(go_id, ont = "BP", db = org.AMIL.eg.db)
+df = simplifyGO(mat, plot = F) %>%
+  dplyr::arrange(-cluster)
+df$term <- Term(df$id)
+
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+comb_down_red <- merged.res[which(merged.res$Contrast == "Combined.Ambient" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+merged.res <- bind_rows(temp_up_red, temp_down_red, comb_up_red,comb_down_red)
+
+unique(merged.res$parentTerm)
+
+#simMat <- calculateSimMatrix(merged.res$parent,
+#                             orgdb = org.AMIL.eg.db,
+#                             ont = "BP",
+#                             method = "Rel")
+#  
+#scores <- setNames(-log10(merged.res$Fisher), merged.res$parent)
+#reducedTerms <- reduceSimMatrix(simMat,
+#                                scores,
+#                                threshold=0.9,
+ #                               orgdb=org.AMIL.eg.db)
+
+#treemapPlot(reducedTerms)
+#unique(reducedTerms$parentTerm)
+
+#colnames(merged.res) <- c("GO","Fisher","Annotated","Term","Contrast","Expression","Significant")
+
+#reduced_merged_res <- merged.res %>%
+#  left_join(reducedTerms, by = c("GO" = "go")) %>%
+#  group_by(parent) %>%
+#  reframe(
+#    Fisher = mean(Fisher, na.rm = TRUE),
+#    Annotated = sum(Annotated),
+#    parent = parent,
+#    parentTerm = parentTerm,
+#    Contrast = Contrast,
+#    Expression = Expression,
+#    Significant = sum(Significant)
+#  ) %>%
+# na.omit() %>%
+#  unique() 
+
+plt <-ggplot(merged.res, aes(x = Contrast, y = parentTerm, color=Expression, shape=Expression)) +
+    geom_point(aes(size=-log10(Fisher),shape=Expression),show.legend = TRUE) +
+    scale_shape_manual(name = "Regulation",values=c("\u25B2","\u25BC"),breaks = c('Induced','Repressed')) +
+    scale_color_manual(name = "Regulation",breaks = c('Induced','Repressed'), values = c("#B31B21", "#1465AC"))
+if(length(unique(-log10(merged.res$Fisher)))>1){
+    plt<-plt+    scale_size(name   = "Enrichment Score",
+                            range = c(2,9))
+                
+}
+plt<-plt+
+    scale_y_discrete(labels = function(x) str_wrap(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=1, hjust = 0.2)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    ylab("") +
+    xlab("")
+
+plt
+
+#cairo_pdf("Figures/TopGO_PostPriming.pdf", width = 8, height = 11)
+#plt
+#dev.off()
+```
+
+
+### Response to Heating
+Compare GO Terms between Temperature Primed and Naive treatments throughout each Challenge Timepoint. Results in GO_Results_SigTerms Phase = Challenge
+```{r, fig.height=10, fig.width=11}
+merged.res <- GO_Results_SigTerms %>%
+  dplyr::filter(Phase == "Challenge")
+
+# Find reduced term for each dataset independently
+##C1_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C1" & merged.res$Expression == "Induced" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C1"  & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C1" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C1_up_red <- merged.res[which(merged.res$Timepoint == "C1" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C2_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C2" & merged.res$Expression == "Induced" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C2"  & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C2" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C2_up_red <- merged.res[which(merged.res$Timepoint == "C2" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C3_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C3" & merged.res$Expression == "Induced" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C3"  & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C3" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C3_up_red <- merged.res[which(merged.res$Timepoint == "C3" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C4_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C4" & merged.res$Expression == "Induced" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C4"  & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C4" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C4_up_red <- merged.res[which(merged.res$Timepoint == "C4" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C5_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C5" & merged.res$Expression == "Induced" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C5"  & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C5" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C5_up_red <- merged.res[which(merged.res$Timepoint == "C5" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C6_UP
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C6" & merged.res$Expression == "Induced" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C6"  & merged.res$Expression == "Induced" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C6" & merged.res$Expression == "Induced" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C6_up_red <- merged.res[which(merged.res$Timepoint == "C6" & merged.res$Expression == "Induced" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C1_down
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C1" & merged.res$Expression == "Repressed" ), 1]
+
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C1"  & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C1" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C1_down_red <- merged.res[which(merged.res$Timepoint == "C1" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C2_down
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C2" & merged.res$Expression == "Repressed" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C2"  & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C2" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C2_down_red <- merged.res[which(merged.res$Timepoint == "C2" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C3_down
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C3" & merged.res$Expression == "Repressed" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C3"  & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C3" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C3_down_red <- merged.res[which(merged.res$Timepoint == "C3" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C4_down
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C4" & merged.res$Expression == "Repressed" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C4"  & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C4" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C4_down_red <- merged.res[which(merged.res$Timepoint == "C4" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C5_down
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C5" & merged.res$Expression == "Repressed" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C5"  & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C5" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C5_down_red <- merged.res[which(merged.res$Timepoint == "C5" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+##C6_down
+set.seed(888)
+go_id = merged.res[which(merged.res$Timepoint == "C6" & merged.res$Expression == "Repressed" ), 1]
+
+simMat <- calculateSimMatrix(go_id,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+
+scores <- setNames(-log10(merged.res[which(merged.res$Timepoint == "C6"  & merged.res$Expression == "Repressed" ), ]$Fisher), merged.res[which(merged.res$Timepoint == "C6" & merged.res$Expression == "Repressed" ), ]$GO.ID)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+
+unique(reducedTerms$parentTerm)
+
+C6_down_red <- merged.res[which(merged.res$Timepoint == "C6" & merged.res$Expression == "Repressed" ), ] %>%
+  left_join(reducedTerms, by = c("GO.ID" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+merged.res <- bind_rows(C1_up_red, C1_down_red, C2_up_red, C2_down_red, C3_up_red, C3_down_red, C4_up_red, C4_down_red, C5_up_red, C5_down_red, C6_up_red, C6_down_red)
+
+unique(merged.res$parentTerm)
+
+simMat <- calculateSimMatrix(merged.res$parent,
+                             orgdb = org.AMIL.eg.db,
+                             ont = "BP",
+                             method = "Rel")
+  
+scores <- setNames(-log10(merged.res$Fisher), merged.res$parent)
+reducedTerms <- reduceSimMatrix(simMat,
+                                scores,
+                                threshold=0.9,
+                                orgdb=org.AMIL.eg.db)
+
+treemapPlot(reducedTerms)
+unique(reducedTerms$parentTerm)
+
+colnames(merged.res) <- c("GO","Fisher","Annotated","Term","Contrast","Expression","Timepoint", "Significant")
+
+reduced_merged_res <- merged.res %>%
+  left_join(reducedTerms, by = c("GO" = "go")) %>%
+  group_by(parent) %>%
+  reframe(
+    Fisher = mean(Fisher, na.rm = TRUE),
+    Annotated = sum(Annotated),
+    parent = parent,
+    parentTerm = parentTerm,
+    Contrast = Contrast,
+    Expression = Expression,
+    Timepoint = Timepoint,
+    Significant = sum(Significant)
+  ) %>%
+  na.omit() %>%
+  unique() 
+
+plt <-ggplot(reduced_merged_res, aes(x = Contrast, y = parentTerm, color=Expression, shape=Expression)) +
+    geom_point(aes(size=-log10(Fisher),shape=Expression),show.legend = TRUE) +
+    scale_shape_manual(name = "Regulation",values=c("\u25B2","\u25BC"),breaks = c('Induced','Repressed')) +
+    scale_color_manual(name = "Regulation",breaks = c('Induced','Repressed'), values = c("#B31B21", "#1465AC")) +
+    facet_wrap(~Timepoint, nrow = 1)
+if(length(unique(-log10(reduced_merged_res$Fisher)))>1){
+    plt<-plt+    scale_size(name   = "Enrichment Score",
+                            range = c(2,9))
+                
+}
+plt<-plt+
+    scale_y_discrete(labels = function(x) str_trunc(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=0.3, hjust = 0.1)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    ylab("") +
+    xlab("")
+
+plt
+
+```
+
+# All terms without final reduction
+```{r, fig.height=18, fig.width=11}
+plt2 <-ggplot(merged.res, aes(x = Contrast, y = Term, color=Expression, shape=Expression)) +
+    geom_point(aes(size=-log10(Fisher),shape=Expression),show.legend = TRUE) +
+    scale_shape_manual(name = "Regulation",values=c("\u25B2","\u25BC"),breaks = c('Induced','Repressed')) +
+    scale_color_manual(name = "Regulation",breaks = c('Induced','Repressed'), values = c("#B31B21", "#1465AC")) +
+    facet_wrap(~Timepoint, nrow = 1)
+if(length(unique(-log10(merged.res$Fisher)))>1){
+    plt<-plt+    scale_size(name   = "Enrichment Score",
+                            range = c(2,9))
+                
+}
+plt2<-plt2+
+    scale_y_discrete(labels = function(x) str_trunc(str_replace_all(x, "foo" , "\n"),width = 60)) +
+    theme_bw(base_size=15) +
+    theme(axis.text.x=element_text(angle=-45,vjust=0.3, hjust = 0.1)) +
+    guides(shape = guide_legend(override.aes = list(size = 8))) +
+    guides(size = guide_legend(override.aes = list(shape = "\u25B2"))) +
+    ylab("") +
+    xlab("")
+
+plt2
+#cairo_pdf("Figures/TopGO_Challenge_Reduced.pdf", width = 11, height = 18)
+#plt
+#dev.off()
+```
+
+
+# Clustering Analysis
+
+### Genes Unique to Primed
+Clustering analysis on DEG (relative to Ambient) that are unique to the Temperature Primed treatment throughout the Challenge (n=3659, gene names in Chal_DEG_Primed.unique)
+
+```{r, fig.height=8, fig.width=12}
+library(DEGreport)
+library(DESeq2)
+head(Chal_DEG_Primed.unique)
+
+##Load Data 
+TAGcounts<-read.table("Data/TAGcounts_M5.txt", header=TRUE, row.names = 1)
+TAGmeta<-read.csv("Data/TAGmeta.csv", header=TRUE) %>%
+  filter(Timepoint %in% c("C1","C2","C3","C4","C5","C6")) %>%
+  filter(Treatment %in% c("Ambient", "Temperature", "Naive")) %>%
+  mutate(RNA_N = gsub("_",".", RNA_N))
+
+TAGcounts <- TAGcounts[, which(colnames(TAGcounts) %in% TAGmeta$RNA_N)]
+
+cds <- DESeqDataSetFromMatrix(TAGcounts, TAGmeta, design = ~Genotype + Timepoint*Treatment)
+cds <- cds[ rowMeans(counts(cds)) > 1, ]
+dds <- estimateSizeFactors(cds)
+normalized_counts <- counts(dds, normalized=TRUE)
+
+normalized_L2 <- log2(normalized_counts+1)
+
+# use Primed_unique DEGS for temporal contrasts
+res_patterns_Unique <- DEGreport::degPatterns(
+  ma = normalized_L2[rownames(normalized_L2) %in% Chal_DEG_Primed.unique, TAGmeta$RNA_N],
+  metadata = data.frame(time = as.factor(TAGmeta$Timepoint), row.names = TAGmeta$RNA_N, Treatment = as.factor(TAGmeta$Treatment)),
+  reduce = TRUE,
+  minc = 10,
+  col = "Treatment",
+  groupDifference = 0.5
+)
+
+res.Unique_clusters <- res_patterns_Unique$df
+res.Unique_patterns <- res_patterns_Unique$normalized
+
+```
+
+
+### Genes Different Primed vs Naive
+Clustering analysis on DEG significant between the Temperature Primed and Naive treatments throughout the Challenge (n=417, gene names in Chal_DEG_Primed.different)
+
+```{r, fig.height=8, fig.width=12}
+
+head(Chal_DEG_Primed.different)
+
+# use Primed_different DEGS for temporal contrasts
+res_patterns_different <- DEGreport::degPatterns(
+  ma = normalized_L2[rownames(normalized_L2) %in% Chal_DEG_Primed.different, TAGmeta$RNA_N],
+  metadata = data.frame(time = as.factor(TAGmeta$Timepoint), row.names = TAGmeta$RNA_N, Treatment = as.factor(TAGmeta$Treatment)),
+  reduce = TRUE,
+  minc = 5,
+  col = "Treatment",
+  groupDifference = 0.5
+)
+
+res.Diff_clusters <- res_patterns_different$df
+res.Diff_patterns <- res_patterns_different$normalized
+
+save(res.Diff_clusters, res.Unique_clusters, res.Diff_patterns, res.Diff_patterns, file = "Outputs/gene_clusters.rda")
+```
+
+
+# DEG overlap TvsA/CvsA PP and Challenge
+```{r}
+
+anno <- read.delim("Data/Acervicornis.annotations.proteinfer (3).txt", header = T, sep = "\t")
+
+library(ggrepel)
+library(ggpubr)
+## PP  
+load("Outputs/DE_Cross.RData")
+DES_PP_res<-DE_Cross %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,contrast, gene, log2FoldChange, pvalue, padj)
+
+PP_DEGs_T <- DES_PP_res %>%
+  filter(contrast %in% c("Temperature.Ambient")) %>%
+  mutate(significance_T = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_T = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_T,significance_T) %>%
+  replace_na(list(significance_T = FALSE))
+
+PP_DEGs_C <- DES_PP_res %>%
+  filter(contrast %in% c("Combined.Ambient")) %>%
+  mutate(significance_C = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_C = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_C,significance_C) %>%
+  replace_na(list(significance_C = FALSE))
+
+PP_DEGs_Nut <- DES_PP_res %>%
+  filter(contrast %in% c("Nutrient.Ambient")) %>%
+  mutate(significance_N = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_N = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_N,significance_N) %>%
+  replace_na(list(significance_N = FALSE)) 
+  
+  
+df <- PP_DEGs_T %>%
+  left_join(PP_DEGs_C, by = "gene") %>%
+  mutate(Category = factor(ifelse(significance_T & significance_C, "Sig.Both",
+                 ifelse(significance_T, "Sig.Temperature",
+                 ifelse(significance_C, "Sig.Combined", ""))), levels = c("Sig.Temperature","Sig.Combined","Sig.Both"),
+                 ordered = T)) %>%
+  na.omit() 
+
+PP_plot_TvC <- ggplot(df, aes(x = log2FC_T, y = log2FC_C, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df %>% filter((log2FC_T > .5 & log2FC_C < -.5)|(log2FC_T < -.5 & log2FC_C > .5)), 
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", ,
+            size = 3, box.padding = 0.5, point.padding = unit(0.3, 
+                "lines"), max.overlaps = Inf) +
+  scale_color_manual(aesthetics = c("fill", "color"),
+                     values = c("Sig.Both" = "black", 
+                                "Sig.Temperature" = "darkred", 
+                                "Sig.Combined" = "blue"),
+                                na.value = NA) +
+  labs(title = "Post-priming DEGs Temp vs Combined",
+    x = "log[2]FC - Temperature",
+    y = "log[2]FC - Combined",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));PP_plot_TvC
+
+
+```
+
+```{r}
+## Challenge
+
+load("Outputs/DE_Chal.RData")
+
+DES_Chal_res<-DE_Chal %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, padj)
+
+Ch_DEG_T <- DES_Chal_res %>%
+  dplyr::filter(contrast %in% c("Temperature.Ambient")) %>%
+  mutate(significance_PreExp = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_PreExp = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_PreExp,significance_PreExp, Timepoint) %>%
+  replace_na(list(significance_PreExp = FALSE))
+
+Ch_DEG_N <- DES_Chal_res %>%
+  dplyr::filter(contrast %in% c("Naive.Ambient")) %>%
+  mutate(significance_N = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_N = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_N,significance_N, Timepoint) %>%
+  replace_na(list(significance_N = FALSE))
+  
+df <- Ch_DEG_T %>%
+  inner_join(Ch_DEG_N, by = c("Timepoint","gene")) %>%
+  dplyr::group_by(Timepoint) %>%
+  nest() 
+
+Temp_res <- DES_Chal_res %>%
+  dplyr::filter(contrast %in% c("Temperature.Ambient")) %>%
+  dplyr::group_by(gene) %>%
+  reframe(
+    log2FoldChange = mean(log2FoldChange, na.rm = TRUE),
+    padj = min(padj)) %>%
+  mutate(significance_PreExp = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_PreExp = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_PreExp,significance_PreExp)
+
+Naive_res <- DES_Chal_res %>%
+  dplyr::filter(contrast %in% c("Naive.Ambient")) %>%
+  dplyr::group_by(gene) %>%
+  reframe(
+    log2FoldChange = mean(log2FoldChange, na.rm = TRUE),
+    padj = min(padj)) %>%
+  mutate(significance_Naive = ifelse(padj <= 0.05, TRUE,FALSE)) %>%
+  mutate(log2FC_Naive = log2FoldChange) %>%
+  dplyr::select(gene, log2FC_Naive,significance_Naive)
+
+df_all <- Naive_res %>%
+  left_join(Temp_res, by = c("gene")) %>%
+  replace_na(list(significance_Naive =FALSE, significance_PreExp=FALSE)) %>%
+  mutate(Category = factor(ifelse(significance_Naive & significance_PreExp, "Sig.Both",
+                 ifelse(significance_Naive, "Sig.Naive",
+                 ifelse(significance_PreExp, "Sig.Pre-exposed", ""))), levels = c("Sig.Naive","Sig.Pre-exposed","Sig.Both"),
+                 ordered = T)) 
+
+# Define gene categories
+df <- df %>%
+    mutate(
+    data = map(data, ~ .x %>%
+                 mutate(Category = factor(ifelse(significance_PreExp & significance_N, "Sig.Both",
+                 ifelse(significance_PreExp, "Sig.Pre-exposed",
+                 ifelse(significance_N, "Sig.Naive", ""))), levels = c("Sig.Pre-exposed","Sig.Naive","Sig.Both"),
+                 ordered = T))
+    )
+    )
+
+# Plot for all (DEG category)
+  Ch_all <- ggplot(df_all %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_Naive, color = Category)) +
+    geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+    geom_label_repel(data = df_all %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_Naive < -.5)|(log2FC_PreExp < -.5 & log2FC_Naive > .5)), 
+                    aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                    size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                    max.overlaps = Inf) +
+    scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+    labs(title = "Challenge DEGs (all)",
+      x = "log[2]FC - Pre-exposed",
+      y = "log[2]FC - Naive",
+      color = NULL
+    ) +
+    theme_bw() +
+    theme(panel.grid = element_blank(),
+      legend.position = "right",
+      plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+    ) +
+    geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+    geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+    geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+    guides(fill = guide_legend(override.aes = aes(label = "")));Ch_all 
+
+
+# Plot for C1
+Ch_C1 <- ggplot(df[[2]][[1]] %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_N, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df[[2]][[2]] %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_N < -.5)|(log2FC_PreExp < -.5 & log2FC_N > .5)), 
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                  size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                  max.overlaps = Inf) +
+    scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+  labs(title = "Challenge DEGs (C1)",
+    x = "log[2]FC - Pre-exposed",
+    y = "log[2]FC - Naive",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));Ch_C1 
+
+# Plot for C2
+Ch_C2 <- ggplot(df[[2]][[2]] %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_N, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df[[2]][[3]] %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_N < -.5)|(log2FC_PreExp < -.5 & log2FC_N > 1)), 
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                  size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                  max.overlaps = Inf) +
+    scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+  labs(title = "Challenge DEGs (C2)",
+    x = "log[2]FC - Pre-exposed",
+    y = "log[2]FC - Naive",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));Ch_C2 
+
+# Plot for C3
+Ch_C3 <- ggplot(df[[2]][[3]] %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_N, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df[[2]][[4]] %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_N < -.5)|(log2FC_PreExp < -.5 & log2FC_N > .5)), 
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                  size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                  max.overlaps = Inf) +
+    scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+  labs(title = "Challenge DEGs (C3)",
+    x = "log[2]FC - Pre-exposed",
+    y = "log[2]FC - Naive",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));Ch_C3 
+
+# Plot for C4
+Ch_C4 <- ggplot(df[[2]][[4]] %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_N, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df[[2]][[5]] %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_N < -.5)|(log2FC_PreExp < -.5 & log2FC_N > .5)),
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                  size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                  max.overlaps = Inf) +
+    scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+  labs(title = "Challenge DEGs (C4)",
+    x = "log[2]FC - Pre-exposed",
+    y = "log[2]FC - Naive",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));Ch_C4 
+
+# Plot for C5
+Ch_C5 <- ggplot(df[[2]][[5]] %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_N, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df[[2]][[6]] %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_N < -.5)|(log2FC_PreExp < -.5 & log2FC_N > .5)), 
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                  size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                  max.overlaps = Inf) +
+     scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+  labs(title = "Challenge DEGs (C5)",
+    x = "log[2]FC - Pre-exposed",
+    y = "log[2]FC - Naive",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));Ch_C5 
+
+# Plot for C6
+Ch_C6 <- ggplot(df[[2]][[6]] %>% na.omit(), aes(x = log2FC_PreExp, y = log2FC_N, color = Category)) +
+  geom_point(alpha = 0.7, size = 1.5, shape = 1) +
+  geom_label_repel(data = df[[2]][[6]] %>% na.omit() %>% filter((log2FC_PreExp > .5 & log2FC_N < -.5)|(log2FC_PreExp < -.5 & log2FC_N > .5)), 
+                  aes(label = gene, fill = Category, segment.color = "black"), color = "white", 
+                  size = 3, box.padding = 0.5, point.padding = unit(0.3, "lines"), 
+                  max.overlaps = Inf) +
+    scale_color_manual(aesthetics = c("fill", "color"),
+                       values = c("Sig.Both" = "black", 
+                                  "Sig.Pre-exposed" = "darkred", 
+                                  "Sig.Naive" = "blue")) +
+  labs(title = "Challenge DEGs (C6)",
+    x = "log[2]FC - Pre-exposed",
+    y = "log[2]FC - Naive",
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(panel.grid = element_blank(),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "black") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "black") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "black") +
+  guides(fill = guide_legend(override.aes = aes(label = "")));Ch_C6 
+
+
+#ggsave(filename = "Figures/Fig_Cross_DEGs.pdf", ggarrange(PP_plot,Ch_all,Ch_C1, Ch_C2,Ch_C3,Ch_C4,Ch_C5,Ch_C6, nrow = 4, ncol = 2, common.legend = T, legend = "right"), height = 15, width = 9)
+```

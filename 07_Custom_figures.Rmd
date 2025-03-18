@@ -1095,6 +1095,6 @@ Ch_C6 <- ggplot(df[[2]][[7]] %>% na.omit(), aes(x = log2FC_T, y = log2FC_N, colo
 ggsave(filename = "Figures/Fig_Cross_DEGs.pdf", ggarrange(PP_plot,Ch_all,Ch_C1, Ch_C2,Ch_C3,Ch_C4,Ch_C5,Ch_C6, nrow = 4, ncol = 2, common.legend = T, legend = "right"), height = 15, width = 9)
 ```
 
-# All GSEA figure
+
 
 
