@@ -25,6 +25,10 @@ if (!require("ggplot2")) install.packages("ggplot2")
 ##Load Packages
 library(ggplot2) #Required for ggplots
 library(tidyverse)
+library(enrichplot)
+library(clusterProfiler)
+library(AnnotationHub)
+library(GO.db)
 
 ```
 
@@ -57,6 +61,109 @@ GO_Results_Primed<-read.csv("Outputs/TopGO_SigTerms_PrimedResponse.csv", header=
 
 
 # GO Functional Enrichment
+
+## GSEA with new DE data
+
+```{r}
+# Load annotation
+go.all <- read.delim("Data/ACER_GO.txt", sep = "\t", header = F) %>%
+  separate_rows(.,V2, sep = ";")
+  
+colnames(go.all) <- c("gene", "go_id")
+## remove the genes that don't have a GO annotation and add Term and Ontology.
+go.all <- go.all[go.all$go_id != "", ] %>%
+  dplyr::mutate(term = Term(go_id),
+                ontology = Ontology(go_id)) %>%
+  na.omit()
+
+# Use an acropora org.db for similarity
+ah <- AnnotationHub()
+query(ah, "Acropora")
+org.AMIL.eg.db <- ah[["AH117472"]]
+
+#Extract gene list
+
+DES_Chal_res<-DE_Chal %>%
+  unnest(genes) %>%
+  mutate(contrast = paste(num, den, sep = ".")) %>%
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, padj)
+
+# Naive
+gene_list_C1<-DES_Chal_res[which(DES_Chal_res$Timepoint == "C1" & DES_Chal_res$contrast == "Naive.Ambient"),]$log2FoldChange
+names(gene_list_C1)=DES_Chal_res[which(DES_Chal_res$Timepoint == "C1" & DES_Chal_res$contrast == "Naive.Ambient"),]$gene
+
+gene_list_C2<-DES_Chal_res[which(DES_Chal_res$Timepoint == "C2" & DES_Chal_res$contrast == "Naive.Ambient"),]$log2FoldChange
+names(gene_list_C2)=DES_Chal_res[which(DES_Chal_res$Timepoint == "C2" & DES_Chal_res$contrast == "Naive.Ambient"),]$gene
+
+gene_list_C3<-DES_Chal_res[which(DES_Chal_res$Timepoint == "C3" & DES_Chal_res$contrast == "Naive.Ambient"),]$log2FoldChange
+names(gene_list_C3)=DES_Chal_res[which(DES_Chal_res$Timepoint == "C3" & DES_Chal_res$contrast == "Naive.Ambient"),]$gene
+
+gene_list_C4<-DES_Chal_res[which(DES_Chal_res$Timepoint == "C4" & DES_Chal_res$contrast == "Naive.Ambient"),]$log2FoldChange
+names(gene_list_C4)=DES_Chal_res[which(DES_Chal_res$Timepoint == "C4" & DES_Chal_res$contrast == "Naive.Ambient"),]$gene
+
+gene_list_C5<-DES_Chal_res[which(DES_Chal_res$Timepoint == "C5" & DES_Chal_res$contrast == "Naive.Ambient"),]$log2FoldChange
+names(gene_list_C5)=DES_Chal_res[which(DES_Chal_res$Timepoint == "C5" & DES_Chal_res$contrast == "Naive.Ambient"),]$gene
+
+gene_list_C6<-DES_Chal_res[which(DES_Chal_res$Timepoint == "C6" & DES_Chal_res$contrast == "Naive.Ambient"),]$log2FoldChange
+names(gene_list_C6)=DES_Chal_res[which(DES_Chal_res$Timepoint == "C6" & DES_Chal_res$contrast == "Naive.Ambient"),]$gene
+
+# omit any NA values
+gene_list_C1<-na.omit(gene_list_C1)
+gene_list_C2<-na.omit(gene_list_C2)
+gene_list_C3<-na.omit(gene_list_C3)
+gene_list_C4<-na.omit(gene_list_C4)
+gene_list_C5<-na.omit(gene_list_C5)
+gene_list_C6<-na.omit(gene_list_C6)
+
+# sort the list in decreasing order (required for clusterProfiler)
+gene_list_C1 = sort(gene_list_C1, decreasing = TRUE)
+gene_list_C2 = sort(gene_list_C2, decreasing = TRUE)
+gene_list_C3 = sort(gene_list_C3, decreasing = TRUE)
+gene_list_C4 = sort(gene_list_C4, decreasing = TRUE)
+gene_list_C5 = sort(gene_list_C5, decreasing = TRUE)
+gene_list_C6 = sort(gene_list_C6, decreasing = TRUE)
+
+#Run the GSEA Example
+gse_C3 <- GSEA(geneList=gene_list_C3,
+             nPermSimple = 100000,
+             pvalueCutoff = 0.05,
+             verbose = TRUE,
+             pAdjustMethod = "BH",
+             eps=0,
+             TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+             TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+#Add the semantic similarity
+gse_C3<-pairwise_termsim(gse_C3,semData=org.AMIL.eg.db)
+
+require(DOSE)
+#results_folder<-paste0(name_result_folder,'GSEA_results/',target_name,'/')
+#dir.create(results_folder,recursive = T)
+
+gse_C3@result
+dotplot(gse_C3, showCategory=10, split=".sign") + facet_grid(.~.sign)
+
+# Run for all timepoints together example
+
+Naive_GSets <- list(C1 = gene_list_C1,
+                    C2 = gene_list_C2,
+                    C3 = gene_list_C3,
+                    C4 = gene_list_C4,
+                    C5 = gene_list_C5,
+                    C6 = gene_list_C6)
+
+ck <- compareCluster(geneCluster = Naive_GSets, 
+                     fun = GSEA,
+                     nPermSimple = 100000,
+                     pvalueCutoff = 0.05,
+                     eps=0,
+                     TERM2GENE = go.all[,  c("go_id","gene")],
+                     TERM2NAME = go.all[,  c("go_id","term")],
+                     pAdjustMethod = "BH")
+
+head(ck) 
+dotplot(ck, showCategory=10, split=".sign") + facet_grid(.~.sign)
+```
+
 
 ### Effect of Priming
 Compare GO Terms between Temperature and Combined treatments at PP Timepoint. Results in GO_Results_SigTerms Phase = Priming
