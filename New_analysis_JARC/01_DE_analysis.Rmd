@@ -1,0 +1,988 @@
+---
+title: "DE analysis of heat-stress response pre-exposure"
+author: "Javier Rodriguez Casariego & Serena Hackeroth"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+
+```{r load_libraries, include = TRUE}
+library(knitr)
+#library(TimeSeriesAnalysis)
+library(SummarizedExperiment)
+library(ggplot2)
+library(svglite)
+library(tidyverse)
+#library(Cairo)
+library(gprofiler2)
+library(stringr)
+library(DESeq2)    # BiocManager::install('DESeq2')
+library(limma)     # BiocManager::install('limma')
+library(ggpubr)
+library(cowplot)
+library(DEGreport) #BiocManager::install("DEGreport")
+library(glmpca)
+library(PoiClaClu)
+library(RColorBrewer)
+library(pheatmap)
+library(ComplexHeatmap)
+library(circlize)
+library(rlang)
+library(ggrepel)
+
+#library(stringr)
+#library(readxl)
+#library(variancePartition)  # BiocManager::install('variancePartition')
+#library(doParallel)
+#library(ggfortify) # install.packages("ggfortify")
+#library(Biobase)
+library(arrayQualityMetrics) # BiocManager::install("arrayQualityMetrics")
+library(ggvenn) # install.packages("ggvenn")
+#if (!require(devtools)) install.packages("devtools")
+#devtools::install_github("gaospecial/ggVennDiagram")
+#library(ggVennDiagram)
+
+## ggplot theme
+theme_custom <- function() {
+  theme_bw(base_size = 10) %+replace%    #, base_family = "Arial"
+    theme(
+      panel.grid.major = element_blank(), 
+      panel.grid.minor = element_blank(), 
+      panel.background = element_blank(),
+      panel.border = element_rect(color = "black", fill = NA),
+      legend.background = element_rect(fill = NA, colour = NA),
+      axis.text.x = element_text(angle=45, hjust=1, vjust = 1)
+    )
+}
+```
+
+<!-- function to plot volcanos -->
+```{r volcano function}
+volcanoplot_alt <- function(DE_res,genes_of_interest=c(),filter_choice='padj',l2FC_thresh=0,
+                            p_thresh=0.05,plot_title="Volcano plot",label_top_n=0,show_non_sig_interest=TRUE){
+  
+  DE_res$Significance <- NA
+  sigUp <- which(DE_res$log2FoldChange>l2FC_thresh & DE_res[filter_choice]<p_thresh)
+  DE_res[ sigUp, "Significance"] <- paste0("up-reg with ",filter_choice,"<",p_thresh," (",length(sigUp),")")
+  
+  #subset and fill columns based on significant downregulation
+  sigDown <- which(DE_res$log2FoldChange<(-l2FC_thresh) & DE_res[filter_choice]<p_thresh)
+  DE_res[ sigDown, "Significance"] <- paste0("down-reg with ",filter_choice,"<",p_thresh," (",length(sigDown),")")
+  
+  #subset and fill columns based on non-significant upregulation
+  nonSig <- which(DE_res[filter_choice]>=p_thresh)
+  DE_res[ nonSig, "Significance"] <- paste0("non-significant with ",filter_choice,">",p_thresh," (",length(nonSig),")")
+  
+  lowSig <- which(abs(DE_res$log2FoldChange)<=l2FC_thresh & DE_res[filter_choice]<p_thresh)
+  DE_res[ lowSig, "Significance"] <- paste0("low-regulation with ",filter_choice,"<",p_thresh," (",length(lowSig),")")
+  
+  #Find the lowest significant point to draw a horizontal ax-line at that point on the axis
+  #Sort using the filter choice
+  DE_res <- DE_res[order(DE_res[[filter_choice]]),]
+  #Find the 'first' non significant gene
+  gene_for_sig_line<-DE_res$gene[DE_res$Significance==paste0("non-significant with ",filter_choice,">",p_thresh," (",length(nonSig),")")][1]
+  #Create a dataframe of necessary columns and convert padj to -log10 (as is it's form in the plot)
+  find_lowest_sig<-DE_res[,c('gene','padj')]
+  find_lowest_sig$padj<- -log10(find_lowest_sig$padj)
+  #Extract value based on the gene.
+  lowest_sig<-find_lowest_sig$padj[find_lowest_sig$gene==gene_for_sig_line]
+  
+  labs_data <- DE_res[DE_res$gene %in% genes_of_interest, ]
+  if (show_non_sig_interest==FALSE){
+    labs_data <- labs_data[labs_data[filter_choice]<p_thresh & abs(labs_data$log2FoldChange)>l2FC_thresh,]
+  }
+  if (label_top_n>0){
+    top_res <- DE_res[order(DE_res[filter_choice]),]
+    labs_data_top <- top_res[1:label_top_n,]
+  }else{
+    labs_data_top <- DE_res[FALSE,]
+  }
+  
+  v_plot <- ggplot(DE_res, aes(x = log2FoldChange, y = -log10(padj), color=Significance)) +
+    geom_point(size=0.8) +
+    geom_hline(yintercept=lowest_sig, linetype="dashed", color = "black")+
+    xlab(expression('Log'[2]*'Fold Change')) +
+    ylab(expression('-log10(padj)')) +
+    geom_vline(xintercept = l2FC_thresh, linetype="dashed", color = "black") +
+    geom_vline(xintercept = -l2FC_thresh, linetype="dashed", color = "black") +
+    ggrepel::geom_label_repel(data = labs_data, mapping = aes(label = gene),
+                              box.padding = unit(0.35, "lines"),
+                              point.padding = unit(0.3, "lines"),
+                              force = 1, segment.colour = 'black',show.legend = FALSE,
+                              label.size = 1)+
+    
+    ggrepel::geom_label_repel(data = labs_data_top, mapping = aes(label = gene),
+                              box.padding = unit(0.35, "lines"),
+                              point.padding = unit(0.3, "lines"),
+                              force = 0.5, colour = 'black',show.legend = FALSE) +
+    
+    scale_color_manual(breaks = c(paste0("up-reg with ",filter_choice,"<",p_thresh," (",length(sigUp),")"),
+                                  paste0("down-reg with ",filter_choice,"<",p_thresh," (",length(sigDown),")"),
+                                  paste0("non-significant with ",filter_choice,">",p_thresh," (",length(nonSig),")"),
+                                  paste0("low-regulation with ",filter_choice,"<",p_thresh," (",length(lowSig),")")),
+                       values=c("#B31B21","#1465AC","darkgray","green")) +
+    guides(color = guide_legend(override.aes = list(size = 7)))+
+    ggtitle(plot_title) +
+    theme_light()+
+    theme(text = element_text(size = 10),
+          plot.title = element_text(size = 20),
+          legend.text = element_text(size = 10))
+  
+  return(v_plot)
+}
+```
+
+# Load data
+#### Load gene count data
+```{r import_counts, include=FALSE}
+##Load Data 
+counts<-read.table("Data/TAGcounts_M5.txt", header=TRUE, row.names = 1)
+meta<-read.csv("Data/TAGmeta.csv", header=TRUE)
+stats<-read.table("Data/multiqc_general_stats.txt", header=TRUE)
+
+##Fix Sample Names to Match metadata
+colnames(counts) <- gsub("\\.","_", colnames(counts))
+
+stats<- stats %>% separate_wider_delim(Sample, delim="_", names=c("RNA_N", "X1", "X2", "X3", "X4"))
+stats<-stats[,-c(2:5)]
+stats$RNA_N <- gsub("\\-","_", stats$RNA_N)
+
+##Add Timepoint.Treatment grouping variable
+meta$Time.Treat<-paste(meta$Timepoint, meta$Treatment, sep=".")
+
+##Add Priming Condition Factors
+meta$PrimeTemp<-ifelse((meta$Treatment=="Ambient" | meta$Treatment=="Naive" | meta$Treatment=="Nutrients"), "Control", "Elevated")
+meta$PrimeNutr<-ifelse((meta$Treatment=="Ambient" | meta$Treatment=="Naive" | meta$Treatment=="Temperature"), "Control", "Elevated")
+
+##Add Experimental Phases
+meta$Phase<-"Challenge"
+meta$Phase[which(meta$Timepoint=="PP")]<-"Priming"
+meta$Phase[which(meta$Timepoint=="RE")]<-"Recovery"
+
+##Add Challenge Factors
+meta$ChalTreat<-"Heated"
+meta$ChalTreat[which(meta$TreatCode=="A")]<-"Control"
+meta$ChalTreat[which(meta$Phase=="Priming" | meta$Phase=="Recovery")]<-NA
+
+##Set factor variables
+meta<-meta %>% mutate_if(is.character, as.factor)
+
+str(meta)
+
+```
+
+#### Sample metadata
+```{r sample_metadata}
+# Import sample metadata
+sdat0 <- meta %>%
+  dplyr::filter(RNA_N %in% colnames(counts)) %>%
+  arrange(RNA_N) %>%
+  column_to_rownames(var = "RNA_N")
+
+sdat_Chal <- sdat0[sdat0$Phase == "Challenge",] %>%
+  dplyr::select(Timepoint, Genotype, Treatment, ChalTreat, ID) %>%
+  filter(Treatment %in% c("Temperature","Ambient","Naive")) %>%
+  mutate(group = Treatment,
+         group = gsub("Temperature", "Primed", group),
+         group = gsub("Ambient", "Control", group),
+         group = factor(group)) %>%
+  dplyr::select(Timepoint, Genotype, group, ID)
+
+
+countMatrix_Chal <- counts[, colnames(counts) %in% rownames(sdat_Chal)]
+
+save(sdat0, sdat_Chal, countMatrix_Chal, counts, 
+     file="New_analysis_JARC/output/meta_and_counts.rda")
+```
+
+# Global model for challenge
+## Check distribution and outliers
+```{r outlier detection general model}
+# Create full DESeqDataSet
+dds <- DESeqDataSetFromMatrix(countData = countMatrix_Chal,
+                              colData = sdat_Chal,
+                              design = ~ Genotype + group + Timepoint + group:Timepoint)
+### Remove genes counted zero times
+dds <- dds[ rowSums(counts(dds)) > 0, ]
+
+# GLM PCA
+gpca <- glmpca(counts(dds), L=2)
+gpca.dat <- gpca$factors
+gpca.dat$Sample <- dds$ID
+gpca.dat$group <- dds$group
+gpca.dat$Timepoint <- dds$Timepoint
+gpca.dat$Genotype <- dds$Genotype
+
+
+pglmpca <- ggplot(gpca.dat, aes(x = dim1, y = dim2, color = group, shape = Timepoint, alpha = Genotype, label = Sample)) +
+  geom_point(size =3) + coord_fixed() +   
+  ggtitle("glmpca - Generalized PCA, ")
+pglmpca
+
+# C1-C3 are similarly distributed for all groups, Naive and Primed in c4-C6 diverge from controls. I don't see a clear effect of Genotype so I will keep the model as is.
+
+poisd <- PoissonDistance(t(counts(dds)))
+samplePoisDistMatrix <- as.matrix(poisd$dd)
+colnames(samplePoisDistMatrix) <- NULL
+colors <- colorRampPalette( rev(brewer.pal(9, "Blues")) )(255)
+
+pheatmap(samplePoisDistMatrix,
+         clustering_distance_rows = poisd$dd,
+         clustering_distance_cols = poisd$dd,
+         col = colors)
+
+# No clear outliers visible
+
+smeans<-apply(countMatrix_Chal,2,sum)
+lsm<-log(smeans,10)
+hist(lsm,breaks=12)
+sdl<-sd(lsm)
+bads<-which(mean(lsm)-lsm > 2*sdl)
+bads # A couple samples diverge from the distribution. Lets see if these are true outliers
+
+Vsd=vst(dds)
+e=ExpressionSet(assay(Vsd), AnnotatedDataFrame(as.data.frame(colData(Vsd))))
+
+setwd("New_analysis_JARC/output/")
+arrayQualityMetrics(e,intgroup=c("Timepoint","group","Genotype"),force=T)
+dev.off()
+
+# open the directory "arrayQualityMetrics report for e" and click on index.html
+# No outliers detected. Move on.
+```
+## Run DESeq 
+```{r}
+# I will keep the same object
+
+# Filter weakly expressed genes 
+keep <- rowSums(counts(dds) >= 10) >= 3
+dds_filtered <- dds[keep, ]
+
+dds2 <- estimateSizeFactors(dds_filtered)
+normalized_counts <- counts(dds2, normalized=TRUE)
+
+save(normalized_counts, file = "New_analysis_JARC/output/normalized_counts_Chal.rda")
+
+# Run DESeq pipeline
+dds_filtered <- DESeq(dds_filtered)
+
+# Filter the one gene where the model failed to converge
+dds_filtered <- dds_filtered[mcols(dds_filtered)$betaConv, ]
+
+dsr <- dds_filtered 
+
+resultsNames(dsr)
+
+```
+
+## Extract all treatment contrasts combinations considering interactions
+
+```{r extract results for treatment contrasts}
+
+coef_names <- resultsNames(dsr)
+
+# ?????? 1. Helper to pull out the exact names of the main + interaction terms
+get_coefs <- function(level, timepoint) {
+  # main effect (difference at C1)
+  main_coef <- paste0("group_", level, "_vs_Control")
+  if (! main_coef %in% coef_names) {
+    stop("Could not find main term: ", main_coef)
+  }
+  if (timepoint == "C1") {
+    return(main_coef)
+  }
+  # interaction term for C2???C6
+  int_coef <- paste0("Timepoint", timepoint, ".group", level)
+  if (! int_coef %in% coef_names) {
+    stop("Could not find interaction term: ", int_coef)
+  }
+  c(main_coef, int_coef)
+}
+
+# Function to pull each contrast
+get_contrast <- function(dds, level, comparator, timepoint) {
+  coefs1 <- get_coefs(level, timepoint)
+  
+  # for ???vs Control??? we subtract nothing; for ???Primed vs Naive??? we subtract Naive
+  if (comparator == "Control") {
+    contrast_list <- list(coefs1, character(0))
+  } else {
+    coefs2        <- get_coefs(comparator, timepoint)
+    contrast_list <- list(coefs1, coefs2)
+  }
+  
+  # pull results, tidy up
+  res <- results(dds, contrast = contrast_list)
+  as.data.frame(res) %>%
+    rownames_to_column("gene") %>%
+    mutate(
+      level      = level,
+      comparator = comparator,
+      timepoint  = timepoint
+    )
+}
+
+# Build a grid of the 18 contrasts
+timepoints <- paste0("C", 1:6)
+contrast_grid <- bind_rows(
+  expand.grid(level      = c("Naive","Primed"),
+              comparator = "Control",
+              timepoint  = timepoints,
+              stringsAsFactors = FALSE),
+  expand.grid(level      = "Primed",
+              comparator = "Naive",
+              timepoint  = timepoints,
+              stringsAsFactors = FALSE)
+)
+
+# Map over them and bind into one big results table
+DE_results <- pmap_dfr(
+  list(level      = contrast_grid$level,
+       comparator = contrast_grid$comparator,
+       timepoint  = contrast_grid$timepoint),
+  ~ get_contrast(dsr, ..1, ..2, ..3)
+)
+
+head(DE_results)
+
+write_csv(DE_results, file = "New_analysis_JARC/output/DE_Chal_full_model.csv")
+
+```
+
+## Create DEGs summary table
+
+```{r}
+alpha <- 0.05
+summary_tbl <- DE_results %>%
+  filter(!is.na(padj)) %>%
+  mutate(
+    direction = case_when(
+      padj < alpha & log2FoldChange >  0 ~ "up",
+      padj < alpha & log2FoldChange <  0 ~ "down",
+      TRUE                               ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(direction)) %>%
+  count(level, comparator, timepoint, direction, name = "n")
+
+pub_table <- summary_tbl %>%
+  unite("contrast", level, comparator, sep = " vs ") %>%
+  pivot_wider( 
+    names_from   = c(timepoint, direction),
+    values_from  = n,
+    values_fill  = 0,
+    names_sep    = "_"
+  ) %>%
+  # for each C1???C6, glue ???up/down??? into one column
+  rowwise() %>%
+  mutate(
+    C1 = paste0(C1_up + C1_down," (",C1_up, ",", C1_down, ")"),
+    C2 = paste0(C2_up + C2_down," (",C2_up, ",", C2_down, ")"),
+    C3 = paste0(C3_up + C3_down," (",C3_up, ",", C3_down, ")"),
+    C4 = paste0(C4_up + C4_down," (",C4_up, ",", C4_down, ")"),
+    C5 = paste0(C5_up + C5_down," (",C5_up, ",", C5_down, ")"),
+    C6 = paste0(C6_up + C6_down," (",C6_up, ",", C6_down, ")")
+  ) %>%
+  ungroup() %>%
+  select(contrast, C1:C6)
+
+# 3. Print a ???publication ready??? markdown table
+knitr::kable(
+  pub_table,
+  col.names = c("Contrast", paste0("C", 1:6)),
+  align     = c("l", rep("c", 6)),
+  caption   = "Number of DEGs (up/down) per contrast at each timepoint"
+)
+
+pub_table
+```
+
+## Compute correlations of Naive vs Pre-exposed responses reative to control at each timepoint  
+```{r}
+timepoints <- paste0("C", 1:6)
+
+pn_results <- map_dfr(timepoints, function(tp) {
+  get_contrast(dsr,
+               level      = "Primed",
+               comparator = "Naive",
+               timepoint  = tp)
+}) %>%
+  # keep only the columns we need
+  select(gene, timepoint, log2FoldChange, pvalue, padj)
+
+# filter to significant genes of the interaction: padj < 0.05
+sig_pn <- pn_results %>% filter(!is.na(padj) & padj < 0.05)
+
+#  Plot distribution of LFC differences across timepoints ???????????????????????????
+ggplot(sig_pn, aes(x = timepoint, y = log2FoldChange)) +
+  geom_boxplot(outlier.size = 0.5) +
+  theme_bw(base_size = 14) +
+  labs(
+    title = "Primed vs Naive: log2FC difference at each heat timepoint",
+    x     = "Timepoint",
+    y     = expression(Log[2]~fold~change~"(Primed vs Naive)")
+  )
+
+# Scatterplots of logFC vs logFC
+alpha <- 0.05
+tps   <- paste0("C", 1:6)
+
+# 1. Build a wide table
+wide <- DE_results %>%
+  mutate(contrast = paste(level, comparator, sep = "_vs_")) %>%
+  select(gene, contrast, timepoint, log2FoldChange, padj) %>%
+  # keep only the three we need
+  filter(contrast %in% c("Naive_vs_Control", "Primed_vs_Control", "Primed_vs_Naive")) %>%
+  # pivot wider so each gene×timepoint has columns:
+  #    log2FC_Naive, padj_Naive, log2FC_Primed, padj_Primed, log2FC_Int, padj_Int
+  pivot_wider(
+    names_from  = contrast,
+    values_from = c(log2FoldChange, padj),
+    names_glue  = "{.value}_{contrast}"
+  )
+
+# 2. Classify genes
+wide <- wide %>%
+  mutate(class = case_when(
+    padj_Primed_vs_Naive < alpha &
+      padj_Naive_vs_Control   < alpha &
+      padj_Primed_vs_Control  < alpha
+      ~ "sigDE in both, different response",
+
+    padj_Primed_vs_Naive < alpha &
+      padj_Naive_vs_Control   < alpha
+      ~ "sigDE in Naive, different response",
+
+    padj_Primed_vs_Naive < alpha &
+      padj_Primed_vs_Control  < alpha
+      ~ "sigDE in Primed, different response",
+
+    TRUE ~ "NotDE"
+  )) %>%
+  unique()
+
+# Plot scatter for each timepoint
+p1 <- ggplot(wide, aes(x = log2FoldChange_Naive_vs_Control,
+    y = log2FoldChange_Primed_vs_Control,
+    color = class)) +
+  geom_point(
+      data = wide %>% filter(class == "NotDE"),
+      aes(x = log2FoldChange_Naive_vs_Control,
+    y = log2FoldChange_Primed_vs_Control),
+      color = "grey80", alpha = 0.3, size = 1
+    ) +
+    geom_point(
+      data = wide %>% filter(class != "NotDE"),
+      aes(x = log2FoldChange_Naive_vs_Control,
+    y = log2FoldChange_Primed_vs_Control, color = class),
+      size = 1.8
+    ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
+  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
+ # geom_point(alpha = 0.6, size = 1) +
+  facet_wrap(~ timepoint, ncol = 3) +
+  theme_bw(base_size = 14) +
+  scale_color_manual(
+    values = c(
+      "sigDE in both, different response"   = "#D95F02",
+      "sigDE in Naive, different response"  = "#1B9E77",
+      "sigDE in Primed, different response" = "#7570B3",
+      "other"                               = "grey80"
+    )
+  ) +
+  labs(
+    x = "log2FC (Naïve)",
+    y = "log2FC (Primed)",
+    color = "category") +
+  theme_minimal(base_size = 15) +
+  theme(legend.position = "right");p1
+
+ggsave("New_analysis_JARC/output/scatterplot_PrimedVsNaive.pdf", p1, width = 12, height = 6)
+
+write.csv(filter(wide, class == "DE in both, different response"), 
+          "New_analysis_JARC/output/genes_DE_both_different_response.csv", row.names = FALSE)
+write.csv(filter(wide, class == "DE in Primed, different response"), 
+          "New_analysis_JARC/output/genes_DE_Primed_different_response.csv", row.names = FALSE)
+write.csv(filter(wide, class == "DE in Naive, different response"), 
+          "New_analysis_JARC/output/genes_DE_Naive_different_response.csv", row.names = FALSE)
+```
+##Cluster PrimevsNaive-significant
+```{r}
+
+sig_genes_PvsN <- DE_results %>%
+  filter(comparator == "Naive" & padj < 0.05)
+
+#load(normalized_counts, file = "New_analysis_JARC/output/normalized_counts_Chal.rda")
+mat = normalized_counts[sig_genes_PvsN$gene,]
+normalized_L2 <- log2(mat+1)
+
+#sdat <- sdat_Chal[sdat_Chal$group != "Control",]
+
+res_patterns <- DEGreport::degPatterns(
+  ma = normalized_L2,
+  metadata = data.frame(time = sdat_Chal$Timepoint, row.names = rownames(sdat_Chal), group = sdat_Chal$group),
+  reduce = TRUE,
+  minc = 5,
+  col = "group",
+  groupDifference = 0.4
+)
+
+ggplot(res_patterns$normalized, aes(x = time, y = value, color = group, group = merge)) +
+  geom_boxplot() +
+  facet_wrap(~ cluster, scales = "free_y", ncol = 4) +
+  theme_bw(base_size=14) +
+  labs(
+    x     = "Timepoint (C1???C6)",
+    y     = "Mean normalized expression",
+    color = "Group",
+    title = "Cluster trajectories by treatment"
+  )
+  
+
+cluster_means <- res_patterns$normalized %>%
+  group_by(cluster, group, time) %>%
+  summarize(meanExpr = mean(value), .groups="drop")
+
+ggplot(cluster_means, aes(x = time, y = meanExpr, color = group, group = group)) +
+  geom_line(size=1.1) +
+  geom_point(size=2) +
+  facet_wrap(~ cluster, ncol = 4) +
+  theme_bw(base_size=14) +
+  labs(
+    x     = "Timepoint (C1???C6)",
+    y     = "Mean normalized expression",
+    color = "Group",
+    title = "Cluster trajectories by treatment"
+  )
+
+PvsN_clusters <- res_patterns$normalized %>%
+  select(genes, cluster) %>%
+  unique()
+
+save(PvsN_clusters, file = "New_analysis_JARC/output/PvsN_clusters.rda")
+```
+
+
+# Temporal Model to ID dose-dependent gene regulation for each group
+## Run LRT
+LRT-test (dropping both the main???group and group×Timepoint terms) to get the set of ???Heat-curve-affected??? genes and its difference from control.
+
+```{r, LRT test per group}
+# Prepare your DESeq object & coef names once
+dds_full    <- dsr
+coef_names  <- resultsNames(dds_full)
+alpha       <- 0.05
+timepoints  <- paste0("C", 2:6)
+groups      <- c("Naive","Primed")
+
+dds <- DESeq(dds_filtered, test = "LRT", reduced = ~ Genotype + group + Timepoint)
+res_int <- results(dds)
+sig_genes <- rownames(res_int)[ which(res_int$padj < 0.01) ]
+length(sig_genes)  # how many interaction???dynamic genes
+
+vsd <- vst(dds_filtered, blind = FALSE)
+mat  <- assay(vsd)[ sig_genes, ]
+
+# build a small metadata table
+meta <- as.data.frame(colData(vsd)) %>%
+  rownames_to_column("sample")
+
+# tidy the matrix to long format and average
+long_df <- mat %>%
+  as.data.frame() %>%
+  rownames_to_column("gene") %>%
+  pivot_longer(-gene, names_to="sample", values_to="expr") %>%
+  left_join(meta, by="sample") %>%
+  group_by(gene, group, Timepoint) %>%
+  summarize(meanExpr = mean(expr), .groups="drop")
+
+expr_mat <- long_df %>%
+  unite("cond", group, Timepoint, sep="_") %>%
+  pivot_wider(names_from = cond, values_from = meanExpr) %>%
+  column_to_rownames("gene") %>%
+  as.matrix()
+
+# Z???score each row (gene) across the 18 conds
+expr_z <- t(scale(t(expr_mat)))
+
+# Hierarchical clustering
+pheatmap(
+  expr_z,
+  clustering_distance_rows  = "correlation",
+  clustering_method         = "complete",
+  cutree_rows                = 6,           # e.g. cut into 6 clusters
+  show_rownames             = FALSE,
+  cluster_cols              = TRUE, 
+  main                      = "Clusters of temporal responses"
+)
+
+# Most of the response is consistent between Naive and Pre-exposed. Well defined clusters with a specific dynamic compared to controls. I'll go ahead and cluster these too.
+```
+
+##Cluster LRT-significant/InteractionSig_genes
+```{r}
+
+#load(normalized_counts, file = "New_analysis_JARC/output/normalized_counts_Chal.rda")
+
+normalized_L2 <- log2(mat+1)
+
+#sdat <- sdat_Chal[sdat_Chal$group != "Control",]
+
+res_patterns <- DEGreport::degPatterns(
+  ma = normalized_L2,
+  metadata = data.frame(time = sdat_Chal$Timepoint, row.names = rownames(sdat_Chal), group = sdat_Chal$group),
+  reduce = TRUE,
+  minc = 10,
+  col = "group",
+  groupDifference = 0.2
+)
+
+df_long <- res_patterns$normalized
+
+# compute cluster means
+cluster_means <- df_long %>%
+  group_by(cluster, group, time) %>%
+  summarize(meanExpr = mean(value), .groups="drop")
+
+ggplot(cluster_means, aes(x = time, y = meanExpr, color = group, group = group )) +
+  geom_line(size=1.1) +
+  geom_point(size=2) +
+  facet_wrap(~ cluster, ncol = 4) +
+  theme_bw(base_size=14) +
+  labs(
+    x     = "Timepoint (C1???C6)",
+    y     = "Mean normalized expression",
+    color = "Group",
+    title = "Cluster trajectories by treatment"
+  )
+
+LRT_clusters <- res_patterns$normalized %>%
+  select(genes, cluster) %>%
+  unique()
+
+save(LRT_clusters, file = "New_analysis_JARC/output/LRT_clusters.rda")
+```
+
+
+```{r general correlation matrix}
+# Keep significant results or all genes, depending on your goal
+lfc_matrix <- DE_results %>%
+  mutate(contrast = paste0(level, "_vs_", comparator)) %>%
+  dplyr::select(gene, contrast, timepoint, log2FoldChange) %>%
+  tidyr::unite("condition", contrast, timepoint, sep = ":") %>%
+  pivot_wider(names_from = condition, values_from = log2FoldChange)
+
+sig_genes <- DE_results %>%
+  filter(padj < 0.05) %>%
+  dplyr::select(gene) %>%
+  unique()
+
+lfc_matrix_complete <- lfc_matrix %>%
+  filter(gene %in% sig_genes$gene) %>%
+  filter(if_all(-gene, ~ !is.na(.)))
+
+lfc_data <- lfc_matrix_complete %>% dplyr::select(-gene)
+
+condition_names <- colnames(lfc_data)
+annotation_df <- condition_names %>%
+  as.data.frame() %>%
+  setNames("condition") %>%
+  mutate(rownames = condition) %>%
+  separate(condition, into = c("contrast", "timepoint"), sep = ":") %>%
+  column_to_rownames(var = "rownames") 
+
+# Color scheme for annotation
+ann_colors <- list(
+  timepoints = RColorBrewer::brewer.pal(length(unique(annotation_df$timepoint)), "Set2") %>%
+    setNames(unique(annotation_df$contrast)),
+  contrast = c(Naive_vs_Control = "#66c2a5", Primed_vs_Control = "#fc8d62", Primed_vs_Naive = "#88d629")
+)
+
+cor_matrix <- cor(lfc_data, method = "pearson")  # or "spearman"
+
+#pdf(file = "gene_expression/figures/Correlation_DEGs.pdf", width = 6, height = 4)
+pheatmap(cor_matrix,
+         annotation_col = annotation_df,
+         annotation_colors = ann_colors,,
+         show_rownames =  FALSE,
+         show_colnames = FALSE)
+#dev.off()
+
+
+```
+
+## Extract ramp_up (C1-C3) vs ramp_down (C4-C6) log2FCs, per treatment vs control contrasts 
+"DE in both, same response up vs down"
+"DE in both, different response"
+"DE in one, different response"
+
+```{r}
+
+# a helper that returns only gene???centric columns
+get_lfc_for_timepoint <- function(dds, group, timepoint) {
+  coefs <- paste0("group_", group, "_vs_Control")
+  if(timepoint != "C1") {
+    coefs <- c(coefs, paste0("Timepoint", timepoint, ".group", group))
+  }
+  results(dds,
+          contrast = list(coefs, character(0)),
+          alpha    = 0.05) %>%
+    as.data.frame() %>%
+    rownames_to_column("gene") %>%
+    select(gene, log2FoldChange, lfcSE, stat, pvalue, padj) %>%
+    mutate(group     = group,
+           timepoint = timepoint)
+}
+
+# build a little grid of all combinations
+groups     <- c("Naive","Primed")
+timepoints <- paste0("C", 1:6)
+
+# map over that grid, but KEEP ONLY the `res` list???column until after we call get_lfc_for_timepoint()
+all_lfcs <- expand_grid(group = groups,
+                        timepoint = timepoints) %>%
+  mutate(res = map2(group, timepoint,
+                    ~ get_lfc_for_timepoint(dsr, .x, .y))) %>%
+  select(res) %>%    # **drop** the outer group/timepoint here
+  unnest(res)        # now unnest(res) won???t collide
+
+# aggregate into ramp_up vs ramp_down
+ramp_up  <- paste0("C", 1:3)
+ramp_down   <- paste0("C", 4:6)
+
+ramp_up_df <- all_lfcs %>%
+  filter(timepoint %in% ramp_up) %>%
+  group_by(gene, group) %>%
+  summarize(
+    log2fc_ramp_up = mean(log2FoldChange, na.rm = TRUE),
+    lfcSE_ramp_up  = sqrt(sum(lfcSE^2))/n(),
+    padj_ramp_up   = min(padj, na.rm = TRUE),
+    .groups      = "drop"
+  )
+
+ramp_down_df <- all_lfcs %>%
+  filter(timepoint %in% ramp_down) %>%
+  group_by(gene, group) %>%
+  summarize(
+    log2fc_ramp_down = mean(log2FoldChange, na.rm = TRUE),
+    lfcSE_ramp_down  = sqrt(sum(lfcSE^2))/n(),
+    padj_ramp_down   = min(padj, na.rm = TRUE),
+    .groups     = "drop"
+  )
+
+joined <- full_join(ramp_up_df, ramp_down_df, by = c("gene","group"))
+
+
+## Statistical analysis to compare deltaLog2Folds 
+# For each gene, batch, tissue:
+#   Calculate the average log2FC for early (e.g., Hyp_T2h & Hyp_T6h)
+#   Calculate the average log2FC for late (e.g., LtH_6 & LtH_7)
+#   Use the standard errors from DESeq2 results to estimate the uncertainty of the means
+#   Use SE propagation
+#   Compute a Z-score and p-value:
+
+delta_summary <- joined %>%
+  mutate(
+    delta    = log2fc_ramp_down  - log2fc_ramp_up,
+    se_delta = sqrt(lfcSE_ramp_up^2 + lfcSE_ramp_down^2),
+    z        = delta / se_delta,
+    pval     = 2 * pnorm(-abs(z)),
+    padj     = p.adjust(pval, method = "BH")
+  )
+
+# classify exactly as you did
+final_tbl <- delta_summary %>%
+  mutate(category = case_when(
+    padj_ramp_up  < 0.05 & padj_ramp_down  < 0.05 & padj  < 0.05 ~ "DE in both, different response",
+    padj_ramp_up  < 0.05 & padj_ramp_down  < 0.05 & padj  >= 0.05 ~ "DE in both, same response",
+    padj_ramp_up  < 0.05 & padj_ramp_down  >= 0.05 & padj  < 0.05 ~ "DE in ramp_up, different response",
+    padj_ramp_down   < 0.05 & padj_ramp_up >= 0.05 & padj  < 0.05 ~ "DE in ramp_down, different response",
+    padj_ramp_up  < 0.05 & padj_ramp_down  >= 0.05 & padj  >= 0.05 ~ "DE in ramp_up, same response",
+    padj_ramp_down   < 0.05 & padj_ramp_up >= 0.05 & padj  >= 0.05 ~ "DE in ramp_down, same response",
+    TRUE                                                   ~ "Not DE"
+  ))
+
+table(final_tbl$group, final_tbl$category)
+
+
+joined <- joined %>%
+  full_join(., delta_summary %>% dplyr::select(gene, group, padj), by = c("gene", "group")) %>%
+  mutate(
+    category = case_when(
+      padj_ramp_up < 0.05 & padj_ramp_down < 0.05 & padj >= 0.05 ~ "DE in both, same response",
+      padj_ramp_up < 0.05 & padj_ramp_down < 0.05 & padj < 0.05 ~ "DE in both, different response",
+      padj_ramp_up < 0.05 & padj_ramp_down >= 0.05 & padj < 0.05 ~ "DE in ramp_up, different response",
+      padj_ramp_up >= 0.05 & padj_ramp_down < 0.05 & padj < 0.05 ~ "DE in ramp_down, different response",
+      padj_ramp_up < 0.05 & padj_ramp_down >= 0.05 & padj >= 0.05 ~ "DE in ramp_up, same response",
+      padj_ramp_down < 0.05 & padj_ramp_up >= 0.05 & padj >= 0.05 ~ "DE in ramp_down, same response",
+      padj_ramp_up >= 0.05 & padj_ramp_down >= 0.05 ~ "Not DE",
+      TRUE ~ "Other"
+    )
+  )
+
+write.csv(filter(joined, category == "DE in both, different response"), 
+          "New_analysis_JARC/output/genes_DE_both_times_different_response.csv", row.names = FALSE)
+
+write.csv(filter(joined, category == "DE in both, same response"), 
+          "New_analysis_JARC/output/genes_DE_both_times_same_response.csv", row.names = FALSE)
+
+write.csv(filter(joined, category == "DE in ramp_up, different response"), 
+          "New_analysis_JARC/output/genes_DE_early_different_response.csv", row.names = FALSE)
+
+write.csv(filter(joined, category == "DE in ramp_down, different response"), 
+          "New_analysis_JARC/output/genes_DE_late_different_response.csv", row.names = FALSE)
+
+joined <- joined %>%
+  mutate(lfc_diff = abs(log2fc_ramp_up - log2fc_ramp_down)) %>%
+  mutate(is_interaction = category %in% c("DE in both, different response", "DE in ramp_up, different response", "DE in ramp_down, different response")) %>%
+  arrange(is_interaction) 
+
+label_genes <- joined %>%
+  filter(category %in% c("DE in both, different response", "DE in ramp_up, different response", "DE in ramp_down, different response")) %>%
+  group_by(category, group) %>%
+  slice_max(order_by = lfc_diff, n = 5) %>%
+  ungroup() 
+
+p1 <- ggplot(joined, aes(y = log2fc_ramp_up, x = log2fc_ramp_down, color = category)) +
+  geom_point(
+      data = joined %>% filter(category == "Not DE"),
+      aes(y = log2fc_ramp_up, x = log2fc_ramp_down),
+      color = "grey80", alpha = 0.3, size = 1
+    ) +
+    geom_point(
+      data = joined %>% filter(category != "Not DE"),
+      aes(y = log2fc_ramp_up, x = log2fc_ramp_down, color = category),
+      size = 1.8, alpha = 0.9
+    ) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  geom_vline(xintercept = 0, linetype = "solid", color = "gray50") +
+  geom_hline(yintercept = 0, linetype = "solid", color = "gray50") +
+  geom_label_repel(
+    data = label_genes,
+    aes(label = gene),
+    size = 4.5,
+    max.overlaps = 50,
+    box.padding = 0.5,
+    point.padding = 0.2,
+    segment.color = "grey50"
+  ) +
+  facet_grid(~group) +
+  labs(
+    title = "Scatterplot of ramp_up vs ramp_down Responses",
+    y = "log2FC (ramp_up: C1-C3)",
+    x = "log2FC (ramp_down: C4-C6)",
+    color = "DE Category"
+  ) +
+  scale_color_manual(values = c(
+    "DE in both, same response" = "grey40",
+    "DE in both, different response" = "#d95f02",
+    "DE in ramp_up, different response" = "#4570b3", 
+    "DE in ramp_down, different response" = "#7035b3",
+    "DE in ramp_up, same response" = "grey40",
+    "DE in ramp_down, same response" = "grey40",
+    "Not DE" = "grey80"
+  )) +
+  theme_minimal(base_size = 20) +
+  theme(legend.position = "bottom"); p1
+
+ggsave("New_analysis_JARC/figures/scatterplot_ramp_upVsramp_down.pdf", p1, width = 14, height = 9)
+
+```
+
+
+## Gene interaction across treatment and timepoint
+Goal 1: Genes significantly different from Control for Naive and pre-exposed across all timepoints AND not different between Naive and Pre-exposed (Universal HeatStress Response) .
+
+GOAL 2: Genes significantly different from Control for Naive and pre-exposed across all timepoints AND also different between Naive and Pre-exposed (Primed Diff HeatStress Response)
+
+ 
+GOAL 3: Genes significantly affected by treatment That do not vary by family But do vary by ganglia (ganglia specific response regardless of family)
+ 
+
+```{r }
+
+# Goal 1
+# Define parameters
+alpha      <- 0.05
+timepoints <- sort(unique(DE_results$timepoint))
+
+# Genes DE vs Control *at every* timepoint for Naive
+sig_naive <- DE_results %>%
+  filter(level=="Naive",
+         comparator=="Control",
+         padj < alpha) %>%
+  count(gene) %>%
+  filter(n => 3) %>% # Filter genes that appear DE in at least 3 timepoints
+  pull(gene)
+
+# Genes DE vs Control *at every* timepoint for Primed
+sig_primed <- DE_results %>%
+  filter(level=="Primed",
+         comparator=="Control",
+         padj < alpha) %>%
+  count(gene) %>%
+  filter(n => 3) %>%
+  pull(gene)
+
+# Genes *not* different between Primed & Naive at *any* timepoint
+non_diff <- DE_results %>%
+  filter(level=="Primed",
+         comparator=="Naive",
+         padj >= alpha) %>%
+  count(gene) %>%
+  filter(n == 6) %>% # Here I want genes that are never different between naive and pre-exposed
+  pull(gene)
+
+# 5. Intersect to get ???universal??? responders
+universal_genes <- Reduce(intersect,
+                          list(sig_naive, sig_primed, non_diff))
+
+length(universal_genes)
+
+
+# Grab their LFC table
+univ_tbl <- DE_results %>%
+  filter(gene %in% universal_genes,
+         (level=="Naive" & comparator=="Control") |
+         (level=="Primed" & comparator=="Control")) %>%
+  select(gene, level, timepoint, log2FoldChange, padj) %>%
+  arrange(gene, level, timepoint)
+
+#  Write out
+write.csv(univ_tbl,
+          "New_analysis_JARC/output/universal_heat_stress_genes.csv",
+          row.names = FALSE)
+
+# Goal 2
+
+int_diff <- DE_results %>%
+  filter(level=="Primed",
+         comparator=="Naive",
+         padj < alpha) %>%
+  count(gene) %>%
+ # filter(n > 0) %>% # Here I want genes that are at some point different between naive and pre-exposed
+  pull(gene)
+
+primed_Diff_genes <- Reduce(intersect,
+                          list(sig_naive, sig_primed, int_diff))
+
+length(primed_Diff_genes)
+
+# Grab their LFC table
+primed_diff_tbl <- DE_results %>%
+  filter(gene %in% primed_Diff_genes,
+         (level=="Naive" & comparator=="Control") |
+         (level=="Primed" & comparator=="Control")) %>%
+  select(gene, level, timepoint, log2FoldChange, padj) %>%
+  arrange(gene, level, timepoint)
+
+#  Write out
+write.csv(primed_diff_tbl,
+          "New_analysis_JARC/output/primed_diff_heat_stress_genes.csv",
+          row.names = FALSE)
+```
+
+
+
+
