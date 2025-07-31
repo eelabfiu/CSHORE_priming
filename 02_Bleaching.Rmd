@@ -194,7 +194,7 @@ names(Sym.a)<-c("RandN", "ID", "Symb10.6_cm2")
 
 ```
 
-Need to check Recovery Symboiont Density values. These were read with a different filter.
+Need to check Recovery Symboiont Density values.
 
 ### Chlorophyll
 ```{r}
@@ -360,6 +360,18 @@ summary(PP_Sym_lme)
 anova(PP_Sym_lme)
 eta_squared(PP_Sym_lme)
 
+##Save results
+PP_Sym_res<-data.frame(summary(PP_Sym_lme)$coefficients)
+PP_Sym_res$Predictor<-rownames(PP_Sym_res)
+PP_Sym_res$Response<-"Symbionts"
+PP_Sym_res$Timepoint<-"PP"
+
+PP_Sym_res.trt<-data.frame(anova(PP_Sym_lme))
+PP_Sym_res.trt$Eta2_partial<-eta_squared(PP_Sym_lme)$Eta2_partial
+PP_Sym_res.trt$Predictor<-rownames(PP_Sym_res.trt)
+PP_Sym_res.trt$Response<-"Symbionts"
+PP_Sym_res.trt$Timepoint<-"PP"
+
 ```
 No significant difference in Symbiont Density between Priming Treatments following Priming Phase. None of the Primed Treatments were different from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
 
@@ -405,6 +417,18 @@ eta_squared(PP_Chl_lme)
 
 ##Save p-values
 PP_Chl_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Bleach_PP$Treatment)[-1], p=round(summary(PP_Chl_lme)$coefficients[18:20], 3))
+
+##Save results
+PP_Chl_res<-data.frame(summary(PP_Chl_lme)$coefficients)
+PP_Chl_res$Predictor<-rownames(PP_Chl_res)
+PP_Chl_res$Response<-"Chlorophyll"
+PP_Chl_res$Timepoint<-"PP"
+
+PP_Chl_res.trt<-data.frame(anova(PP_Chl_lme))
+PP_Chl_res.trt$Eta2_partial<-eta_squared(PP_Chl_lme)$Eta2_partial
+PP_Chl_res.trt$Predictor<-rownames(PP_Chl_res.trt)
+PP_Chl_res.trt$Response<-"Chlorophyll"
+PP_Chl_res.trt$Timepoint<-"PP"
 
 ```
 Significant difference in Chlorophyll Concentration between Priming Treatments following Priming Phase. Both Primed Treatments pre-exposed to elevated temperature were different (p<0.05) from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient). The Nutrient Primed Treatment was not different from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
@@ -463,7 +487,7 @@ shapiro.test(log(Bleach_RE$Symb10.6_cm2+1))
 #Still Not Normal
 
 ```
-Need to check this data- These were read on a different filter during Flow Cytometry.
+Need to check this data.
 
 
 ### Chlorophyll RE
@@ -488,6 +512,18 @@ eta_squared(RE_Chl_lme)
 
 ##Save p-values
 RE_Chl_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Bleach_PP$Treatment)[-1], p=round(summary(RE_Chl_lme)$coefficients[18:20], 3))
+
+##Save results
+RE_Chl_res<-data.frame(summary(RE_Chl_lme)$coefficients)
+RE_Chl_res$Predictor<-rownames(RE_Chl_res)
+RE_Chl_res$Response<-"Chlorophyll"
+RE_Chl_res$Timepoint<-"RE"
+
+RE_Chl_res.trt<-data.frame(anova(RE_Chl_lme))
+RE_Chl_res.trt$Eta2_partial<-eta_squared(RE_Chl_lme)$Eta2_partial
+RE_Chl_res.trt$Predictor<-rownames(RE_Chl_res.trt)
+RE_Chl_res.trt$Response<-"Chlorophyll"
+RE_Chl_res.trt$Timepoint<-"RE"
 
 ```
 Significant difference in Chlorophyll Concentration between Priming Treatments following Recovery Phase (Type III Anova Treatment p=0.008406). Priming Treatment accounted for 24% of the variance in Chlorophyll Concentration. All Primed Treatments were different (p<0.05) from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
@@ -632,8 +668,20 @@ summ(Tol_Sym_glmr, exp = T)
 ##Save p-values
 Tol_Sym_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Treatment)[-1], p=round(summary(Tol_Sym_glmr)$coefficients[14:16], 3))
 
+
+##Save results
+Tol_Sym_res<-data.frame(summary(Tol_Sym_glmr)$coefficients)
+Tol_Sym_res$Predictor<-rownames(Tol_Sym_res)
+Tol_Sym_res$Response<-"Symbiont Retention"
+Tol_Sym_res$Phase<-"Challenge"
+
+Tol_Sym_res.odds<-data.frame(summ(Tol_Sym_glmr, exp = T)$coeftable)
+Tol_Sym_res.odds$Predictor<-rownames(Tol_Sym_res.odds)
+Tol_Sym_res.odds$Response<-"Symbiont Retention"
+Tol_Sym_res.odds$Phase<-"Challenge"
+
 ```
-Note: May need to adjust model for overdispersion. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
+Evidence of model overdispersion, yet this is likely less meaningful for binomial distributions. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
 
 Following the Thermal Challenge, the Proportion of Symbionts retained by the Combined Treatment was significantly different from the Naive Treatment (glmm Fixed Effects, relative to Naive). The Temperature Treatment was marginally significantly different (p<0.1) and the Nutrient Treatment was not different (glmm Fixed Effects, relative to Naive).
 
@@ -686,8 +734,18 @@ summ(Tol_Chl_glmr, exp = T)
 ##Save p-values
 Tol_Chl_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Treatment)[-1], p=round(summary(Tol_Chl_glmr)$coefficients[14:16], 3))
 
+##Save results
+Tol_Chl_res<-data.frame(summary(Tol_Chl_glmr)$coefficients)
+Tol_Chl_res$Predictor<-rownames(Tol_Chl_res)
+Tol_Chl_res$Response<-"Chlorophyll Retention"
+Tol_Chl_res$Phase<-"Challenge"
+
+Tol_Chl_res.odds<-data.frame(summ(Tol_Chl_glmr, exp = T)$coeftable)
+Tol_Chl_res.odds$Predictor<-rownames(Tol_Chl_res.odds)
+Tol_Chl_res.odds$Response<-"Chlorophyll Retention"
+Tol_Chl_res.odds$Phase<-"Challenge"
 ```
-Note: May need to adjust model for overdispersion. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
+Evidence of model overdispersion, yet this is likely less meaningful for binomial distributions. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
 
 Following the Thermal Challenge, the Proportion of Chlorophyll retained by the Combined Treatment was significantly different from the Naive Treatment (glmm Fixed Effects, relative to Naive). The Nutrient  Treatment was marginally significantly different (p<0.1) and the Temperature Treatment was not different (glmm Fixed Effects, relative to Naive).
 
@@ -771,6 +829,21 @@ Anova(Live_glmr)
 ##Pairwise comparison of Slopes
 lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")
 
+##Save results
+Live_res<-data.frame(summary(Live_glmr)$coefficients)
+Live_res$Predictor<-rownames(Live_res)
+Live_res$Response<-"Live Tissue"
+Live_res$Phase<-"Challenge"
+
+Live_res.trt<-data.frame(Anova(Live_glmr))
+Live_res.trt$Predictor<-rownames(Live_res.trt)
+Live_res.trt$Response<-"Live Tissue"
+Live_res.trt$Phase<-"Challenge"
+
+Live_res.pair<-data.frame(lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
+Live_res.pair$Response<-"Live Tissue"
+Live_res.pair$Phase<-"Challenge"
+
 ```
 
 
@@ -810,57 +883,6 @@ Tissue_Treat_Hour.plot<-ggplot(Tissue_Treat.Hour,
 ```
 
 
-### Plot without Nutrients and Combined for Presentation
-```{r}
-##Plot Average Live Tissue across Treatments over Time
-Tissue_Temp.AT_Hour.plot<-ggplot(Tissue_Treat.Hour[c(which(Tissue_Treat.Hour$TreatCode=="A" |Tissue_Treat.Hour$TreatCode=="T")),], 
-                              aes(x=Chal_hr, y=Live, colour=Treatment, group=Treatment)) + 
-  scale_colour_manual(values=Treat.colors.o[-2])+
-  geom_errorbar(aes(ymin=Live-se, ymax=Live+se), width=cap.sz, 
-                position=position_dodge(0.3), linewidth=bar.sz) +
-  geom_point(position=position_dodge(0.3), size=point.sz)+
-  geom_line(position=position_dodge(0.3), linewidth=bar.sz) +
-  theme_classic()+
-  theme(axis.title.x = element_text(size = axis.title.sz), 
-        axis.title.y = element_text(size = axis.title.sz),
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
-        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.position="none")+
-  labs(x="Hour During Challenge", y="Estimated Percent Live Tissue")+
-  ylim(0, 100)+
-  annotate("text", x=72.5, y=100, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[1])+
-  annotate("text", x=72.5, y=80, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3]); Tissue_Temp.AT_Hour.plot
-
-##Save Figure
-ggsave(filename="Figures/02_Bleaching/TissueLoss_AT.png", plot=Tissue_Temp.AT_Hour.plot, dpi=300, width=8, height=5, units="in")
-```
-
-```{r}
-##Plot Average Live Tissue across Treatments over Time
-Tissue_Temp_Hour.plot<-ggplot(Tissue_Treat.Hour[c(which(Tissue_Treat.Hour$TreatCode=="A" |Tissue_Treat.Hour$TreatCode=="T" | Tissue_Treat.Hour$TreatCode=="V")),], 
-                              aes(x=Chal_hr, y=Live, colour=Treatment, group=Treatment)) + 
-  scale_colour_manual(values=Treat.colors.o)+
-  geom_errorbar(aes(ymin=Live-se, ymax=Live+se), width=cap.sz, 
-                position=position_dodge(0.3), linewidth=bar.sz) +
-  geom_point(position=position_dodge(0.3), size=point.sz)+
-  geom_line(position=position_dodge(0.3), linewidth=bar.sz) +
-  theme_classic()+
-  theme(axis.title.x = element_text(size = axis.title.sz), 
-        axis.title.y = element_text(size = axis.title.sz),
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
-        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.position="none")+
-  labs(x="Hour During Challenge", y="Estimated Percent Live Tissue")+
-  ylim(0, 100)+
-  annotate("text", x=72.5, y=100, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[1])+
-  annotate("text", x=72.5, y=80, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3])+
-  annotate("text", x=72.5, y=35, label="C", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[2]); Tissue_Temp_Hour.plot
-
-##Save Figure
-ggsave(filename="Figures/02_Bleaching/TissueLoss_ATV.png", plot=Tissue_Temp_Hour.plot, dpi=300, width=8, height=5, units="in")
-```
-
-
 ### Percent Live Tissue over Time Heated 
 Focusing on treatments Heated during the Thermal Challenge to compare slopes.
 
@@ -889,6 +911,21 @@ Anova(Heat_Live_glmr)
 
 ##Pairwise comparison of Slopes
 lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")
+
+##Save results
+Heat_Live_res<-data.frame(summary(Heat_Live_glmr)$coefficients)
+Heat_Live_res$Predictor<-rownames(Heat_Live_res)
+Heat_Live_res$Response<-"Live Tissue"
+Heat_Live_res$Phase<-"Challenge"
+
+Heat_Live_res.trt<-data.frame(Anova(Heat_Live_glmr))
+Heat_Live_res.trt$Predictor<-rownames(Heat_Live_res.trt)
+Heat_Live_res.trt$Response<-"Live Tissue"
+Heat_Live_res.trt$Phase<-"Challenge"
+
+Heat_Live_res.pair<-data.frame(lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
+Heat_Live_res.pair$Response<-"Live Tissue"
+Heat_Live_res.pair$Phase<-"Challenge"
 
 ```
 Within the treatments Heated during the Thermal Challenge, Percent Live Tissue changed over Time (Type II Wald chisquare Chal_hr p=1.225e-06) and this slope of change in Live Tissue over Time varied between Priming Treatments (Type II Wald chisquare Chal_hr p=0.007698). The slope of each Primed Treatment was different (p<0.05) than the slope of the Naive (glmm Fixed Effects, relative to Naive). The slope did not differ between Primed Treatments (lstrends pairwise comparisons).
@@ -937,6 +974,18 @@ summary(Onset_cox)
 
 ##Pairwise comparisons
 emmeans(Onset_cox, pairwise~Treatment)
+
+##Save results
+Loss_0_res<-data.frame(summary(Onset_cox)$coefficients)
+Loss_0_res$Predictor<-rownames(Loss_0_res)
+Loss_0_res$Response<-"Tissue Loss"
+Loss_0_res$Phase<-"Challenge"
+Loss_0_res$Threshold<-"0%"
+
+Loss_0_res.pair<-data.frame(emmeans(Onset_cox, pairwise~Treatment)$contrasts)
+Loss_0_res.pair$Response<-"Tissue Loss"
+Loss_0_res.pair$Phase<-"Challenge"
+Loss_0_res.pair$Threshold<-"0%"
 
 ```
 Relative to the Ambient (control) Treatment, the Naive and Nutrient Treatments were more likely to experience Tissue Loss during the Thermal Challenge (Cox proportional hazards, relative to Ambient Treatment). The probability of the Temperature and Combined treatments experiencing Tissue Loss was not different from the Ambient (Cox proportional hazards, relative to Ambient Treatment). The probability of Tissue Loss in the Nutrient Treatment was not different from that of the other Primed Treatments, yet it was also not different from that of the Naive Treatment (emmeans pairwise comparisons).
@@ -1010,6 +1059,18 @@ summary(Onset_cox.20)
 ##Pairwise comparisons
 emmeans(Onset_cox.20, pairwise~Treatment)
 
+##Save results
+Loss_20_res<-data.frame(summary(Onset_cox.20)$coefficients)
+Loss_20_res$Predictor<-rownames(Loss_20_res)
+Loss_20_res$Response<-"Tissue Loss"
+Loss_20_res$Phase<-"Challenge"
+Loss_20_res$Threshold<-"20%"
+
+Loss_20_res.pair<-data.frame(emmeans(Onset_cox.20, pairwise~Treatment)$contrasts)
+Loss_20_res.pair$Response<-"Tissue Loss"
+Loss_20_res.pair$Phase<-"Challenge"
+Loss_20_res.pair$Threshold<-"20%"
+
 ```
 Treatments primed with Temperature and Combined are more likely to Survive acute Thermal Challenge (experience <20% tissue loss) than Naive corals (Cox proportional hazards, relative to Naive Treatment). The probability of Survival for corals primed with Nutrients is similar to both elevated temperature priming treatments as well as Naive treatments (emmeans pairwise comparisons). 
 
@@ -1036,7 +1097,7 @@ Significance levels are based on emmeans pairwise comparisons between each Treat
 
 # Figures
 
-### Figure 2 Retention of symbionts and chlorophyll
+### Figure 3AB Retention of symbionts and chlorophyll
 ```{r}
 ##Prepare for Panel
 Tol_Sym_Treat.plot<-Tol_Sym_Treat.plot + theme(legend.position="none")
@@ -1049,26 +1110,25 @@ Tolerance_TC_fig<-plot_grid(Tol_Sym_Treat.plot, Tol_Chl_Treat.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/Fig2_Retention_Challenge.png", plot=Tolerance_TC_fig, dpi=300, width=10, height=5, units="in")
+ggsave(filename="Figures/02_Bleaching/Fig3AB_Retention_Challenge.png", plot=Tolerance_TC_fig, dpi=300, width=10, height=5, units="in")
 
 ```
 
 
-### Figure 3 Tissue Retention and Survival
+### Figure 3CD Tissue Retention and Survival
 ```{r}
 ##Create Panels
-Survival_TC_fig<-plot_grid(Tissue_Treat_Hour.plot, Onset_cox.plot,
-                            Onset_cox.20.plot,
-                            rel_widths=c(1, 1, 1), rel_heights=c(1, 1, 1), 
-                            ncol=1, nrow=3, byrow=T, labels = c('A', 'B', 'C'), 
+Survival_TC_fig<-plot_grid(Tissue_Treat_Hour.plot, Onset_cox.20.plot,
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=1, nrow=2, byrow=T, labels = c('C', 'D'), 
                             label_size=panel.lab.sz, align="v")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/Fig3_Survival_Challenge.png", plot=Survival_TC_fig, dpi=300, width=8, height=15, units="in")
+ggsave(filename="Figures/02_Bleaching/Fig3CD_Survival_Challenge.png", plot=Survival_TC_fig, dpi=300, width=10, height=10, units="in")
 ```
 
 
-### Figure S2 Bleaching Metrics Post-Priming and Recovery
+### Figure S3 Bleaching Metrics Post-Priming and Recovery
 ```{r}
 ##Prepare for Panel
 PP_Sym_Treat.plot<- PP_Sym_Treat.plot + theme(legend.position="none")
@@ -1082,11 +1142,11 @@ Bleaching_RR_RE_fig<-plot_grid(PP_Sym_Treat.plot, PP_Chl_Treat.plot,
                                label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS2_Bleaching_Priming_Recovery.png", plot=Bleaching_RR_RE_fig, dpi=300, width=18, height=6, units="in")
+ggsave(filename="Figures/02_Bleaching/FigS3_Bleaching_Priming_Recovery.png", plot=Bleaching_RR_RE_fig, dpi=300, width=18, height=6, units="in")
 ```
 
 
-### Figure S3 Bleaching Metrics Thermal Challenge 
+### Figure S7AB Bleaching Metrics Thermal Challenge 
 ```{r}
 ##Prepare for Panel
 TC_Sym_Treat.plot<- TC_Sym_Treat.plot + theme(legend.position="none")
@@ -1099,10 +1159,121 @@ Bleaching_TC_fig<-plot_grid(TC_Sym_Treat.plot, TC_Chl_Treat.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS3_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=12, height=6, units="in")
+ggsave(filename="Figures/02_Bleaching/FigS7AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=10, height=5, units="in")
 
 ```
 
 
+### Figure S7C Tissue Loss Onset
+```{r}
+##Save Figure
+ggsave(filename="Figures/02_Bleaching/FigS7C_TissueLoss_Challenge.png", plot=Onset_cox.plot, dpi=300, width=10, height=5, units="in")
+```
+
+
 # Tables
+
+### Table S2 Bleaching Post-Priming and Recovery
+
+#### Table S2A-C GLM Results
+```{r}
+##Merge results
+Bleaching_LME<-rbind(PP_Sym_res, PP_Chl_res, RE_Chl_res)
+
+##Rename columns
+Bleaching_LME<-Bleaching_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
+  
+##Organize
+Bleaching_LME<-Bleaching_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
+
+##Decimals
+Bleaching_LME<-Bleaching_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Bleaching_LME, "Tables/TableS2ABC_Bleaching_PP_RE_LME.csv", row.names=FALSE)
+
+```
+
+
+#### Table S2D AOV Results
+```{r}
+##Merge results
+Bleaching_AOV<-rbind(PP_Sym_res.trt, PP_Chl_res.trt, RE_Chl_res.trt)
+
+##Rename columns
+Bleaching_AOV<-Bleaching_AOV %>% dplyr::rename(SS= Sum.Sq, MS = Mean.Sq , F = F.value, p = "Pr..F.", "Partial Eta2" = "Eta2_partial")
+  
+##Organize
+Bleaching_AOV<-Bleaching_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "MS", "NumDF", "DenDF", "F", "p", "Partial Eta2")]
+
+##Decimals
+Bleaching_AOV<-Bleaching_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Bleaching_AOV, "Tables/TableS2D_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
+
+```
+
+
+### Table S5 Bleaching Challenge
+
+#### Table S5A, c, E GLM Results
+```{r}
+##Merge results
+Tolerance_GLM<-rbind(Tol_Sym_res, Tol_Chl_res, Heat_Live_res)
+
+##Rename columns
+Tolerance_GLM<-Tolerance_GLM %>% dplyr::rename(SE= "Std..Error",  z = z.value, p = "Pr...z..")
+  
+##Organize
+Tolerance_GLM<-Tolerance_GLM[,c("Phase", "Response" , "Predictor", "Estimate", "SE", "z", "p")]
+
+##Decimals
+Tolerance_GLM<-Tolerance_GLM %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Tolerance_GLM, "Tables/TableS5ACE_Bleaching_Challenge_GLM.csv", row.names=FALSE)
+
+```
+
+
+#### Table S5F Pariwise
+```{r}
+##Save results
+TableS5F<-Heat_Live_res.pair
+
+##Rename columns
+TableS5F<-TableS5F %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
+  
+##Organize
+TableS5F<-TableS5F[,c("Phase", "Response" , "Contrast", "Estimate", "SE", "z Ratio", "p")]
+
+##Decimals
+TableS5F<-TableS5F %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(TableS5F, "Tables/TableS5F_Tissue_Challenge_Pair.csv", row.names=FALSE)
+
+```
+
+
+
+#### Table S6 Odds Results
+```{r}
+##Merge results
+Tolerance_Odds<-rbind(Tol_Sym_res.odds, Tol_Chl_res.odds)
+
+##Rename columns
+Tolerance_Odds<-Tolerance_Odds %>% dplyr::rename(Estimate ="exp.Est..", SE= S.E., z = z.val.)
+  
+##Organize
+Tolerance_Odds<-Tolerance_Odds[,c("Phase", "Response" , "Predictor", "Estimate", "SE", "z", "p")]
+
+##Decimals
+Tolerance_Odds<-Tolerance_Odds %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Tolerance_Odds, "Tables/TableS5BD_Bleaching_Challenge_Odds.csv", row.names=FALSE)
+
+```
 

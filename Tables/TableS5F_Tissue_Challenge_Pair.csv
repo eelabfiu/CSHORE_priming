@@ -1,0 +1,7 @@
+"Phase","Response","Contrast","Estimate","SE","z Ratio","p"
+"Challenge","Live Tissue","Naive - Temperature",-0.226,0.07,-3.243,0.006
+"Challenge","Live Tissue","Naive - Nutrients",-0.202,0.065,-3.125,0.01
+"Challenge","Live Tissue","Naive - Combined",-0.21,0.064,-3.278,0.006
+"Challenge","Live Tissue","Temperature - Nutrients",0.024,0.043,0.544,0.948
+"Challenge","Live Tissue","Temperature - Combined",0.015,0.043,0.356,0.985
+"Challenge","Live Tissue","Nutrients - Combined",-0.008,0.034,-0.244,0.995
