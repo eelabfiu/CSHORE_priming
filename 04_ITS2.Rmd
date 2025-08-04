@@ -153,20 +153,56 @@ write.csv(ITS2Clades, file="Outputs/ITS2_CladeMetaData.csv", row.names=FALSE)
 #### Analysis by Primed vs Unprimed
 ```{r}
 ##Permanova Model
-ITS2Seq_prime.perm<-adonis2(ITS2Seq[, -c(1:15)]~Priming+ Priming:Timepoint, data=ITS2Seq, strata=ITS2Seq$Genotype, method="bray")
+ITS2Seq_prime.perm<-adonis2(ITS2Seq[, -c(1:15)]~Genotype+ Priming+ Timepoint+ Priming:Timepoint+ Priming:Genotype, data=ITS2Seq, method="bray")
 
 ##Effect Size
 adonis_OmegaSq(ITS2Seq_prime.perm)
+
+##Save Results
+ITS2Seq_prime.perm.res<-data.frame(adonis_OmegaSq(ITS2Seq_prime.perm))
+ITS2Seq_prime.perm.res$Predictor<-rownames(ITS2Seq_prime.perm.res)
+ITS2Seq_prime.perm.res$Response<-"Variants"
+```
+
+Checking pairwise differences between Genotypes
+```{r}
+ITS2Seq_geno.pair<-pairwise.adonis2(ITS2Seq[, -c(1:15)]~Genotype, data=ITS2Seq, method="bray")
+ITS2Seq_geno.pair
+```
+
+
+#### PERMDISP by Genotype
+```{r}
+ITS2Seq_geno.perm<-betadisper(vegdist(ITS2Seq[, -c(1:15)],  method="bray"), ITS2Seq$Genotype)
+anova(ITS2Seq_geno.perm)
+```
+
+
+Pairwise Comparison of Dispersion
+```{r}
+TukeyHSD(ITS2Seq_geno.perm)
+```
+
+
+#### PERMDISP by Timepoint
+```{r}
+ITS2Seq_time.perm<-betadisper(vegdist(ITS2Seq[, -c(1:15)],  method="bray"), ITS2Seq$Timepoint)
+anova(ITS2Seq_time.perm)
 ```
 
 
 #### Analysis by Priming Treatment
 ```{r}
 ##Permanova Model
-ITS2Seq_trt.perm<-adonis2(ITS2Seq[, -c(1:15)]~Treatment+ Treatment:Timepoint, data=ITS2Seq, strata=ITS2Seq$Genotype, method="bray")
+ITS2Seq_trt.perm<-adonis2(ITS2Seq[, -c(1:15)]~Genotype + Treatment+ Timepoint+ Treatment:Timepoint+Treatment:Genotype, data=ITS2Seq, method="bray")
 
 ##Effect Size
 adonis_OmegaSq(ITS2Seq_trt.perm)
+
+##Save Results
+ITS2Seq_trt.perm.res<-data.frame(adonis_OmegaSq(ITS2Seq_trt.perm))
+ITS2Seq_trt.perm.res$Predictor<-rownames(ITS2Seq_trt.perm.res)
+ITS2Seq_trt.perm.res$Response<-"Variants"
 ```
 
 
@@ -176,20 +212,30 @@ adonis_OmegaSq(ITS2Seq_trt.perm)
 #### Analysis by Primed vs Unprimed
 ```{r}
 ##Permanova Model
-ITS2Prof_prime.perm<-adonis2(ITS2Prof[, -c(1:15)]~Priming+ Priming:Timepoint, data=ITS2Prof, strata=ITS2Prof$Genotype, method="bray")
+ITS2Prof_prime.perm<-adonis2(ITS2Prof[, -c(1:15)]~Genotype + Priming+Timepoint+ Priming:Timepoint+Priming:Genotype, data=ITS2Prof, method="bray")
 
 ##Effect Size
 adonis_OmegaSq(ITS2Prof_prime.perm)
+
+##Save Results
+ITS2Prof_prime.perm.res<-data.frame(adonis_OmegaSq(ITS2Prof_prime.perm))
+ITS2Prof_prime.perm.res$Predictor<-rownames(ITS2Prof_prime.perm.res)
+ITS2Prof_prime.perm.res$Response<-"Profiles"
 ```
 
 
 #### Analysis by Priming Treatment
 ```{r}
 ##Permanova Model
-ITS2Prof_trt.perm<-adonis2(ITS2Prof[, -c(1:15)]~Treatment+ Treatment:Timepoint, data=ITS2Prof, strata=ITS2Prof$Genotype, method="bray")
+ITS2Prof_trt.perm<-adonis2(ITS2Prof[, -c(1:15)]~Genotype + Treatment+Timepoint+ Treatment:Timepoint+Treatment:Genotype, data=ITS2Prof, method="bray")
 
 ##Effect Size
 adonis_OmegaSq(ITS2Prof_trt.perm)
+
+##Save Results
+ITS2Prof_trt.perm.res<-data.frame(adonis_OmegaSq(ITS2Prof_trt.perm))
+ITS2Prof_trt.perm.res$Predictor<-rownames(ITS2Prof_trt.perm.res)
+ITS2Prof_trt.perm.res$Response<-"Profiles"
 ```
 
 
@@ -229,12 +275,13 @@ ITS2Seq.nmds.covariates$Variant<-rownames(ITS2Seq.nmds.covariates)
 #### NMDS Plot
 ```{r}
 ITS2_Var_NMDS.plot<-ggplot(data = ITS2Seq.nmds.samples, aes(x = NMDS1, y = NMDS2)) + 
-  geom_point(data = ITS2Seq.nmds.samples, aes(colour = Treatment, shape=Genotype), size = point.sz, alpha = 0.8) + 
+  geom_point(data = ITS2Seq.nmds.samples, aes(colour = Treatment, shape=Genotype, alpha=Timepoint), size = point.sz-.25) + 
   scale_shape_manual(values=Geno.shapes.o)+
   scale_color_manual(values=Treat.colors.o[-2])+
+  scale_alpha_manual(values=c(0.8, 0.5))+
   theme_classic()+
-  scale_x_continuous(limits = c(-.15, .05))+
-  scale_y_continuous(limits = c(-.1, .1))+
+  scale_x_continuous(limits = c(-.13, .05))+
+  scale_y_continuous(limits = c(-.09, .09))+
    theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
@@ -411,3 +458,55 @@ ggsave(filename="Figures/04_ITS2/FigS5_SymbiontCommunity.png", plot=SymCommunity
 
 # Tables
 
+### Table S4 Symbiont Community
+
+#### Table S4A Symbiont Community PERMANOVA
+```{r}
+##Combine Results
+ITS2_PERM<-rbind(ITS2Seq_trt.perm.res, ITS2Prof_trt.perm.res)
+
+##Add PERMDISP column
+ITS2_PERM$p_Disp<-c(anova(ITS2Seq_geno.perm)$"Pr(>F)"[1], NA, anova(ITS2Seq_time.perm)$"Pr(>F)"[1], rep(NA, 11))
+
+##Rename columns
+ITS2_PERM<-ITS2_PERM %>% dplyr::rename(DF=Df, SS=SumOfSqs,"Partial Omega2" = parOmegaSq, p="Pr..F.")
+  
+##Organize
+ITS2_PERM<-ITS2_PERM[,c("Response" , "Predictor", "DF", "SS", "F", "Partial Omega2", "p", "p_Disp")]
+
+##Decimals
+ITS2_PERM<-ITS2_PERM %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(ITS2_PERM, "Tables/TableS4A_Symbiont_Community_PERM.csv", row.names=FALSE)
+
+```
+
+
+#### Table S4B Symbiont Community Pairwise by Genotype
+```{r}
+##Combine Results
+ITS2_PERM.Pair<-data.frame(rbind(ITS2Seq_geno.pair$AC032_vs_AC062,
+                                 ITS2Seq_geno.pair$AC032_vs_AC112,
+                                 ITS2Seq_geno.pair$AC062_vs_AC112))
+
+ITS2_PERM.Pair$Response<-"Variants"
+ITS2_PERM.Pair$Predictor<-rep(c(rownames(ITS2Seq_geno.pair$AC032_vs_AC062)), 3)
+ITS2_PERM.Pair$Contrast<-c(rep("AC032_vs_AC062", 3), rep("AC032_vs_AC112", 3), rep("AC062_vs_AC112", 3))
+ITS2_PERM.Pair$p_Disp<-c(TukeyHSD(ITS2Seq_geno.perm)$group[,4][1], NA, NA, 
+                         TukeyHSD(ITS2Seq_geno.perm)$group[,4][2], NA, NA, 
+                         TukeyHSD(ITS2Seq_geno.perm)$group[,4][3], NA, NA)
+
+##Rename columns
+ITS2_PERM.Pair<-ITS2_PERM.Pair %>% dplyr::rename(DF=Df, SS=SumOfSqs, p="Pr..F.")
+  
+##Organize
+ITS2_PERM.Pair<-ITS2_PERM.Pair[,c("Response" , "Predictor", "Contrast", "DF", "SS", "R2", "F",  "p", "p_Disp")]
+
+##Decimals
+ITS2_PERM.Pair<-ITS2_PERM.Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(ITS2_PERM.Pair, "Tables/TableS4B_Symbiont_Community_Pair.csv", row.names=FALSE)
+
+```
