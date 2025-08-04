@@ -1,0 +1,198 @@
+---
+title: "Analysis of Symbiont Composition"
+author: "Serena Hackerott"
+date: "8/4/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("geosphere")) install.packages("geosphere")
+if (!require("dplyr")) install.packages("dplyr")
+if (!require("vegan")) install.packages("vegan")
+if (!require("devtools")) install.packages("devtools")
+library(devtools) #Required for installing from GitHub
+if (!require("pairwiseAdonis")) install_github("pmartinezarbizu/pairwiseAdonis/pairwiseAdonis") 
+if (!require("MicEco")) install_github("Russel88/MicEco") 
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+library(geosphere) #Required for great spehre distance calculations
+library(dplyr) #Required for data organization
+library(vegan) #Required for PERMANOVA via adonis2 function
+library(pairwiseAdonis) #Required for pairwise PERMANOVA
+library(MicEco) #Required for effect sizes of PERMANOVA
+```
+
+
+### Load and Organize Data
+
+#### Meta Data
+```{r}
+##Load Meta Data
+SampData<-read.csv("Data/Samples.csv", header=TRUE)
+SampMeta<-read.csv("Data/CoralSamplesMeta.csv", header=TRUE)
+ITS2Meta<-read.csv("Data/Symportal/ITS2SamplesMeta.csv", header=TRUE)
+
+##Merge ITS2 Sample Meta Data with Sample Data
+#Merges by Experimental ID (ID) column
+#Adds Original ID column (ID_Og) and timepoint information 
+#Retain meta data only for samples used for ITS2 sequencing 
+ITS2Samp<-merge(ITS2Meta, SampData, all.x=TRUE, all.y=FALSE)
+
+##Merge ITS2 Sample Meta Data with Sample Meta Data
+#Merges by Original ID column (ID_Og)
+#Adds genotype, treatment, grid, and tank information 
+ITS2Samp<-merge(ITS2Samp, SampMeta, all.x=TRUE, all.y=FALSE)
+
+##Set factor variables
+names(ITS2Samp)
+
+ITS2Samp$Phase<-factor(ITS2Samp$Phase, ordered=TRUE, levels=c("Priming", "Recovery"))
+ITS2Samp$Timepoint<-factor(ITS2Samp$Timepoint, ordered=TRUE, levels=c("PP", "RE"))
+ITS2Samp$GenoCode<-factor(ITS2Samp$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+ITS2Samp$Genotype<-factor(ITS2Samp$Genotype, ordered=TRUE, levels=c("AC032", "AC062", "AC112"))
+ITS2Samp$Treatment<-factor(ITS2Samp$Treatment, ordered=TRUE, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+ITS2Samp$TreatCode<-factor(ITS2Samp$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+ITS2Samp$Priming<-factor(ITS2Samp$Priming, ordered=TRUE, levels=c("Ambient", "Primed"))
+
+str(ITS2Samp)
+
+##Remove Unnecessary Columns
+ITS2Samp<-ITS2Samp[,c("ID_Og", "ID", "ITS2_ID", "Phase", "Timepoint", "GenoCode", "Genotype", "Treatment", "TreatCode", "Priming", "Grid", "Tank_Ac", "Tank_Pr", "Tank_Rc")]
+
+##Add a Sample Set Variable
+ITS2Samp$SampSet<-paste(ITS2Samp$Timepoint, ITS2Samp$Genotype, ITS2Samp$TreatCode, sep="_")
+
+```
+
+
+#### Symportal Data
+
+Sequence variants
+```{r}
+##Load Data
+ITS2Seq<-read.delim("Data/SymPortal/post_med_seqs/522_20240925T165405_DBV_20240927T071017.seqs.relative.abund_and_meta.txt", header=TRUE)
+
+##Keep Necessary Columns as Dataframe and Remove Last Row
+ITS2Seq<-as.data.frame(ITS2Seq[-c(nrow(ITS2Seq)),-c(1,3:39)])
+
+##Consistent Names
+ITS2Seq<-ITS2Seq %>% dplyr::rename(ITS2_ID = sample_name)
+
+##Remove variants with average relative abundance < 0.1% 
+ITS2Seq<-ITS2Seq[,-c(which(colMeans(ITS2Seq[,-1])<0.001)+1)]
+
+##Merge with Meta Data
+ITS2Seq<-merge(ITS2Samp, ITS2Seq, all=TRUE)
+
+```
+
+
+ITS2 profiles predicted by Symportal
+
+```{r}
+##Load Data
+ITS2Prof<-read.delim("Data/SymPortal/its2_type_profiles/522_20240925T165405_DBV_20240927T071017.profiles.relative.abund_and_meta.txt", header=TRUE)
+
+##Profile Meta Data
+Clade<-c(unlist(ITS2Prof[1,-c(1:2)]))
+MajorSeq<-c(unlist(ITS2Prof[2,-c(1:2)]))
+Profile<-c(unlist(ITS2Prof[6,-c(1:2)]))
+
+ITS2Clades<-data.frame(Clade, MajorSeq, Profile)
+
+##Keep Necessary Rows and Columns as Dataframe
+ITS2Prof<-as.data.frame(ITS2Prof[-c(1:6, 79:80),-c(1)])
+names(ITS2Prof)<-c("ITS2_ID", Profile)
+
+#Profiles as numeric
+ITS2Prof[,-1]<-sapply(ITS2Prof[,-1], as.numeric)
+
+##Merge with Meta Data
+ITS2Prof<-merge(ITS2Samp, ITS2Prof, all=TRUE)
+
+```
+
+
+### Save Organized ITS2 Data
+```{r}
+write.csv(ITS2Seq, file="Outputs/ITS2_SeqData.csv", row.names=FALSE)
+write.csv(ITS2Prof, file="Outputs/ITS2_ProfData.csv", row.names=FALSE)
+write.csv(ITS2Clades, file="Outputs/ITS2_CladeMetaData.csv", row.names=FALSE)
+
+```
+
+
+# PERMANOVA Models
+
+### Sequence Variants
+
+#### Analysis by Primed vs Unprimed
+```{r}
+##Permanova Model
+ITS2Seq_prime.perm<-adonis2(ITS2Seq[, -c(1:15)]~Priming+ Priming:Timepoint, data=ITS2Seq, strata=ITS2Seq$Genotype, method="bray")
+
+##Effect Size
+adonis_OmegaSq(ITS2Seq_prime.perm)
+```
+
+
+#### Analysis by Priming Treatment
+```{r}
+##Permanova Model
+ITS2Seq_trt.perm<-adonis2(ITS2Seq[, -c(1:15)]~Treatment+ Treatment:Timepoint, data=ITS2Seq, strata=ITS2Seq$Genotype, method="bray")
+
+##Effect Size
+adonis_OmegaSq(ITS2Seq_trt.perm)
+```
+
+
+
+### Profiles
+
+#### Analysis by Primed vs Unprimed
+```{r}
+##Permanova Model
+ITS2Prof_prime.perm<-adonis2(ITS2Prof[, -c(1:15)]~Priming+ Priming:Timepoint, data=ITS2Prof, strata=ITS2Prof$Genotype, method="bray")
+
+##Effect Size
+adonis_OmegaSq(ITS2Prof_prime.perm)
+```
+
+
+#### Analysis by Priming Treatment
+```{r}
+##Permanova Model
+ITS2Prof_trt.perm<-adonis2(ITS2Prof[, -c(1:15)]~Treatment+ Treatment:Timepoint, data=ITS2Prof, strata=ITS2Prof$Genotype, method="bray")
+
+##Effect Size
+adonis_OmegaSq(ITS2Prof_trt.perm)
+```
+
+
+# NMDS Plots
+```{r}
+
+```
+
+
+# Stacked Barplots
+```{r}
+
+```
+
