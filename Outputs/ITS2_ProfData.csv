@@ -67,7 +67,7 @@
 "CT066","C_B_025","C_B_PP_3","Priming","PP","Blue","AC032","Combined","C","Primed","C_g1","IV","T7","IV","PP_AC032_C",1,0
 "CT067","C_G_003","C_G_PP_3","Priming","PP","Green","AC062","Combined","C","Primed","C_g1","IV","T7","IV","PP_AC062_C",1,0
 "CT068","C_Y_029","C_Y_PP_3","Priming","PP","Yellow","AC112","Combined","C","Primed","C_g2","I","T1","IV","PP_AC112_C",1,0
-"CT069","T_Y_032","T_Y_RE_2","Recovery","RE","Yellow","AC112","Temperature","T","Primed","T_g9","I","T2","II","RE_AC112_T",1,0
+"CT069","T_Y_028","T_Y_RE_3","Recovery","RE","Yellow","AC112","Temperature","T","Primed","T_g1","I","T2","II","RE_AC112_T",1,0
 "CT070","N_B_026","N_B_RE_2","Recovery","RE","Blue","AC032","Nutrients","N","Primed","N_g1","III","T9","I","RE_AC032_N",1,0
 "CT071","N_G_013","N_G_RE_3","Recovery","RE","Green","AC062","Nutrients","N","Primed","N_g1","IV","T10","III","RE_AC062_N",0.984447004608295,0
 "CT072","C_G_004","C_G_RE_1","Recovery","RE","Green","AC062","Combined","C","Primed","C_g2","II","T1","IV","RE_AC062_C",1,0

@@ -21,9 +21,11 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ```{r}
 ##Install Packages if Needed
 if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
 if (!require("geosphere")) install.packages("geosphere")
 if (!require("dplyr")) install.packages("dplyr")
 if (!require("vegan")) install.packages("vegan")
+if (!require("tidyr")) install.packages("tidyr")
 if (!require("devtools")) install.packages("devtools")
 library(devtools) #Required for installing from GitHub
 if (!require("pairwiseAdonis")) install_github("pmartinezarbizu/pairwiseAdonis/pairwiseAdonis") 
@@ -31,9 +33,11 @@ if (!require("MicEco")) install_github("Russel88/MicEco")
 
 ##Load Packages
 library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
 library(geosphere) #Required for great spehre distance calculations
 library(dplyr) #Required for data organization
 library(vegan) #Required for PERMANOVA via adonis2 function
+library(tidyr) #Required for data organization
 library(pairwiseAdonis) #Required for pairwise PERMANOVA
 library(MicEco) #Required for effect sizes of PERMANOVA
 ```
@@ -100,6 +104,8 @@ ITS2Seq<-ITS2Seq[,-c(which(colMeans(ITS2Seq[,-1])<0.001)+1)]
 ##Merge with Meta Data
 ITS2Seq<-merge(ITS2Samp, ITS2Seq, all=TRUE)
 
+##Meaningful rownames
+rownames(ITS2Seq)<-ITS2Seq$ID
 ```
 
 
@@ -126,6 +132,8 @@ ITS2Prof[,-1]<-sapply(ITS2Prof[,-1], as.numeric)
 ##Merge with Meta Data
 ITS2Prof<-merge(ITS2Samp, ITS2Prof, all=TRUE)
 
+##Meaningful rownames
+rownames(ITS2Prof)<-ITS2Prof$ID
 ```
 
 
@@ -186,13 +194,220 @@ adonis_OmegaSq(ITS2Prof_trt.perm)
 
 
 # NMDS Plots
-```{r}
 
+### Sequence Variants
+
+#### Run NMDS
+```{r}
+##NMDS model
+ITS2Seq.nmds<-metaMDS(ITS2Seq[, -c(1:15)], distance="bray")
+
+#Quick plot of NMDS output
+ordiplot(ITS2Seq.nmds, type="text")
+```
+
+
+#### Prepare for Plotting
+```{r}
+##Check Stress
+stressplot(ITS2Seq.nmds)
+ITS2Seq.nmds.stress<- sprintf("Stress = %.2f", ITS2Seq.nmds$stress)
+ITS2Seq.nmds.stress
+
+#Prepare for Plotting
+ITS2Seq.nmds.samples <- data.frame(ITS2Seq.nmds$points) 
+names(ITS2Seq.nmds.samples)[1:2]<-c("NMDS1", "NMDS2")
+ITS2Seq.nmds.samples$ID<-rownames(ITS2Seq.nmds.samples)
+ITS2Seq.nmds.samples<-merge(ITS2Seq.nmds.samples, ITS2Seq[, c(1:15)])
+
+ITS2Seq.nmds.covariates<-data.frame(ITS2Seq.nmds$species)
+names(ITS2Seq.nmds.covariates)[1:2]<-c("NMDS1", "NMDS2")
+ITS2Seq.nmds.covariates$Variant<-rownames(ITS2Seq.nmds.covariates)
+```
+
+
+#### NMDS Plot
+```{r}
+ITS2_Var_NMDS.plot<-ggplot(data = ITS2Seq.nmds.samples, aes(x = NMDS1, y = NMDS2)) + 
+  geom_point(data = ITS2Seq.nmds.samples, aes(colour = Treatment, shape=Genotype), size = point.sz, alpha = 0.8) + 
+  scale_shape_manual(values=Geno.shapes.o)+
+  scale_color_manual(values=Treat.colors.o[-2])+
+  theme_classic()+
+  scale_x_continuous(limits = c(-.15, .05))+
+  scale_y_continuous(limits = c(-.1, .1))+
+   theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz),
+        legend.box.background = element_rect(color = "black"))+
+  geom_segment(aes(x = 0, y = 0, xend = NMDS1, yend = NMDS2), 
+               data = ITS2Seq.nmds.covariates, 
+               linewidth =bar.sz, alpha = 0.8, colour = "grey20",
+               arrow=arrow(length=unit(0.2,"cm"))) +
+  geom_text(data=ITS2Seq.nmds.covariates, 
+            aes(x=NMDS1, y=NMDS2, label=Variant, fontface = "bold",
+                hjust=0.15*(1-sign(NMDS1)),vjust=0.6*(1-sign(NMDS2))), 
+            colour = "grey20", size=levels.sz-2)+
+  labs(x="NMDS 1", y="NMDS 2", color="Treatment")+
+  annotate("text", x = -.15, y = -.1, label = ITS2Seq.nmds.stress, hjust=0, size=sig.sz, fontface="italic"); ITS2_Var_NMDS.plot
+```
+
+
+### ITS2 Profiles
+
+#### Run NMDS
+```{r}
+##NMDS model
+ITS2Prof.nmds<-metaMDS(ITS2Prof[, -c(1:15)], distance="bray")
+
+#Quick plot of NMDS output
+ordiplot(ITS2Prof.nmds, type="text")
 ```
 
 
 # Stacked Barplots
+
+### Sequence Variants
+
+#### Data Organization 
 ```{r}
+##Long Format
+ITS2Seq.long<- ITS2Seq %>% pivot_longer(cols=c("A3", "A3ac", "A3ah", "A3m", "A3ae"), names_to="Variant", values_to="Abundance")
+
+##Subset by Timepoint
+ITS2Seq.long_PP<-subset(ITS2Seq.long, Timepoint=="PP")
+ITS2Seq.long_RE<-subset(ITS2Seq.long, Timepoint=="RE")
 
 ```
+
+
+#### Plot Post-Priming
+```{r}
+ITS2_VarAbund_PP.plot<-ggplot(ITS2Seq.long_PP) +
+  geom_bar(aes(x = ID, y = Abundance, fill = Variant), 
+           position = "stack", stat = "identity")+
+  scale_fill_viridis_d(option="plasma")+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz-4, colour="black", angle = 45, hjust = 1, vjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"),
+        legend.direction="horizontal",
+        legend.position="top",
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"))+
+  facet_grid(~Treatment, scales="free_x"); ITS2_VarAbund_PP.plot
+```
+
+
+#### Plot Recovery
+```{r}
+ITS2_VarAbund_RE.plot<-ggplot(ITS2Seq.long_RE) +
+  geom_bar(aes(x = ID, y = Abundance, fill = Variant), 
+           position = "stack", stat = "identity")+
+  scale_fill_viridis_d(option="plasma")+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz-4, colour="black", angle = 45, hjust = 1, vjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"),
+        legend.direction="horizontal",
+        legend.position="top",
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"))+
+  facet_grid(~Treatment, scales="free_x"); ITS2_VarAbund_RE.plot
+```
+
+
+
+### ITS2 Profiles
+
+#### Data Organization 
+```{r}
+##Long Format
+ITS2Prof.long<- ITS2Prof %>% pivot_longer(cols=c("A3-A3ac-A3ah-A3m-A3ae", "A3-A3ah-A3ac-A3m-A3ae-A3ay"), names_to="Profile", values_to="Abundance")
+
+##Subset by Timepoint
+ITS2Prof.long_PP<-subset(ITS2Prof.long, Timepoint=="PP")
+ITS2Prof.long_RE<-subset(ITS2Prof.long, Timepoint=="RE")
+
+```
+
+
+#### Plot Post-Priming
+```{r}
+ITS2_ProfAbund_PP.plot<-ggplot(ITS2Prof.long_PP) +
+  geom_bar(aes(x = ID, y = Abundance, fill = Profile), 
+           position = "stack", stat = "identity")+
+  scale_fill_viridis_d(option="plasma")+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz-4, colour="black", angle = 45, hjust = 1, vjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"),
+        legend.direction="horizontal",
+        legend.position="top",
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"))+
+  facet_grid(~Treatment, scales="free_x"); ITS2_ProfAbund_PP.plot
+```
+
+
+#### Plot Recovery
+```{r}
+ITS2_ProfAbund_RE.plot<-ggplot(ITS2Prof.long_RE) +
+  geom_bar(aes(x = ID, y = Abundance, fill = Profile), 
+           position = "stack", stat = "identity")+
+  scale_fill_viridis_d(option="plasma")+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz-4, colour="black", angle = 45, hjust = 1, vjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"),
+        legend.direction="horizontal",
+        legend.position="top",
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"))+
+  facet_grid(~Treatment, scales="free_x"); ITS2_ProfAbund_RE.plot
+```
+
+
+# Figures
+
+### Figure S5 Symbiont Community
+```{r}
+##Prepare for Panel
+ITS2_VarAbund_PP.plot<-ITS2_VarAbund_PP.plot + theme(axis.title.x = element_blank())
+ITS2_VarAbund_RE.plot<-ITS2_VarAbund_RE.plot + theme(legend.position="none", axis.title.x = element_blank())
+ITS2_ProfAbund_PP.plot<-ITS2_ProfAbund_PP.plot + theme(axis.title.x = element_blank())
+ITS2_ProfAbund_RE.plot<-ITS2_ProfAbund_RE.plot + theme(legend.position="none")
+
+##Create Panels
+SymCommunity_fig<-plot_grid(ITS2_VarAbund_PP.plot, ITS2_VarAbund_RE.plot, 
+                            ITS2_ProfAbund_PP.plot, ITS2_ProfAbund_RE.plot,
+                            rel_widths=c(1, 1, 1, 1), rel_heights=c(1, .85, 1, .9), 
+                            ncol=1, nrow=4, byrow=T, labels = c('A', 'B', 'C', 'D'), 
+                            label_size=panel.lab.sz, align="v")
+
+##Save Figure
+ggsave(filename="Figures/04_ITS2/FigS5_SymbiontCommunity.png", plot=SymCommunity_fig, dpi=300, width=8, height=14, units="in")
+
+```
+
+
+# Tables
 
