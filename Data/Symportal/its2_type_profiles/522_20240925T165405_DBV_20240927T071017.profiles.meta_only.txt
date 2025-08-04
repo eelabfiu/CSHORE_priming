@@ -1,0 +1,3 @@
+ITS2 type profile UID	Clade	Majority ITS2 sequence	Associated species	ITS2 profile abundance local	ITS2 profile abundance DB	ITS2 type profile	Sequence accession / SymPortal UID	Average defining sequence proportions and [stdev]
+984109	A	A3	None	69	201	A3-A3ac-A3ah-A3m-A3ae	22385-364589-36733-363106-903836	0.840[0.012]-0.052[0.004]-0.051[0.005]-0.034[0.007]-0.023[0.006]
+984110	A	A3	None	3	514	A3-A3ah-A3ac-A3m-A3ae-A3ay	22385-364589-36733-363106-903836-363568	0.821[0.011]-0.052[0.004]-0.047[0.005]-0.037[0.005]-0.023[0.004]-0.020[0.003]
