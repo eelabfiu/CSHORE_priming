@@ -1,0 +1,219 @@
+---
+title: "Identifying and Replacing Missing TPC Values"
+author: "Serena Hackerott and Harmony Martell"
+date: "08/05/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+Rationale: To fit thermal performance curves across temperatures, need to maximize samples with complete data sets (goal of 3 replicates measured at each temperature). However, due to uneven availability of ramets across genets, 3 samples sets per treatment (sample set = unique combination of genet x treament) are missing 1-2 replicate measurements at certain temperatures. Therefore, will create two datasets. One with the original measurements and one where missing measurements are replaced with the average of the other measurements within that sample set (genet x treatment) at that specific temperature. Will compare curve fits between sample sets. The more complete sample set will allow for more confidence modeling curve-derived parameters across treatments and using genotype as a random effect. 
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("dplyr")) install.packages("dplyr")
+
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+library(dplyr) #Required for data organization
+
+```
+
+
+### Read and Organize Data
+```{r}
+##Load Data
+TPC<-read.csv("Data/TPC_PR.csv", header=TRUE)
+
+##Set factor variables
+names(TPC)
+
+TPC$GenoCode<-factor(TPC$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+TPC$Geno<-TPC$Genotype
+TPC$Genotype<-"AC032"
+TPC$Genotype[which(TPC$GenoCode=="Green")]<-"AC062"
+TPC$Genotype[which(TPC$GenoCode=="Yellow")]<-"AC112"
+TPC$Genotype<-factor(TPC$Genotype, levels=c("AC032", "AC062", "AC112"))
+TPC$Treatment[which(TPC$Treatment=="Constant Temperature")]<-"Temperature"
+TPC$Treatment<-factor(TPC$Treatment, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+TPC$TreatCode<-factor(TPC$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+
+str(TPC)
+```
+
+
+#### Samples vs Sets
+```{r}
+length(unique(TPC$replicateID))
+length(unique(TPC$sample))
+
+table(TPC$replicateID)
+table(TPC$sample)
+```
+
+#### Remove 4th Ambient-Only Replicates
+```{r}
+TPC <- subset(TPC, !(replicateID %in% c(names(which(table(TPC$replicateID)<2)))))
+length(unique(TPC$replicateID))
+```
+
+
+#### Additional Missing Values
+```{r}
+TPC$coralID[(which(is.na(TPC$R.ngO2.cm2.s)))]
+TPC$coralID[(which(is.na(TPC$Pgross.ngO2.cm2.s)))]
+TPC$coralID[(which(is.na(TPC$PR)))]
+```
+
+#### Goal Set of Samples
+```{r}
+TPC_GoalSet<-data.frame(replicateID=c(rep(c(unique(TPC$replicateID)), 5)), 
+                        temp=c(rep(26, length(unique(TPC$replicateID))), 
+                               rep(29, length(unique(TPC$replicateID))), 
+                               rep(32, length(unique(TPC$replicateID))), 
+                               rep(34, length(unique(TPC$replicateID))), 
+                               rep(37, length(unique(TPC$replicateID)))))
+```
+
+
+### Preliminary Plots
+
+#### Respiration
+```{r}
+ggplot(TPC, aes(x=temp, y=R.ngO2.cm2.s, colour=coralID)) + 
+  geom_point(size=2, shape=1)+
+  geom_line(aes(group=coralID))+
+  facet_grid(Treatment~GenoCode)+
+  theme_bw()
+```
+
+
+#### Gross Photosynthesis
+```{r}
+ggplot(TPC, aes(x=temp, y=Pgross.ngO2.cm2.s, colour=coralID)) + 
+  geom_point(size=2, shape=1)+
+  geom_line(aes(group=coralID))+
+  facet_grid(Treatment~GenoCode)+
+  theme_bw()
+```
+
+
+#### Gross Photosynthesis : Respiration
+```{r}
+ggplot(TPC, aes(x=temp, y=PR, colour=coralID)) + 
+  geom_point(size=2, shape=1)+
+  geom_line(aes(group=coralID))+
+  facet_grid(Treatment~GenoCode)+
+  theme_bw()
+```
+
+
+# Replacement Protocol
+
+### Averages per Sample Set by Temperature
+```{r}
+##Remove NA's for each Response
+TPC_P<-TPC[-c(which(is.na(TPC$Pgross.ngO2.cm2.s))),]
+TPC_R<-TPC[-c(which(is.na(TPC$R.ngO2.cm2.s))),]
+TPC_PR<-TPC[-c(which(is.na(TPC$PR))),]
+
+##Averages per Response
+TPC_P.avg<-aggregate(TPC_P[,c(13)], list(TPC_P$temp, TPC_P$TreatCode, TPC_P$Geno), FUN=mean)
+names(TPC_P.avg)<-c("temp", "TreatCode", "Geno", "Pgross.avg")
+
+TPC_R.avg<-aggregate(TPC_R[,c(11)], list(TPC_R$temp, TPC_R$TreatCode, TPC_R$Geno), FUN=mean)
+names(TPC_R.avg)<-c("temp", "TreatCode", "Geno", "R.avg")
+
+TPC_PR.avg<-aggregate(TPC_PR[,c(14)], list(TPC_PR$temp, TPC_PR$TreatCode, TPC_PR$Geno), FUN=mean)
+names(TPC_PR.avg)<-c("temp", "TreatCode", "Geno", "PR.avg")
+
+##Merge
+TPC_Avg<-merge(TPC_P.avg, TPC_R.avg)
+TPC_Avg<-merge(TPC_Avg, TPC_PR.avg)
+
+TPC_Avg$sample<-paste(TPC_Avg$TreatCode, TPC_Avg$Geno, TPC_Avg$temp, sep="_")
+```
+
+
+### Identify Missing Data
+```{r}
+##Create Goal Sample List
+TPC_Full<-merge(TPC_GoalSet, TPC[,c(1:9, 15)], all.x=TRUE)
+
+##Fill in all MetaData
+TPC_Full<-rows_update(TPC_Full, unique(TPC[,c(1:2, 4:9, 15)]), by="replicateID")
+
+##Add Sample Set variable
+TPC_Full$sample<-paste(TPC_Full$TreatCode, TPC_Full$Geno, TPC_Full$temp, sep="_")
+
+##Merge with TPC Data
+TPC_Full<-merge(TPC_Full, TPC, all.x=TRUE)
+
+```
+
+
+#### Add Replacement Columns per Response
+```{r}
+##Merge with Average Values per Sample Set
+TPC_Full<-merge(TPC_Full, TPC_Avg, all.x=TRUE)
+
+##Add Replacement Columns per Response
+TPC_Full<-TPC_Full %>%
+  mutate(Pgross.complete= ifelse(is.na(Pgross.ngO2.cm2.s), Pgross.avg, Pgross.ngO2.cm2.s), 
+         R.complete= ifelse(is.na(R.ngO2.cm2.s), R.avg, R.ngO2.cm2.s), 
+         PR.complete= ifelse(is.na(PR), PR.avg, PR))
+
+```
+
+
+### Plots using Completed Dataset
+
+#### Respiration
+```{r}
+ggplot(TPC_Full, aes(x=temp, y=R.complete, colour=coralID)) + 
+  geom_point(size=2, shape=1)+
+  geom_line(aes(group=coralID))+
+  facet_grid(Treatment~GenoCode)+
+  theme_bw()
+```
+
+
+#### Gross Photosynthesis
+```{r}
+ggplot(TPC_Full, aes(x=temp, y=Pgross.complete, colour=coralID)) + 
+  geom_point(size=2, shape=1)+
+  geom_line(aes(group=coralID))+
+  facet_grid(Treatment~GenoCode)+
+  theme_bw()
+```
+
+
+#### Gross Photosynthesis : Respiration
+```{r}
+ggplot(TPC_Full, aes(x=temp, y=PR.complete, colour=coralID)) + 
+  geom_point(size=2, shape=1)+
+  geom_line(aes(group=coralID))+
+  facet_grid(Treatment~GenoCode)+
+  theme_bw()
+```
+
+
+# Write Out Complete Dataset
+```{r}
+write.csv(TPC_Full, "Outputs/TPC_FullData.csv", row.names=FALSE)
+
+```
+
