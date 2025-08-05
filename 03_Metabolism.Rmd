@@ -1,0 +1,789 @@
+---
+title: "Photosynthesis and Respiration Throughout Stress Priming"
+author: "Serena Hackerott and Harmony Martell"
+date: "07/31/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("Rmisc")) install.packages("Rmisc")
+if (!require("lme4")) install.packages("lme4")
+if (!require("tidyr")) install.packages("tidyr")
+if (!require("ggpubr")) install.packages("ggpubr")
+if (!require("emmeans")) install.packages("emmeans")
+if (!require("car")) install.packages("car")
+if (!require("DHARMa")) install.packages("DHARMa")
+if (!require("lmerTest")) install.packages("lmerTest")
+if (!require("effectsize")) install.packages("effectsize")
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
+library(Rmisc) #Required for SummarySE function
+library(lme4) #Required for mixed effects modeling
+library(tidyr) #Required for data organization
+library(ggpubr) #Required for adding p value brackets of comparisons to plots
+library(emmeans) #Required for pairwise comparisons 
+library(car) #Required for Anova on glm
+library(DHARMa) #Required to check residuals of mixed effects models
+library(lmerTest) #Required for p values for lmer models
+library(effectsize) #Required for eta_squared effect sizes
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Sample Data and Metadata
+
+### Load and Organize Data
+```{r}
+##Load Data
+Respiration<-read.csv("Data/AmbientPR.csv", header=TRUE)
+
+##Set factor variables
+names(Respiration)
+
+Respiration$Timepoint<-factor(Respiration$Timepoint, ordered=TRUE, levels=c("PP2", "MR", "RE"))
+Respiration$GenoCode<-factor(Respiration$Genotype, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+Respiration$Genotype<-"AC032"
+Respiration$Genotype[which(Respiration$GenoCode=="Green")]<-"AC062"
+Respiration$Genotype[which(Respiration$GenoCode=="Yellow")]<-"AC112"
+Respiration$Genotype<-factor(Respiration$Genotype, levels=c("AC032", "AC062", "AC112"))
+Respiration$Treatment<-factor(Respiration$Treatment, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+Respiration$TreatCode<-factor(Respiration$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+
+##Add a Sample Set Variable
+Respiration$SampSet<-paste(Respiration$Timepoint, Respiration$Genotype, Respiration$TreatCode, sep="_")
+
+##Retain Variables of Interest
+Respiration<-Respiration[,c("Date", "Timepoint", "Channel", "coralID", "replicateID", "TreatCode",          "Treatment", "GenoCode", "Genotype", "SampSet", "R.ngO2.cm2.s", "Pnet.ngO2.cm2.s", "Pgross.ngO2.cm2.s", "PR")]
+
+##Remove samples missing P:R values
+Respiration<-Respiration[-c(which(is.na(Respiration$PR))),]
+
+str(Respiration)
+```
+
+#### Check for Outliers
+
+Gross Photosynthesis
+```{r}
+boxplot(Respiration$Pgross.ngO2.cm2.s~Respiration$Timepoint)
+
+boxplot(Respiration$Pgross.ngO2.cm2.s~Respiration$SampSet)
+
+Respiration$replicateID[which(Respiration$Pgross.ngO2.cm2.s>21)]
+```
+
+
+Respiration
+```{r}
+boxplot(Respiration$R.ngO2.cm2.s~Respiration$Timepoint)
+
+boxplot(Respiration$R.ngO2.cm2.s~Respiration$SampSet)
+
+Respiration$replicateID[which(Respiration$R.ngO2.cm2.s>4)]
+
+```
+
+
+P:R
+```{r}
+boxplot(Respiration$PR~Respiration$Timepoint)
+
+boxplot(Respiration$PR~Respiration$SampSet)
+
+Respiration$replicateID[which(Respiration$PR>15)]
+
+```
+
+
+#### Remove Outliers
+```{r}
+Respiration<-Respiration[-c(which(Respiration$Pgross.ngO2.cm2.s>21 |
+                                    Respiration$R.ngO2.cm2.s>4 |
+                                    Respiration$PR>15)),]
+```
+
+
+
+### Subset by Timepoint
+```{r}
+Resp_PP<-subset(Respiration, Timepoint=="PP2")
+Resp_MR<-subset(Respiration, Timepoint=="MR")
+Resp_RE<-subset(Respiration, Timepoint=="RE")
+
+```
+
+
+# Post Priming
+
+### PR
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_PP$PR)
+shapiro.test(Resp_PP$PR)
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+PP_PR_lme<-lmer(PR~Treatment+ (1|Genotype), data=Resp_PP)
+
+##Check residuals
+PP_PR_lme_res <- simulateResiduals(fittedModel = PP_PR_lme, plot = F)
+plot(PP_PR_lme_res)
+#Residuals ok without transformation 
+
+##Model results
+summary(PP_PR_lme)
+anova(PP_PR_lme)
+eta_squared(PP_PR_lme)
+
+##Save p-values
+PP_PR_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Resp_PP$Treatment)[-1], p=round(summary(PP_PR_lme)$coefficients[18:20], 3))
+
+##Save results
+PP_PR_res<-data.frame(summary(PP_PR_lme)$coefficients)
+PP_PR_res$Predictor<-rownames(PP_PR_res)
+PP_PR_res$Response<-"P:R"
+PP_PR_res$Timepoint<-"PP"
+
+PP_PR_res.trt<-data.frame(anova(PP_PR_lme))
+PP_PR_res.trt$Eta2_partial<-eta_squared(PP_PR_lme)$Eta2_partial
+PP_PR_res.trt$Predictor<-rownames(PP_PR_res.trt)
+PP_PR_res.trt$Response<-"P:R"
+PP_PR_res.trt$Timepoint<-"PP"
+
+```
+
+After priming, each Primed treatment has significantly higher P:R than the Ambient control. 
+
+```{r Plot PR PP}
+##Summary statistics by Treatment
+PP_PR_Treat<-summarySE(Resp_PP, measurevar="PR", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+PP_PR_Treat.plot<-ggplot(PP_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=PR-se, ymax=PR+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y=expression(paste('P'['Gross']*' : R')))+
+  ylim(0, 8)+
+  stat_pvalue_manual(data=PP_PR_lme.p,  y.position=6, step.increase=0.3,  label="p"); PP_PR_Treat.plot
+```
+
+
+### Respiration
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_PP$R.ngO2.cm2.s)
+shapiro.test(Resp_PP$R.ngO2.cm2.s)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+PP_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_PP)
+
+##Check residuals
+PP_R_lme_res <- simulateResiduals(fittedModel = PP_R_lme, plot = F)
+plot(PP_R_lme_res)
+
+##Model results
+summary(PP_R_lme)
+anova(PP_R_lme)
+eta_squared(PP_R_lme)
+
+##Save p-values
+PP_R_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Resp_PP$Treatment)[-1], p=round(summary(PP_R_lme)$coefficients[18:20], 3))
+
+##Save results
+PP_R_res<-data.frame(summary(PP_R_lme)$coefficients)
+PP_R_res$Predictor<-rownames(PP_R_res)
+PP_R_res$Response<-"Respiration"
+PP_R_res$Timepoint<-"PP"
+
+PP_R_res.trt<-data.frame(anova(PP_R_lme))
+PP_R_res.trt$Eta2_partial<-eta_squared(PP_R_lme)$Eta2_partial
+PP_R_res.trt$Predictor<-rownames(PP_R_res.trt)
+PP_R_res.trt$Response<-"Respiration"
+PP_R_res.trt$Timepoint<-"PP"
+
+```
+
+After priming, Primed treatment pre-exposed to nutrients (Nutrients and Combined) significantly lower Respiration than the Ambient control. The Temperature treatment was marginally (p<0.1) lower than Ambient.
+
+```{r Plot R PP}
+##Summary statistics by Treatment
+PP_R_Treat<-summarySE(Resp_PP, measurevar="R.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+PP_R_Treat.plot<-ggplot(PP_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=R.ngO2.cm2.s-se, ymax=R.ngO2.cm2.s+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+       y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
+  ylim(0, 4)+
+  stat_pvalue_manual(data=PP_R_lme.p,  y.position=2.75, step.increase=0.4,  label="p"); PP_R_Treat.plot
+```
+
+
+### Photosynthesis (Pg)
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_PP$Pgross.ngO2.cm2.s)
+shapiro.test(Resp_PP$Pgross.ngO2.cm2.s)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+PP_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_PP)
+
+##Check residuals
+PP_P_lme_res <- simulateResiduals(fittedModel = PP_P_lme, plot = F)
+plot(PP_P_lme_res)
+
+##Model results
+summary(PP_P_lme)
+anova(PP_P_lme)
+eta_squared(PP_P_lme)
+
+##Save results
+PP_P_res<-data.frame(summary(PP_P_lme)$coefficients)
+PP_P_res$Predictor<-rownames(PP_P_res)
+PP_P_res$Response<-"Photosynthesis"
+PP_P_res$Timepoint<-"PP"
+
+PP_P_res.trt<-data.frame(anova(PP_P_lme))
+PP_P_res.trt$Eta2_partial<-eta_squared(PP_P_lme)$Eta2_partial
+PP_P_res.trt$Predictor<-rownames(PP_P_res.trt)
+PP_P_res.trt$Response<-"Photosynthesis"
+PP_P_res.trt$Timepoint<-"PP"
+
+```
+
+After priming, there was no difference in gross photosynthesis in any Primed treatment. 
+
+```{r Plot P PP}
+##Summary statistics by Treatment
+PP_P_Treat<-summarySE(Resp_PP, measurevar="Pgross.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+PP_P_Treat.plot<-ggplot(PP_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Pgross.ngO2.cm2.s-se, ymax=Pgross.ngO2.cm2.s+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",  
+       y=expression(paste('Photosynthesis (ng O'[2]*' cm'^-2*'s'^-1*')')))+
+  ylim(0, 12); PP_P_Treat.plot
+```
+
+
+# Mid Recovery
+
+### PR
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_MR$PR)
+shapiro.test(Resp_MR$PR)
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+MR_PR_lme<-lmer(PR~Treatment+ (1|Genotype), data=Resp_MR)
+
+##Check residuals
+MR_PR_lme_res <- simulateResiduals(fittedModel = MR_PR_lme, plot = F)
+plot(MR_PR_lme_res)
+#Residuals ok without transformation
+
+##Model results
+summary(MR_PR_lme)
+anova(MR_PR_lme)
+eta_squared(MR_PR_lme)
+
+##Save p-values
+MR_PR_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Resp_MR$Treatment)[-1], p=round(summary(MR_PR_lme)$coefficients[18:20], 3))
+
+##Save results
+MR_PR_res<-data.frame(summary(MR_PR_lme)$coefficients)
+MR_PR_res$Predictor<-rownames(MR_PR_res)
+MR_PR_res$Response<-"P:R"
+MR_PR_res$Timepoint<-"MR"
+
+MR_PR_res.trt<-data.frame(anova(MR_PR_lme))
+MR_PR_res.trt$Eta2_partial<-eta_squared(MR_PR_lme)$Eta2_partial
+MR_PR_res.trt$Predictor<-rownames(MR_PR_res.trt)
+MR_PR_res.trt$Response<-"P:R"
+MR_PR_res.trt$Timepoint<-"MR"
+
+```
+
+At mid-recovery, the Nutrient treatment had marginally (p<0.1) higher P:R than the Ambient control. 
+
+```{r Plot PR MR}
+##Summary statistics by Treatment
+MR_PR_Treat<-summarySE(Resp_MR, measurevar="PR", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+MR_PR_Treat.plot<-ggplot(MR_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=PR-se, ymax=PR+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+        y=expression(paste('P'['Gross']*' : R')))+
+  ylim(0, 11)+
+  stat_pvalue_manual(data=MR_PR_lme.p,  y.position=8, step.increase=0.3,  label="p"); MR_PR_Treat.plot
+```
+
+
+### Respiration
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_MR$R.ngO2.cm2.s)
+shapiro.test(Resp_MR$R.ngO2.cm2.s)
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+MR_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_MR)
+
+##Check residuals
+MR_R_lme_res <- simulateResiduals(fittedModel = MR_R_lme, plot = F)
+plot(MR_R_lme_res)
+#Residuals ok without transformation
+
+##Model results
+summary(MR_R_lme)
+anova(MR_R_lme)
+eta_squared(MR_R_lme)
+
+##Save p-values
+MR_R_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Resp_MR$Treatment)[-1], p=round(summary(MR_R_lme)$coefficients[18:20], 3))
+
+##Save results
+MR_R_res<-data.frame(summary(MR_R_lme)$coefficients)
+MR_R_res$Predictor<-rownames(MR_R_res)
+MR_R_res$Response<-"Respiration"
+MR_R_res$Timepoint<-"MR"
+
+MR_R_res.trt<-data.frame(anova(MR_R_lme))
+MR_R_res.trt$Eta2_partial<-eta_squared(MR_R_lme)$Eta2_partial
+MR_R_res.trt$Predictor<-rownames(MR_R_res.trt)
+MR_R_res.trt$Response<-"Respiration"
+MR_R_res.trt$Timepoint<-"MR"
+
+```
+
+At mid-recovery, the Nutrients treatment had significantly lower Respiration than the Ambient control. 
+
+```{r Plot R MR}
+##Summary statistics by Treatment
+MR_R_Treat<-summarySE(Resp_MR, measurevar="R.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+MR_R_Treat.plot<-ggplot(MR_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=R.ngO2.cm2.s-se, ymax=R.ngO2.cm2.s+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+        y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
+  ylim(0, 3)+
+  stat_pvalue_manual(data=MR_R_lme.p,  y.position=2, step.increase=0.3,  label="p"); MR_R_Treat.plot
+```
+
+
+### Photosynthesis (Pg)
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_MR$Pgross.ngO2.cm2.s)
+shapiro.test(Resp_MR$Pgross.ngO2.cm2.s)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+MR_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_MR)
+
+##Check residuals
+MR_P_lme_res <- simulateResiduals(fittedModel = MR_P_lme, plot = F)
+plot(MR_P_lme_res)
+
+##Model results
+summary(MR_P_lme)
+anova(MR_P_lme)
+eta_squared(MR_P_lme)
+
+##Save results
+MR_P_res<-data.frame(summary(MR_P_lme)$coefficients)
+MR_P_res$Predictor<-rownames(MR_P_res)
+MR_P_res$Response<-"Photosynthesis"
+MR_P_res$Timepoint<-"MR"
+
+MR_P_res.trt<-data.frame(anova(MR_P_lme))
+MR_P_res.trt$Eta2_partial<-eta_squared(MR_P_lme)$Eta2_partial
+MR_P_res.trt$Predictor<-rownames(MR_P_res.trt)
+MR_P_res.trt$Response<-"Photosynthesis"
+MR_P_res.trt$Timepoint<-"MR"
+
+```
+
+
+At mid-recovery, there was no difference in gross photosynthesis in any Primed treatment. 
+
+```{r Plot P MR}
+##Summary statistics by Treatment
+MR_P_Treat<-summarySE(Resp_MR, measurevar="Pgross.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+MR_P_Treat.plot<-ggplot(MR_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Pgross.ngO2.cm2.s-se, ymax=Pgross.ngO2.cm2.s+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+       y=expression(paste('Photosynthesis (ng O'[2]*' cm'^-2*'s'^-1*')')))+
+  ylim(0, 15); MR_P_Treat.plot
+```
+
+
+# End Recovery
+
+### PR
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_RE$PR)
+shapiro.test(Resp_RE$PR)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+RE_PR_lme<-lmer(PR~Treatment+ (1|Genotype), data=Resp_RE)
+
+##Check residuals
+RE_PR_lme_res <- simulateResiduals(fittedModel = RE_PR_lme, plot = F)
+plot(RE_PR_lme_res)
+
+##Model results
+summary(RE_PR_lme)
+anova(RE_PR_lme)
+eta_squared(RE_PR_lme)
+
+##Save results
+RE_PR_res<-data.frame(summary(RE_PR_lme)$coefficients)
+RE_PR_res$Predictor<-rownames(RE_PR_res)
+RE_PR_res$Response<-"P:R"
+RE_PR_res$Timepoint<-"RE"
+
+RE_PR_res.trt<-data.frame(anova(RE_PR_lme))
+RE_PR_res.trt$Eta2_partial<-eta_squared(RE_PR_lme)$Eta2_partial
+RE_PR_res.trt$Predictor<-rownames(RE_PR_res.trt)
+RE_PR_res.trt$Response<-"P:R"
+RE_PR_res.trt$Timepoint<-"RE"
+
+```
+
+After recovery, there are no significant differences in P:R across treatments. 
+
+```{r Plot PR RE}
+##Summary statistics by Treatment
+RE_PR_Treat<-summarySE(Resp_RE, measurevar="PR", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+RE_PR_Treat.plot<-ggplot(RE_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=PR-se, ymax=PR+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+        y=expression(paste('P'['Gross']*' : R')))+
+  ylim(0, 8); RE_PR_Treat.plot
+```
+
+
+### Respiration
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_RE$R.ngO2.cm2.s)
+shapiro.test(Resp_RE$R.ngO2.cm2.s)
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+RE_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_RE)
+
+##Check residuals
+RE_R_lme_res <- simulateResiduals(fittedModel = RE_R_lme, plot = F)
+plot(RE_R_lme_res)
+#Residuals are ok without transformation
+
+##Model results
+summary(RE_R_lme)
+anova(RE_R_lme)
+eta_squared(RE_R_lme)
+
+##Save results
+RE_R_res<-data.frame(summary(RE_R_lme)$coefficients)
+RE_R_res$Predictor<-rownames(RE_R_res)
+RE_R_res$Response<-"Respiration"
+RE_R_res$Timepoint<-"RE"
+
+RE_R_res.trt<-data.frame(anova(RE_R_lme))
+RE_R_res.trt$Eta2_partial<-eta_squared(RE_R_lme)$Eta2_partial
+RE_R_res.trt$Predictor<-rownames(RE_R_res.trt)
+RE_R_res.trt$Response<-"Respiration"
+RE_R_res.trt$Timepoint<-"RE"
+
+```
+
+After recovery, there are no significant differences in respiration between treatments. 
+
+```{r Plot R RE}
+##Summary statistics by Treatment
+RE_R_Treat<-summarySE(Resp_RE, measurevar="R.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+RE_R_Treat.plot<-ggplot(RE_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=R.ngO2.cm2.s-se, ymax=R.ngO2.cm2.s+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+        y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
+  ylim(0, 3); RE_R_Treat.plot
+```
+
+
+### Photosynthesis (Pg)
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Resp_RE$Pgross.ngO2.cm2.s)
+shapiro.test(Resp_RE$Pgross.ngO2.cm2.s)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+RE_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_RE)
+
+##Check residuals
+RE_P_lme_res <- simulateResiduals(fittedModel = RE_P_lme, plot = F)
+plot(RE_P_lme_res)
+
+##Model results
+summary(RE_P_lme)
+anova(RE_P_lme)
+eta_squared(RE_P_lme)
+
+##Save results
+RE_P_res<-data.frame(summary(RE_P_lme)$coefficients)
+RE_P_res$Predictor<-rownames(RE_P_res)
+RE_P_res$Response<-"Photosynthesis"
+RE_P_res$Timepoint<-"RE"
+
+RE_P_res.trt<-data.frame(anova(RE_P_lme))
+RE_P_res.trt$Eta2_partial<-eta_squared(RE_P_lme)$Eta2_partial
+RE_P_res.trt$Predictor<-rownames(RE_P_res.trt)
+RE_P_res.trt$Response<-"Photosynthesis"
+RE_P_res.trt$Timepoint<-"RE"
+
+```
+
+After recovery, there are no significant differences in photosynthesis between treatments. 
+
+```{r Plot P RE}
+##Summary statistics by Treatment
+RE_P_Treat<-summarySE(Resp_RE, measurevar="Pgross.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+RE_P_Treat.plot<-ggplot(RE_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=Pgross.ngO2.cm2.s-se, ymax=Pgross.ngO2.cm2.s+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment", 
+       y=expression(paste('Photosynthesis (ng O'[2]*' cm'^-2*'s'^-1*')')))+
+  ylim(0, 15); RE_P_Treat.plot
+```
+
+
+# Figures
+
+### Figure 2 Metabolism Post-Priming
+```{r}
+##Prepare for Panel
+PP_P_Treat.plot<- PP_P_Treat.plot + theme(legend.position="none")
+PP_R_Treat.plot<- PP_R_Treat.plot + theme(legend.position="none")
+
+##Create Panels
+Resp_PP_fig<-plot_grid(PP_P_Treat.plot, PP_R_Treat.plot, 
+                               PP_PR_Treat.plot,
+                               rel_widths=c(.78, .78, 1), rel_heights=c(1, 1, 1), 
+                               ncol=3, nrow=1, byrow=T, labels = c('A', 'B', 'C'), 
+                               label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_Metabolism/Fig2_Metabolism_Priming.png", plot=Resp_PP_fig, dpi=300, width=16, height=5, units="in")
+```
+
+
+### Figure S4 Metabolism Mid and End Recovery
+```{r}
+##Prepare for Panel
+MR_P_Treat.plot<- MR_P_Treat.plot + theme(legend.position="none")
+MR_R_Treat.plot<- MR_R_Treat.plot + theme(legend.position="none")
+MR_PR_Treat.plot<- MR_PR_Treat.plot + theme(legend.position="none")
+
+RE_P_Treat.plot<- RE_P_Treat.plot + theme(legend.position="none")
+RE_R_Treat.plot<- RE_R_Treat.plot + theme(legend.position="none")
+RE_PR_Treat.plot<- RE_PR_Treat.plot + theme(legend.position="none")
+
+##Create Panels
+Resp_MR_RE_fig<-plot_grid(MR_P_Treat.plot, MR_R_Treat.plot, MR_PR_Treat.plot, 
+                          RE_P_Treat.plot, RE_R_Treat.plot, RE_PR_Treat.plot,
+                          rel_widths=c(1, 1, 1), rel_heights=c(1, 1, 1), 
+                          ncol=3, nrow=2, byrow=T, 
+                          labels = c('A', 'B', 'C', 'D', 'E', 'F'), 
+                          label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_Metabolism/FigS4_Metabolism_Recovery.png", plot=Resp_MR_RE_fig, dpi=300, width=14, height=10, units="in")
+```
+
+
+# Tables
+
+### Table S3 Metabolism Post-Priming and Recovery
+
+#### Table S3A-C LME Results
+```{r}
+##Merge results
+Metabolism_LME<-rbind(PP_P_res, PP_R_res, PP_PR_res,
+                      MR_P_res, MR_R_res, MR_PR_res,
+                      RE_P_res, RE_R_res, RE_PR_res)
+
+##Rename columns
+Metabolism_LME<-Metabolism_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
+  
+##Organize
+Metabolism_LME<-Metabolism_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
+
+##Decimals
+Metabolism_LME<-Metabolism_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Metabolism_LME, "Tables/TableS3ABC_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
+
+```
+
+
+#### Table S3D AOV Results
+```{r}
+##Merge results
+Metabolism_AOV<-rbind(PP_P_res.trt, PP_R_res.trt, PP_PR_res.trt,
+                      MR_P_res.trt, MR_R_res.trt, MR_PR_res.trt,
+                      RE_P_res.trt, RE_R_res.trt, RE_PR_res.trt)
+
+##Rename columns
+Metabolism_AOV<-Metabolism_AOV %>% dplyr::rename(SS= Sum.Sq, MS = Mean.Sq , F = F.value, p = "Pr..F.", "Partial Eta2" = "Eta2_partial")
+  
+##Organize
+Metabolism_AOV<-Metabolism_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "MS", "NumDF", "DenDF", "F", "p", "Partial Eta2")]
+
+##Decimals
+Metabolism_AOV<-Metabolism_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Metabolism_AOV, "Tables/TableS3D_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
+
+```
+
+
+
