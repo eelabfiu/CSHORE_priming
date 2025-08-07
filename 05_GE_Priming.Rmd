@@ -141,6 +141,7 @@ TAGdds <- DESeqDataSetFromMatrix(TAGcounts,
                                  colData = TAGexp,
                                  design = formula( ~ Plate + Genotype + Timepoint + Treatment))
 
+save(TAGdds, file = "Outputs/DESeqDataSet.rda")
 ```
 
 
@@ -414,7 +415,7 @@ ggsave(filename="Figures/05_GeneExp/DEG_PP_Up_Venn.png", plot=DEG_PP_up_Venn.plo
 ```
 
 
-#### Upregulated
+#### Downregulated
 Creating a list of DEG for Temperature and Combined priming treatments, selected based on adjusted p value < 0.05
 ```{r}
 PP_DEG_down<-list(
@@ -500,7 +501,7 @@ GO_PP_Shared.plot<-dotplot(GO_PP_Shared, showCategory = 25, label_format = 50); 
 ##Save Results
 GO_PP_Shared.res<-data.frame(GO_PP_Shared)
 GO_PP_Shared.res$Timepoint<-"PP"
-GO_PP_Shared.res$Response<-"Shared DEG"
+GO_PP_Shared.res$Response<-"Shared Response"
 ```
 
 
@@ -518,7 +519,7 @@ dotplot(GO_PP_Temp, showCategory = 25, label_format = 50)
 ##Save Results
 GO_PP_Temp.res<-data.frame(GO_PP_Temp)
 GO_PP_Temp.res$Timepoint<-"PP"
-GO_PP_Temp.res$Response<-"Temperature-Specific DEG"
+GO_PP_Temp.res$Response<-"Temperature-Specific Response"
 ```
 
 
@@ -608,13 +609,13 @@ DEG_PP_up_Venn.plot.png<-readPNG("Figures/05_GeneExp/DEG_PP_Up_Venn.png")
 DEG_PP_down_Venn.plot.png<-readPNG("Figures/05_GeneExp/DEG_PP_Down_Venn.png")
 
 ##Add Venn Diagrams and Insets to Scatterplot
-DEG_Cross_Prime_Venns.plot.plot<-DEG_Cross_Prime.plot + annotation_custom(rasterGrob(DEG_PP_up_Venn.plot.png),
+DEG_Cross_Prime_Venns.plot<-DEG_Cross_Prime.plot + annotation_custom(rasterGrob(DEG_PP_up_Venn.plot.png),
                   xmin=0, xmax=1.5, ymin=1.45, ymax=3.45)+
   annotation_custom(rasterGrob(DEG_PP_down_Venn.plot.png),
-                  xmin=-1.5, xmax=0, ymin=-1.25, ymax=-3.25); DEG_Cross_Prime_Venns.plot.plot
+                  xmin=-1.5, xmax=0, ymin=-1.25, ymax=-3.25); DEG_Cross_Prime_Venns.plot
 
 ##Save File
-ggsave(filename="Figures/05_GeneExp/Fig2D_DEG_Priming.png", plot=DEG_Cross_Prime_Venns.plot.plot, dpi=300, width=6, height=6, units="in")
+ggsave(filename="Figures/05_GeneExp/Fig2D_DEG_Priming.png", plot=DEG_Cross_Prime_Venns.plot, dpi=300, width=6, height=6, units="in")
 ```
 
 
