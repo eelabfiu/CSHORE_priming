@@ -234,6 +234,7 @@ save(DE_Chal, file="Outputs/DE_Chal_Timeseries.RData")
 # Similarity of DEGs
 
 ### Organize DEG and LFC Data
+
 Creating a dataframe to compare the responses of each of the Heated treatments (Temperature Primed vs Naive) at each Timepoint. Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
 "shared sigDE response", "shared sigDE, different response", "sigDE in Primed", "sigDE in Naive", "nonDE"
 
@@ -266,12 +267,22 @@ DE_Chal_vA_wide <- DE_Chal_vA_wide %>%
 
 
 ##Check frequency of each Comparison case
-table(DE_Chal_vA_wide$CompareDEG)
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C1")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C2")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C3")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C4")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C5")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C6")]))
 
+ DE_Chal_vA_wide %>%
+  dplyr::count(CompareDEG, Timepoint) %>%
+  pivot_wider( 
+    names_from   = c(Timepoint),
+    values_from  = n)
 ```
 
 
-### Plot Temperature vs Naive
+### Plot Temperature DEG vs Naive DEG
 ```{r}
 DEG_Cross_Chal.plot<-ggplot(DE_Chal_vA_wide, aes(x = L2FC_Naive, y = L2FC_Temperature, color = CompareDEG))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
@@ -298,8 +309,1039 @@ DEG_Cross_Chal.plot<-ggplot(DE_Chal_vA_wide, aes(x = L2FC_Naive, y = L2FC_Temper
        y = expression(paste('log'[2]*'FC (Temperature-Primed)')), 
        color = NULL)+
   guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1)+
+  guides(color = guide_legend(override.aes = list(size=c(5))))+
   facet_wrap(~Timepoint, nrow=2); DEG_Cross_Chal.plot
 ```
 
+
+
+# Functional Enrichment
+
+### Gene Lists
+
+#### Gene Universes
+```{r}
+##List of all Genes
+Genes_Chal<-unique(DE_Chal_vA_wide$gene)
+
+```
+
+
+#### Temperature Primed
+```{r}
+##Up-regulated
+Genes_Chal_TvA.up_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C1")]
+
+Genes_Chal_TvA.up_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C2")]
+
+Genes_Chal_TvA.up_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C3")]
+
+Genes_Chal_TvA.up_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C4")]
+
+Genes_Chal_TvA.up_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C5")]
+
+Genes_Chal_TvA.up_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C6")]
+
+
+##Down-regulated
+Genes_Chal_TvA.dn_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C1")]
+
+Genes_Chal_TvA.dn_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C2")]
+
+Genes_Chal_TvA.dn_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C3")]
+
+Genes_Chal_TvA.dn_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C4")]
+
+Genes_Chal_TvA.dn_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C5")]
+
+Genes_Chal_TvA.dn_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C6")]
+
+##Unique to Primed DEG relative to Naive DEG
+Genes_Chal_Temp_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
+                                          DE_Chal_vA_wide$Timepoint=="C1")]
+
+Genes_Chal_Temp_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
+                                          DE_Chal_vA_wide$Timepoint=="C2")]
+
+Genes_Chal_Temp_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
+                                          DE_Chal_vA_wide$Timepoint=="C3")]
+
+Genes_Chal_Temp_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
+                                          DE_Chal_vA_wide$Timepoint=="C4")]
+
+Genes_Chal_Temp_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
+                                          DE_Chal_vA_wide$Timepoint=="C5")]
+
+Genes_Chal_Temp_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
+                                          DE_Chal_vA_wide$Timepoint=="C6")]
+
+```
+
+
+#### Naive
+```{r}
+##Up-regulated
+Genes_Chal_VvA.up_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C1")]
+
+Genes_Chal_VvA.up_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C2")]
+
+Genes_Chal_VvA.up_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C3")]
+
+Genes_Chal_VvA.up_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C4")]
+
+Genes_Chal_VvA.up_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C5")]
+
+Genes_Chal_VvA.up_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
+                                          DE_Chal_vA_wide$Timepoint=="C6")]
+
+
+##Down-regulated
+Genes_Chal_VvA.dn_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C1")]
+
+Genes_Chal_VvA.dn_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C2")]
+
+Genes_Chal_VvA.dn_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C3")]
+
+Genes_Chal_VvA.dn_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C4")]
+
+Genes_Chal_VvA.dn_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C5")]
+
+Genes_Chal_VvA.dn_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
+                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
+                                          DE_Chal_vA_wide$Timepoint=="C6")]
+
+```
+
+
+#### Primed vs Naive
+```{r}
+##Subset Primed vs Naive
+DE_Chal_TvV<-subset(DE_Chal, Baseline=="Naive")
+DE_Chal_TvV<-DE_Chal_TvV %>% rename(L2FC=log2FoldChange)
+
+##All Unique Primed Genes
+Genes_Chal_TvV<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05)])
+
+##Up-regulated
+Genes_Chal_TvV.up<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0)])
+
+Genes_Chal_TvV.up_C1<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C1")])
+
+Genes_Chal_TvV.up_C2<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C2")])
+
+Genes_Chal_TvV.up_C3<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C3")])
+
+Genes_Chal_TvV.up_C4<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C4")])
+
+Genes_Chal_TvV.up_C5<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C5")])
+
+Genes_Chal_TvV.up_C6<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C6")])
+
+
+##Down-regulated
+Genes_Chal_TvV.dn<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0)])
+
+Genes_Chal_TvV.dn_C1<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C1")])
+
+Genes_Chal_TvV.dn_C2<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C2")])
+
+Genes_Chal_TvV.dn_C3<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C3")])
+
+Genes_Chal_TvV.dn_C4<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C4")])
+
+Genes_Chal_TvV.dn_C5<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C5")])
+
+Genes_Chal_TvV.dn_C6<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C6")])
+
+```
+
+
+### Temperature DEG
+
+#### C1
+
+Upregulated
+```{r}
+GO_TvA.up_C1 <- enricher(gene=Genes_Chal_TvA.up_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.up_C1, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.up_C1.res<-data.frame(GO_TvA.up_C1)
+GO_TvA.up_C1.res$Treatment<-"Temperature"
+GO_TvA.up_C1.res$Baseline<-"Ambient"
+GO_TvA.up_C1.res$Regulation<-"Induced"
+GO_TvA.up_C1.res$Timepoint<-"C1"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvA.dn_C1 <- enricher(gene=Genes_Chal_TvA.dn_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.dn_C1, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.dn_C1.res<-data.frame(GO_TvA.dn_C1)
+GO_TvA.dn_C1.res$Treatment<-"Temperature"
+GO_TvA.dn_C1.res$Baseline<-"Ambient"
+GO_TvA.dn_C1.res$Regulation<-"Repressed"
+GO_TvA.dn_C1.res$Timepoint<-"C1"
+
+```
+
+
+Unique DEG vs Naive DEG
+```{r}
+GO_Primed_C1 <- enricher(gene=Genes_Chal_Temp_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C2
+
+Upregulated
+```{r}
+GO_TvA.up_C2 <- enricher(gene=Genes_Chal_TvA.up_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.up_C2, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.up_C2.res<-data.frame(GO_TvA.up_C2)
+GO_TvA.up_C2.res$Treatment<-"Temperature"
+GO_TvA.up_C2.res$Baseline<-"Ambient"
+GO_TvA.up_C2.res$Regulation<-"Induced"
+GO_TvA.up_C2.res$Timepoint<-"C2"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvA.dn_C2 <- enricher(gene=Genes_Chal_TvA.dn_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Unique DEG vs Naive DEG
+```{r}
+GO_Primed_C2 <- enricher(gene=Genes_Chal_Temp_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C3
+
+Upregulated
+```{r}
+GO_TvA.up_C3 <- enricher(gene=Genes_Chal_TvA.up_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.up_C3, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.up_C3.res<-data.frame(GO_TvA.up_C3)
+GO_TvA.up_C3.res$Treatment<-"Temperature"
+GO_TvA.up_C3.res$Baseline<-"Ambient"
+GO_TvA.up_C3.res$Regulation<-"Induced"
+GO_TvA.up_C3.res$Timepoint<-"C3"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvA.dn_C3 <- enricher(gene=Genes_Chal_TvA.dn_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Unique DEG vs Naive DEG
+```{r}
+GO_Primed_C3 <- enricher(gene=Genes_Chal_Temp_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C4
+
+Upregulated
+```{r}
+GO_TvA.up_C4 <- enricher(gene=Genes_Chal_TvA.up_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.up_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.up_C4.res<-data.frame(GO_TvA.up_C4)
+GO_TvA.up_C4.res$Treatment<-"Temperature"
+GO_TvA.up_C4.res$Baseline<-"Ambient"
+GO_TvA.up_C4.res$Regulation<-"Induced"
+GO_TvA.up_C4.res$Timepoint<-"C4"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvA.dn_C4 <- enricher(gene=Genes_Chal_TvA.dn_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.dn_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.dn_C4.res<-data.frame(GO_TvA.dn_C4)
+GO_TvA.dn_C4.res$Treatment<-"Temperature"
+GO_TvA.dn_C4.res$Baseline<-"Ambient"
+GO_TvA.dn_C4.res$Regulation<-"Repressed"
+GO_TvA.dn_C4.res$Timepoint<-"C4"
+
+```
+
+
+Unique DEG vs Naive DEG
+```{r}
+GO_Primed_C4 <- enricher(gene=Genes_Chal_Temp_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C5
+
+Upregulated
+```{r}
+GO_TvA.up_C5 <- enricher(gene=Genes_Chal_TvA.up_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.up_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.up_C5.res<-data.frame(GO_TvA.up_C5)
+GO_TvA.up_C5.res$Treatment<-"Temperature"
+GO_TvA.up_C5.res$Baseline<-"Ambient"
+GO_TvA.up_C5.res$Regulation<-"Induced"
+GO_TvA.up_C5.res$Timepoint<-"C5"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvA.dn_C5 <- enricher(gene=Genes_Chal_TvA.dn_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.dn_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.dn_C5.res<-data.frame(GO_TvA.dn_C5)
+GO_TvA.dn_C5.res$Treatment<-"Temperature"
+GO_TvA.dn_C5.res$Baseline<-"Ambient"
+GO_TvA.dn_C5.res$Regulation<-"Repressed"
+GO_TvA.dn_C5.res$Timepoint<-"C5"
+
+```
+
+
+Unique DEG vs Naive DEG
+```{r}
+GO_Primed_C5 <- enricher(gene=Genes_Chal_Temp_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C6
+
+Upregulated
+```{r}
+GO_TvA.up_C6 <- enricher(gene=Genes_Chal_TvA.up_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.up_C6, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.up_C6.res<-data.frame(GO_TvA.up_C6)
+GO_TvA.up_C6.res$Treatment<-"Temperature"
+GO_TvA.up_C6.res$Baseline<-"Ambient"
+GO_TvA.up_C6.res$Regulation<-"Induced"
+GO_TvA.up_C6.res$Timepoint<-"C6"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvA.dn_C6 <- enricher(gene=Genes_Chal_TvA.dn_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvA.dn_C6, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvA.dn_C6.res<-data.frame(GO_TvA.dn_C6)
+GO_TvA.dn_C6.res$Treatment<-"Temperature"
+GO_TvA.dn_C6.res$Baseline<-"Ambient"
+GO_TvA.dn_C6.res$Regulation<-"Repressed"
+GO_TvA.dn_C6.res$Timepoint<-"C6"
+
+```
+
+
+Unique DEG vs Naive DEG
+```{r}
+GO_Primed_C6 <- enricher(gene=Genes_Chal_Temp_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+### Naive DEG
+
+#### C1
+
+Upregulated
+```{r}
+GO_VvA.up_C1 <- enricher(gene=Genes_Chal_VvA.up_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Downregulated
+```{r}
+GO_VvA.dn_C1 <- enricher(gene=Genes_Chal_VvA.dn_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.dn_C1, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.dn_C1.res<-data.frame(GO_VvA.dn_C1)
+GO_VvA.dn_C1.res$Treatment<-"Naive"
+GO_VvA.dn_C1.res$Baseline<-"Ambient"
+GO_VvA.dn_C1.res$Regulation<-"Repressed"
+GO_VvA.dn_C1.res$Timepoint<-"C1"
+
+```
+
+ 
+#### C2
+
+Upregulated
+```{r}
+GO_VvA.up_C2 <- enricher(gene=Genes_Chal_VvA.up_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.up_C2, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.up_C2.res<-data.frame(GO_VvA.up_C2)
+GO_VvA.up_C2.res$Treatment<-"Naive"
+GO_VvA.up_C2.res$Baseline<-"Ambient"
+GO_VvA.up_C2.res$Regulation<-"Induced"
+GO_VvA.up_C2.res$Timepoint<-"C2"
+
+```
+
+
+Downregulated
+```{r}
+GO_VvA.dn_C2 <- enricher(gene=Genes_Chal_VvA.dn_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+#### C3
+
+Upregulated
+```{r}
+GO_VvA.up_C3 <- enricher(gene=Genes_Chal_VvA.up_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.up_C3, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.up_C3.res<-data.frame(GO_VvA.up_C3)
+GO_VvA.up_C3.res$Treatment<-"Naive"
+GO_VvA.up_C3.res$Baseline<-"Ambient"
+GO_VvA.up_C3.res$Regulation<-"Induced"
+GO_VvA.up_C3.res$Timepoint<-"C3"
+
+```
+
+
+Downregulated
+```{r}
+GO_VvA.dn_C3 <- enricher(gene=Genes_Chal_VvA.dn_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+#### C4
+
+Upregulated
+```{r}
+GO_VvA.up_C4 <- enricher(gene=Genes_Chal_VvA.up_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.up_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.up_C4.res<-data.frame(GO_VvA.up_C4)
+GO_VvA.up_C4.res$Treatment<-"Naive"
+GO_VvA.up_C4.res$Baseline<-"Ambient"
+GO_VvA.up_C4.res$Regulation<-"Induced"
+GO_VvA.up_C4.res$Timepoint<-"C4"
+
+```
+
+
+Downregulated
+```{r}
+GO_VvA.dn_C4 <- enricher(gene=Genes_Chal_VvA.dn_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.dn_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.dn_C4.res<-data.frame(GO_VvA.dn_C4)
+GO_VvA.dn_C4.res$Treatment<-"Naive"
+GO_VvA.dn_C4.res$Baseline<-"Ambient"
+GO_VvA.dn_C4.res$Regulation<-"Repressed"
+GO_VvA.dn_C4.res$Timepoint<-"C4"
+
+```
+
+
+#### C5
+
+Upregulated
+```{r}
+GO_VvA.up_C5 <- enricher(gene=Genes_Chal_VvA.up_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.up_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.up_C5.res<-data.frame(GO_VvA.up_C5)
+GO_VvA.up_C5.res$Treatment<-"Naive"
+GO_VvA.up_C5.res$Baseline<-"Ambient"
+GO_VvA.up_C5.res$Regulation<-"Induced"
+GO_VvA.up_C5.res$Timepoint<-"C5"
+
+```
+
+
+Downregulated
+```{r}
+GO_VvA.dn_C5 <- enricher(gene=Genes_Chal_VvA.dn_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.dn_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.dn_C5.res<-data.frame(GO_VvA.dn_C5)
+GO_VvA.dn_C5.res$Treatment<-"Naive"
+GO_VvA.dn_C5.res$Baseline<-"Ambient"
+GO_VvA.dn_C5.res$Regulation<-"Repressed"
+GO_VvA.dn_C5.res$Timepoint<-"C5"
+
+```
+
+
+#### C6
+
+Upregulated
+```{r}
+GO_VvA.up_C6 <- enricher(gene=Genes_Chal_VvA.up_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.up_C6, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.up_C6.res<-data.frame(GO_VvA.up_C6)
+GO_VvA.up_C6.res$Treatment<-"Naive"
+GO_VvA.up_C6.res$Baseline<-"Ambient"
+GO_VvA.up_C6.res$Regulation<-"Induced"
+GO_VvA.up_C6.res$Timepoint<-"C6"
+
+```
+
+
+Downregulated
+```{r}
+GO_VvA.dn_C6 <- enricher(gene=Genes_Chal_VvA.dn_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_VvA.dn_C6, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_VvA.dn_C6.res<-data.frame(GO_VvA.dn_C6)
+GO_VvA.dn_C6.res$Treatment<-"Naive"
+GO_VvA.dn_C6.res$Baseline<-"Ambient"
+GO_VvA.dn_C6.res$Regulation<-"Repressed"
+GO_VvA.dn_C6.res$Timepoint<-"C6"
+
+```
+
+
+
+
+### Temperature vs Naive DEG
+Less informative, likely remove this section and focus on the comparisons of Primed DEGs with Naive DEGs for more straightforward interpretation. 
+#### Overall Response
+```{r}
+GO_TvV_Chal <- enricher(gene=Genes_Chal_TvV, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+#### C1
+
+Upregulated
+```{r}
+GO_TvV.up_C1 <- enricher(gene=Genes_Chal_TvV.up_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.up_C1, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.up_C1.res<-data.frame(GO_TvV.up_C1)
+GO_TvV.up_C1.res$Treatment<-"Temperature"
+GO_TvV.up_C1.res$Baseline<-"Naive"
+GO_TvV.up_C1.res$Regulation<-"Induced"
+GO_TvV.up_C1.res$Timepoint<-"C1"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C1 <- enricher(gene=Genes_Chal_TvV.dn_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+#### C2
+
+Upregulated
+```{r}
+GO_TvV.up_C2 <- enricher(gene=Genes_Chal_TvV.up_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C2 <- enricher(gene=Genes_Chal_TvV.dn_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.dn_C2, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.dn_C2.res<-data.frame(GO_TvV.dn_C2)
+GO_TvV.dn_C2.res$Treatment<-"Temperature"
+GO_TvV.dn_C2.res$Baseline<-"Naive"
+GO_TvV.dn_C2.res$Regulation<-"Repressed"
+GO_TvV.dn_C2.res$Timepoint<-"C2"
+
+```
+
+
+#### C3
+
+Upregulated
+```{r}
+GO_TvV.up_C3 <- enricher(gene=Genes_Chal_TvV.up_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C3 <- enricher(gene=Genes_Chal_TvV.dn_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C4
+
+Upregulated
+```{r}
+GO_TvV.up_C4 <- enricher(gene=Genes_Chal_TvV.up_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.up_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.up_C4.res<-data.frame(GO_TvV.up_C4)
+GO_TvV.up_C4.res$Treatment<-"Temperature"
+GO_TvV.up_C4.res$Baseline<-"Naive"
+GO_TvV.up_C4.res$Regulation<-"Induced"
+GO_TvV.up_C4.res$Timepoint<-"C4"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C4 <- enricher(gene=Genes_Chal_TvV.dn_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.dn_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.dn_C4.res<-data.frame(GO_TvV.dn_C4)
+GO_TvV.dn_C4.res$Treatment<-"Temperature"
+GO_TvV.dn_C4.res$Baseline<-"Naive"
+GO_TvV.dn_C4.res$Regulation<-"Repressed"
+GO_TvV.dn_C4.res$Timepoint<-"C4"
+
+```
+
+
+#### C5
+
+Upregulated
+```{r}
+GO_TvV.up_C5 <- enricher(gene=Genes_Chal_TvV.up_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.up_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.up_C5.res<-data.frame(GO_TvV.up_C5)
+GO_TvV.up_C5.res$Treatment<-"Temperature"
+GO_TvV.up_C5.res$Baseline<-"Naive"
+GO_TvV.up_C5.res$Regulation<-"Induced"
+GO_TvV.up_C5.res$Timepoint<-"C5"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C5 <- enricher(gene=Genes_Chal_TvV.dn_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.dn_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.dn_C5.res<-data.frame(GO_TvV.dn_C5)
+GO_TvV.dn_C5.res$Treatment<-"Temperature"
+GO_TvV.dn_C5.res$Baseline<-"Naive"
+GO_TvV.dn_C5.res$Regulation<-"Repressed"
+GO_TvV.dn_C5.res$Timepoint<-"C5"
+
+```
+
+
+#### C6
+
+Upregulated
+```{r}
+GO_TvV.up_C6 <- enricher(gene=Genes_Chal_TvV.up_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C6 <- enricher(gene=Genes_Chal_TvV.dn_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+### Build Comparison Plot
+
+#### Enrichment Results
+```{r}
+##Merge Results
+GO_Terms_Chal<-rbind(GO_TvA.up_C1.res, GO_TvA.dn_C1.res, GO_TvA.up_C2.res,  
+                    GO_TvA.up_C3.res,  GO_TvA.up_C4.res, GO_TvA.dn_C4.res,
+                    GO_TvA.up_C5.res, GO_TvA.dn_C5.res, GO_TvA.up_C6.res, GO_TvA.dn_C6.res,
+                     GO_VvA.dn_C1.res, GO_VvA.up_C2.res, 
+                    GO_VvA.up_C3.res, GO_VvA.up_C4.res, GO_VvA.dn_C4.res,
+                    GO_VvA.up_C5.res, GO_VvA.dn_C5.res, GO_VvA.up_C6.res, GO_VvA.dn_C6.res)
+
+##Factors
+GO_Terms_Chal$Treatment<-factor(GO_Terms_Chal$Treatment, ordered=TRUE, levels=c("Naive", "Temperature"))
+GO_Terms_Chal$Regulation<-factor(GO_Terms_Chal$Regulation, ordered=TRUE, levels=c("Induced", "Repressed"))
+
+##Gene Ratio
+GO_Terms_Chal<-GO_Terms_Chal %>% separate_wider_delim(
+  cols=GeneRatio, delim="/", names=c("SigGenes", "TermGenes"), cols_remove=FALSE)
+
+GO_Terms_Chal<-GO_Terms_Chal %>% mutate(across(c("SigGenes", "TermGenes"), as.numeric))
+GO_Terms_Chal$Gene_Ratio<-GO_Terms_Chal$SigGenes/GO_Terms_Chal$TermGenes
+
+unique(GO_Terms_Chal$Description)
+```
+
+
+#### Set Process Categories
+```{r}
+
+GO_Terms_Chal$Group<-"Proteolysis"
+
+##Protein Degradation
+Protein_Degradation2<-c("proteasome-mediated ubiquitin-dependent protein catabolic process", "proteolysis involved in protein catabolic process", "ubiquitin-dependent protein catabolic process", "proteasomal protein catabolic process", "ubiquitin-dependent ERAD pathway", "protein ubiquitination", "proteolysis", "endoplasmic reticulum unfolded protein response", "response to endoplasmic reticulum stress", "positive regulation of proteasomal ubiquitin-dependent protein catabolic process", "regulation of proteolysis" ) 
+
+##DNA Repair
+DNA_Repair2<-c("DNA repair", "double-strand break repair via break-induced replication", "double-strand break repair", "double-strand break repair via homologous recombination", "protein K63-linked ubiquitination", "telomere maintenance", "mismatch repair", "base-excision repair"  ) 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  DNA_Repair2)]<-"DNA Repair"
+
+##Cell Cycle
+Cell_Cycle2<-c("centriole replication", "DNA replication", "regulation of cell cycle process", "DNA replication initiation", "DNA-templated DNA replication", "mitotic cell cycle", "DNA duplex unwinding", "resolution of meiotic recombination intermediates", "resolution of meiotic recombination intermediates")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Cell_Cycle2)]<-"Cell Cycle"
+
+##Protein Synthesis
+Protein_Synthesis2<-c("regulation of DNA-templated transcription", "regulation of transcription by RNA polymerase II", "translation", "translational initiation", "endoplasmic reticulum to Golgi vesicle-mediated transport", "vesicle fusion", "intracellular protein transport", "retrograde vesicle-mediated transport, Golgi to endoplasmic reticulum", "regulation of transcription by RNA polymerase II", "protein folding")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Protein_Synthesis2)]<-"Synthesis"
+
+##Defense
+Defense2<-c("defense response to other organism", "immune system process", "regulation of immune system process", "response to stress", "response to stimulus", "regulation of apoptotic process", "tumor necrosis factor-mediated signaling pathway", "positive regulation of immune system process") 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Defense2)]<-"Defense"
+
+##Signalling
+Signalling2<-c("Rho protein signal transduction", "intracellular signal transduction", "protein phosphorylation", "calcium ion transmembrane transport", "monoatomic cation transmembrane transport", "transmembrane transport", "chloride transmembrane transport") 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Signalling2)]<-"Signalling"
+
+##Metabolism
+Metabolism2<-c("fatty acid beta-oxidation", "carbohydrate metabolic process", "lipopolysaccharide biosynthetic process" )
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Metabolism2)]<-"Metabolism"
+
+##Organization
+Organization2<-c("cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", "membrane organization", "cell migration", "vacuolar transport", "spindle assembly", "anatomical structure morphogenesis",  "microtubule cytoskeleton organization", "microtubule-based process", "establishment or maintenance of cell polarity")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Organization2)]<-"Organization"
+
+
+GO_Terms_Chal$Group<-factor(GO_Terms_Chal$Group, levels=c("Defense", "Proteolysis", "DNA Repair", 
+                                                      "Synthesis", "Cell Cycle", "Metabolism", 
+                                                      "Signalling", "Organization"), ordered=TRUE)
+
+GO_Terms_Chal_Group_Sizes<-c(GO_Terms_Chal %>%
+  group_by(Group) %>%
+  summarize(count = n_distinct(Description)))
+
+
+
+```
+
+
+#### Full Comparison Plot
+```{r}
+GO_Chal_Compare.plot<-ggplot(data=GO_Terms_Chal, aes(x=Treatment, y=Description))+
+  geom_point(aes(shape=Regulation, size=Gene_Ratio, alpha=p.adjust, fill=Regulation))+
+  scale_shape_manual(values=c(24, 25))+
+  scale_fill_manual(values=c("#970E01FF", "#4155AAFF"))+
+  scale_alpha_continuous(range = c(0.8, 0.2))+
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle = 45, hjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz-4, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz+2),
+        legend.title=element_text(size=leg.title.sz),
+        strip.text=element_text(size=axis.txt.sz-3),
+        strip.background = element_rect(fill="white"))+
+  labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+  guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
+  facet_grid(Group~Timepoint,  scales="free_y")+
+   force_panelsizes(rows=unit(c(GO_Terms_Chal_Group_Sizes$count*.6), "cm"));GO_Chal_Compare.plot
+
+ggsave(filename="Figures/05_GeneExp/GO_Chal_Compare.plot.png", plot=GO_Chal_Compare.plot, dpi=300, width=18, height=18, units="in")
+```
