@@ -259,16 +259,16 @@ DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Temperatur
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
-  ylim(-8, 8)+
-  xlim(-8,8)+
+  ylim(-9, 9)+
+  xlim(-9,9)+
   scale_color_manual(
     values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#BA1E02FF")) +
   labs(x = expression(paste('log'[2]*'FC (Naive)')),
        y = expression(paste('log'[2]*'FC (Temperature-Primed)')), 
        color = NULL)+
   guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=4.5, y=8, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-4.25, y=-8, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_T.plot
+  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_T.plot
 ```
 
 
@@ -289,16 +289,16 @@ DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Nutrients,
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
-  ylim(-8, 8)+
-  xlim(-8,8)+
+  ylim(-9, 9)+
+  xlim(-9,9)+
   scale_color_manual(
     values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#31F299FF")) +
   labs(x = expression(paste('log'[2]*'FC (Naive)')),
        y = expression(paste('log'[2]*'FC (Nutrients-Primed)')), 
        color = NULL)+
   guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=4.5, y=8, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-4.25, y=-8, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_N.plot
+  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_N.plot
 ```
 
 
@@ -319,16 +319,16 @@ DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Combined, 
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
-  ylim(-8, 8)+
-  xlim(-8,8)+
+  ylim(-9, 9)+
+  xlim(-9,9)+
   scale_color_manual(
     values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#D95F02")) +
   labs(x = expression(paste('log'[2]*'FC (Naive)')),
        y = expression(paste('log'[2]*'FC (Combined-Primed)')), 
        color = NULL)+
   guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=4.5, y=8, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-4.25, y=-8, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_C.plot
+  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_C.plot
 ```
 
 
@@ -852,6 +852,8 @@ GO_C6_Compare.plot<-ggplot(data=GO_Terms_C6, aes(x=Treatment, y=Description))+
         strip.text=element_text(size=axis.txt.sz-3),
         strip.background = element_rect(fill="white"))+
   labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+  guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
   facet_wrap(~Group, strip.position = "top", scales="free_y", nrow=8)+
   force_panelsizes(rows=unit(c(GO_Terms_C6_Group_Sizes*.5), "cm"));GO_C6_Compare.plot
 ```
@@ -876,6 +878,8 @@ GO_C6_Compare_Terms1.plot<-ggplot(data=GO_Terms_C6_Group1, aes(x=Treatment, y=De
         strip.text=element_text(size=axis.txt.sz-1),
         strip.background = element_rect(fill="white"))+
   labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+    guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
   facet_wrap(~Group, strip.position = "top", scales="free_y", nrow=8)+
   force_panelsizes(rows=unit(c(GO_Terms_C6_Group_Sizes[c(1:4)]*.6), "cm"));GO_C6_Compare_Terms1.plot
 ```
@@ -901,6 +905,8 @@ GO_C6_Compare_Terms2.plot<-ggplot(data=GO_Terms_C6_Group2, aes(x=Treatment, y=De
         strip.text=element_text(size=axis.txt.sz-1),
         strip.background = element_rect(fill="white"))+
   labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+    guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
   facet_wrap(~Group, strip.position = "top", scales="free_y", nrow=8)+
   force_panelsizes(rows=unit(c(GO_Terms_C6_Group_Sizes[c(5:8)]*.6), "cm"));GO_C6_Compare_Terms2.plot
 ```
@@ -921,9 +927,9 @@ C6_TvV_down_Venn.plot.png<-readPNG("Figures/05_GeneExp/C6_TvV_down_Venn.png")
 
 ##Add Venn Diagrams and Insets to Scatterplot
 DEG_Cross_C6_T_Venns.plot<-DEG_Cross_C6_T.plot + annotation_custom(rasterGrob(C6_TvV_up_Venn.plot.png),
-                  xmin=0, xmax=5, ymin=3, ymax=10)+
+                  xmin=0, xmax=5.4, ymin=3, ymax=12)+
   annotation_custom(rasterGrob(C6_TvV_down_Venn.plot.png),
-                  xmin=-5, xmax=0, ymin=-3, ymax=-10); DEG_Cross_C6_T_Venns.plot
+                  xmin=-5.4, xmax=0, ymin=-3, ymax=-12); DEG_Cross_C6_T_Venns.plot
 
 #### Nutrients vs Naive
 
@@ -933,9 +939,9 @@ C6_NvV_down_Venn.plot.png<-readPNG("Figures/05_GeneExp/C6_NvV_down_Venn.png")
 
 ##Add Venn Diagrams and Insets to Scatterplot
 DEG_Cross_C6_N_Venns.plot<-DEG_Cross_C6_N.plot + annotation_custom(rasterGrob(C6_NvV_up_Venn.plot.png),
-                  xmin=0, xmax=5, ymin=3, ymax=10)+
+                  xmin=0, xmax=5.4, ymin=3, ymax=12)+
   annotation_custom(rasterGrob(C6_NvV_down_Venn.plot.png),
-                  xmin=-5, xmax=0, ymin=-3, ymax=-10); DEG_Cross_C6_N_Venns.plot
+                  xmin=-5.4, xmax=0, ymin=-3, ymax=-12); DEG_Cross_C6_N_Venns.plot
 
 #### Combined vs Naive
 
@@ -945,9 +951,9 @@ C6_CvV_down_Venn.plot.png<-readPNG("Figures/05_GeneExp/C6_CvV_down_Venn.png")
 
 ##Add Venn Diagrams and Insets to Scatterplot
 DEG_Cross_C6_C_Venns.plot<-DEG_Cross_C6_C.plot + annotation_custom(rasterGrob(C6_CvV_up_Venn.plot.png),
-                  xmin=0, xmax=5, ymin=3, ymax=10)+
+                  xmin=0, xmax=5.4, ymin=3, ymax=12)+
   annotation_custom(rasterGrob(C6_CvV_down_Venn.plot.png),
-                  xmin=-5, xmax=0, ymin=-3, ymax=-10); DEG_Cross_C6_C_Venns.plot
+                  xmin=-5.4, xmax=0, ymin=-3, ymax=-12); DEG_Cross_C6_C_Venns.plot
 
 #### Figure 4ABC
 
