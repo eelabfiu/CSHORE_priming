@@ -460,7 +460,7 @@ ggsave(filename="Figures/04_ITS2/FigS5_SymbiontCommunity.png", plot=SymCommunity
 
 ### Table S4 Symbiont Community
 
-#### Table S4A and D Symbiont Community PERMANOVA
+#### Table S4A and C Symbiont Community PERMANOVA
 ```{r}
 ##Combine Results
 ITS2_PERM<-rbind(ITS2Seq_trt.perm.res, ITS2Prof_trt.perm.res)
@@ -478,7 +478,7 @@ ITS2_PERM<-ITS2_PERM[,c("Response" , "Predictor", "DF", "SS", "F", "Partial Omeg
 ITS2_PERM<-ITS2_PERM %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(ITS2_PERM, "Tables/TableS4A_D_Symbiont_Community_PERM.csv", row.names=FALSE)
+write.csv(ITS2_PERM, "Tables/TableS4A_C_Symbiont_Community_PERM.csv", row.names=FALSE)
 
 ```
 
@@ -507,6 +507,6 @@ ITS2_PERM.Pair<-ITS2_PERM.Pair[,c("Response" , "Predictor", "Contrast", "DF", "S
 ITS2_PERM.Pair<-ITS2_PERM.Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(ITS2_PERM.Pair, "Tables/TableS4C_Symbiont_Community_Pair.csv", row.names=FALSE)
+write.csv(ITS2_PERM.Pair, "Tables/TableS4B_Symbiont_Community_Pair.csv", row.names=FALSE)
 
 ```
