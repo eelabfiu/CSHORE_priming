@@ -1,0 +1,305 @@
+---
+title: "Differential Gene Expression and Functional Analysis Through Thermal Challenge"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "8/8/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("apeglm")) BiocManager::install("apeglm")
+if (!require("devtools")) install.packages("devtools")
+if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
+if (!require("png")) install.packages("png")
+if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
+if (!require("enrichplot")) BiocManager::install("enrichplot")
+if (!require("ggh4x")) install.packages("ggh4x")
+
+
+##Load Packages
+library(DESeq2) #Required for Differential Expression Analysis
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+library(apeglm) #Required for L2FC Shrinkage 
+library(ggvenn) #Required for custom Venn Diagrams 
+library(png) #Required for reading in png figures
+library(clusterProfiler) #Required for GO term enrichment
+library(enrichplot) #Required for dotplots of GO terms
+library(ggh4x) #Required for custom panel sizes in facets
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+
+### DESeq Data and Annotation
+Note: DESeq Dataset and Annotation files were created in 05_GE_Priming.Rmd
+```{r}
+##DESeq Data Set
+load(file = "Outputs/DESeqDataSet.rda")
+
+##Annotation 
+load(file = "Outputs/Acer_GO_annot.rda")
+
+```
+
+
+
+### Subset Dataset
+
+#### Effects of Priming on Thermal Response
+Comparing treatments across Priming Stressors plus Naive (unprimed) at end of Thermal Challenge (Timepoint C6) 
+
+```{r}
+##Subset TAGdds to retain all Challenge Timepoints
+DDS_Chal<-TAGdds[,(colData(TAGdds)$Phase=="Challenge")]
+
+##Focus on Temperature Primed vs Naive and Ambient
+DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
+
+##Drop unused Factor levels #Drops Nutrients and Combined
+colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
+
+```
+
+#### Filter Genes
+Filtering out Genes with less than 10 counts in Minimum number of Samples 
+Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Genotype)
+
+```{r}
+Chal_Genes_Keep <- rowSums(counts(DDS_Chal) > 10 ) >= 3
+table(Chal_Genes_Keep)
+
+##Filter CountsList by Keep
+DDS_Chal<-DDS_Chal[Chal_Genes_Keep,]
+```
+
+
+# Differential Expression
+Checking for differentially expressed genes at p < 0.05 between contrasts of interest between treatments at each timepoint.
+
+### DEG with DESeq
+Assessing DEG's across Treatments for each Challenge Timepoint (C1-C6). 
+
+```{r}
+##Update Design Formula
+design(DDS_Chal) <- formula(~ Genotype + Treatment + Timepoint + Treatment:Timepoint)
+
+##Run DESeq
+DDS_Chal<-DESeq(DDS_Chal)
+
+resultsNames(DDS_Chal)
+```
+
+
+### Extract Contrasts by Timepoint
+```{r}
+coef_names <- resultsNames(DDS_Chal)
+
+# Pull out the exact names of the main + interaction terms
+get_coefs <- function(Treatment, Timepoint) {
+  # main effect (difference at C1)
+  main_coef <- paste0("Treatment_", Treatment, "_vs_Ambient")
+  if (! main_coef %in% coef_names) {
+    stop("Could not find main term: ", main_coef)
+  }
+  if (Timepoint == "C1") {
+    return(main_coef)
+  }
+  # interaction term for C2-C6
+  int_coef <- paste0("Treatment", Treatment, ".Timepoint", Timepoint)
+  if (! int_coef %in% coef_names) {
+    stop("Could not find interaction term: ", int_coef)
+  }
+  c(main_coef, int_coef)
+}
+
+# Function to pull each contrast
+get_contrast <- function(dds, Treatment, Baseline, Timepoint) {
+  coefs1 <- get_coefs(Treatment, Timepoint)
+  
+  # for vs Control we subtract nothing; for Primed vs Naive we subtract Naive
+  if (Baseline == "Ambient") {
+    contrast_list <- list(coefs1, character(0))
+  } else {
+    coefs2        <- get_coefs(Baseline, Timepoint)
+    contrast_list <- list(coefs1, coefs2)
+  }
+  
+  # pull results, tidy up
+  res <- results(dds, contrast = contrast_list)
+  as.data.frame(res) %>%
+    rownames_to_column("gene") %>%
+    mutate(
+      Treatment      = Treatment,
+      Baseline = Baseline,
+      Timepoint  = Timepoint
+    )
+}
+
+# Build a grid of the 18 contrasts
+Timepoints <- paste0("C", 1:6)
+contrast_grid <- bind_rows(
+  expand.grid(Treatment      = c("Naive","Temperature"),
+              Baseline = "Ambient",
+              Timepoint  = Timepoints,
+              stringsAsFactors = FALSE),
+  expand.grid(Treatment      = "Temperature",
+              Baseline = "Naive",
+              Timepoint  = Timepoints,
+              stringsAsFactors = FALSE)
+)
+
+# Map over them and bind into one big results table
+DE_Chal <- pmap_dfr(
+  list(Treatment = contrast_grid$Treatment,
+       Baseline = contrast_grid$Baseline,
+       Timepoint  = contrast_grid$Timepoint),
+  ~ get_contrast(DDS_Chal, ..1, ..2, ..3)
+)
+
+# Add Expression based on padj < 0.05 and +/- L2FC
+DE_Chal<-DE_Chal %>% mutate(
+    Expression = case_when(
+      padj < 0.05 & log2FoldChange >  0 ~ "up",
+      padj < 0.05 & log2FoldChange <  0 ~ "down",
+      TRUE                               ~ NA))
+
+head(DE_Chal)
+```
+
+
+### Results Summary
+```{r}
+summary_tbl <- DE_Chal %>%
+  filter(!is.na(padj)) %>%
+  dplyr::count(Treatment, Baseline, Timepoint, Expression)
+
+summary_tbl <- summary_tbl %>%
+  unite("contrast", Treatment, Baseline, sep = " vs ") %>%
+  pivot_wider( 
+    names_from   = c(Timepoint, Expression),
+    values_from  = n,
+    values_fill  = 0,
+    names_sep    = "_"
+  ) %>%
+  # for each C1???C6, glue ???up/down??? into one column
+  rowwise() %>%
+  mutate(
+    C1 = paste0(C1_up + C1_down," (",C1_up, ",", C1_down, ")"),
+    C2 = paste0(C2_up + C2_down," (",C2_up, ",", C2_down, ")"),
+    C3 = paste0(C3_up + C3_down," (",C3_up, ",", C3_down, ")"),
+    C4 = paste0(C4_up + C4_down," (",C4_up, ",", C4_down, ")"),
+    C5 = paste0(C5_up + C5_down," (",C5_up, ",", C5_down, ")"),
+    C6 = paste0(C6_up + C6_down," (",C6_up, ",", C6_down, ")")
+  ) %>%
+  ungroup() %>%
+  select(contrast, C1:C6)
+
+summary_tbl
+```
+
+Throughout the Challenge, the transcriptional response of both Heated treatments peaks at C4 and remains relatively strong through C6. Temperature primed corals seem to display a more muted response compared to Naive in terms of overall DEGs. 10's-100's of genes differ between Primed and Naive throughout Challenge.
+
+
+Save Differential Expression Results
+```{r}
+save(DE_Chal, file="Outputs/DE_Chal_Timeseries.RData")
+```
+
+
+# Similarity of DEGs
+
+### Organize DEG and LFC Data
+Creating a dataframe to compare the responses of each of the Heated treatments (Temperature Primed vs Naive) at each Timepoint. Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
+"shared sigDE response", "shared sigDE, different response", "sigDE in Primed", "sigDE in Naive", "nonDE"
+
+```{r}
+##Subset comparisons vs Ambient
+DE_Chal_vA<-subset(DE_Chal, Baseline=="Ambient")
+
+DE_Chal_vA<-DE_Chal_vA %>% rename(L2FC=log2FoldChange)
+
+##Wide DF 
+DE_Chal_vA_wide<- DE_Chal_vA %>% 
+  select(gene, Treatment, Timepoint, L2FC, padj) %>%
+  pivot_wider(
+    names_from  = Treatment,
+    values_from = c(L2FC, padj), 
+     names_glue  = "{.value}_{Treatment}")
+
+
+##Add Compare column for Naive vs Temperature
+DE_Chal_vA_wide <- DE_Chal_vA_wide %>%
+  mutate(CompareDEG = case_when(
+    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
+      sign(L2FC_Temperature) == sign(L2FC_Naive) ~ "Shared SigDE Response", 
+    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
+      sign(L2FC_Temperature) != sign(L2FC_Naive) ~ "Shared SigDE, Different Response", 
+     padj_Temperature < 0.05 & padj_Naive > 0.05 ~ "SigDE in Primed",
+    padj_Temperature > 0.05 & padj_Naive < 0.05 ~ "SigDE in Naive", 
+    padj_Temperature > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
+    is.na(padj_Temperature) | is.na(padj_Naive) ~ "NotDE"))
+
+
+##Check frequency of each Comparison case
+table(DE_Chal_vA_wide$CompareDEG)
+
+```
+
+
+### Plot Temperature vs Naive
+```{r}
+DEG_Cross_Chal.plot<-ggplot(DE_Chal_vA_wide, aes(x = L2FC_Naive, y = L2FC_Temperature, color = CompareDEG))+
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
+  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
+  geom_point(data = DE_Chal_vA_wide %>% filter(CompareDEG == "NotDE"), alpha = 0.3, size = 1) +
+  geom_point(data = DE_Chal_vA_wide %>% filter(CompareDEG != "NotDE"), alpha = 0.6, size = 2) +
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position="top", 
+         strip.text=element_text(size=axis.txt.sz),
+        strip.background = element_rect(fill="white"))+
+  ylim(-12, 12)+
+  xlim(-12, 12)+
+  scale_color_manual(
+    values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#BA1E02FF")) +
+  labs(x = expression(paste('log'[2]*'FC (Naive)')),
+       y = expression(paste('log'[2]*'FC (Temperature-Primed)')), 
+       color = NULL)+
+  guides(color=guide_legend(nrow=2))+
+  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1)+
+  facet_wrap(~Timepoint, nrow=2); DEG_Cross_Chal.plot
+```
+
