@@ -146,6 +146,7 @@ save(TAGdds, file = "Outputs/DESeqDataSet.rda")
 
 
 ### Summarize Count Data
+Need to update this section
 ```{r}
 # Read in count totals of Raw and Mapped reads
 count_summ <- TAGstats %>%
@@ -154,17 +155,17 @@ count_summ <- TAGstats %>%
   gather(stage, count, -RNA_N) 
 
 # Summarize counts for only samples
-counttable <- count_summ %>%
-  group_by(stage) %>%
-  summarize(`Min. (per sample)` = min(count),
-            `Max. (per sample)` = max(count),
-            `Median (per sample)` = median(count),
-            Total = sum(count)) %>%
-   mutate_if(is.numeric, ~ format(ceiling(.), big.mark = ",")) %>%
-  arrange(rev(stage))
- 
-counttable %>%
-   knitr::kable(caption = "Total read counts")
+# counttable <- count_summ %>%
+#   group_by(stage) %>%
+#   summarize(`Min. (per sample)` = min(count),
+#             `Max. (per sample)` = max(count),
+#             `Median (per sample)` = median(count),
+#             Total = sum(count)) %>%
+#    mutate_if(is.numeric, ~ format(ceiling(.), big.mark = ",")) %>%
+#   arrange(rev(stage))
+#  
+# counttable %>%
+#    knitr::kable(caption = "Total read counts")
 
 ##Reads per Sample
 # Number of samples
@@ -629,7 +630,7 @@ ggsave(filename="Figures/05_GeneExp/Fig2E_GO_Enrich_Priming.png", plot=GO_PP_Sha
 
 # Tables
 
-### Table S6 GO Terms Post-Priming
+### Table S5 GO Terms Post-Priming
 ```{r}
 ##Merge results
 GO_Enrich_PP<-rbind(GO_PP_Shared.res, GO_PP_Temp.res, GO_PP_T.up.res, GO_PP_T.dn.res, GO_PP_C.dn.res)
@@ -644,7 +645,7 @@ GO_Enrich_PP<-GO_Enrich_PP[,c("Timepoint", "Response" , "ID", "Description", "Ge
 GO_Enrich_PP<-GO_Enrich_PP %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(GO_Enrich_PP, "Tables/TableS6_GO_Enrichment_Priming.csv", row.names=FALSE)
+write.csv(GO_Enrich_PP, "Tables/TableS5_GO_Enrichment_Priming.csv", row.names=FALSE)
 
 ```
 
