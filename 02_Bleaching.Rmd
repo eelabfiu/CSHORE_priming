@@ -1195,7 +1195,7 @@ write.csv(Bleaching_AOV, "Tables/TableS2A_Bleaching_PP_RE_AOV.csv", row.names=FA
 ```
 
 
-#### Table S2B-C GLM Results
+#### Table S2B-D GLM Results
 ```{r}
 ##Merge results
 Bleaching_LME<-rbind(PP_Sym_res, PP_Chl_res, RE_Chl_res)
@@ -1210,7 +1210,7 @@ Bleaching_LME<-Bleaching_LME[,c("Timepoint", "Response" , "Predictor", "Estimate
 Bleaching_LME<-Bleaching_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Bleaching_LME, "Tables/TableS2BC_Bleaching_PP_RE_LME.csv", row.names=FALSE)
+write.csv(Bleaching_LME, "Tables/TableS2BCD_Bleaching_PP_RE_LME.csv", row.names=FALSE)
 
 ```
 
