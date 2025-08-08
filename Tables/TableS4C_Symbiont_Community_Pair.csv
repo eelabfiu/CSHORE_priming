@@ -5,6 +5,6 @@
 "Variants","Genotype","AC032_vs_AC112",1,0.006,0.65,85.28,0.001,0.308
 "Variants","Residual","AC032_vs_AC112",46,0.003,0.35,NA,NA,NA
 "Variants","Total","AC032_vs_AC112",47,0.009,1,NA,NA,NA
-"Variants","Genotype","AC062_vs_AC112",1,0.001,0.159,8.679,0.005,0.297
+"Variants","Genotype","AC062_vs_AC112",1,0.001,0.159,8.679,0.002,0.297
 "Variants","Residual","AC062_vs_AC112",46,0.007,0.841,NA,NA,NA
 "Variants","Total","AC062_vs_AC112",47,0.009,1,NA,NA,NA
