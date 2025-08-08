@@ -1215,9 +1215,9 @@ write.csv(Bleaching_LME, "Tables/TableS2BCD_Bleaching_PP_RE_LME.csv", row.names=
 ```
 
 
-### Table S5 Bleaching Challenge
+### Table S6 Bleaching Challenge
 
-#### Table S5A, c, E GLM Results
+#### Table S6A, c, E GLM Results
 ```{r}
 ##Merge results
 Tolerance_GLM<-rbind(Tol_Sym_res, Tol_Chl_res, Heat_Live_res)
@@ -1232,33 +1232,33 @@ Tolerance_GLM<-Tolerance_GLM[,c("Phase", "Response" , "Predictor", "Estimate", "
 Tolerance_GLM<-Tolerance_GLM %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_GLM, "Tables/TableS5ACE_Bleaching_Challenge_GLM.csv", row.names=FALSE)
+write.csv(Tolerance_GLM, "Tables/TableS6ACE_Bleaching_Challenge_GLM.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S5F Pariwise
+#### Table S6F Pariwise
 ```{r}
 ##Save results
-TableS5F<-Heat_Live_res.pair
+TableS6F<-Heat_Live_res.pair
 
 ##Rename columns
-TableS5F<-TableS5F %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
+TableS6F<-TableS6F %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
   
 ##Organize
-TableS5F<-TableS5F[,c("Phase", "Response" , "Contrast", "Estimate", "SE", "z Ratio", "p")]
+TableS6F<-TableS6F[,c("Phase", "Response" , "Contrast", "Estimate", "SE", "z Ratio", "p")]
 
 ##Decimals
-TableS5F<-TableS5F %>% mutate(across(where(is.numeric), ~round(.,3)))
+TableS6F<-TableS6F %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(TableS5F, "Tables/TableS5F_Tissue_Challenge_Pair.csv", row.names=FALSE)
+write.csv(TableS6F, "Tables/TableS6F_Tissue_Challenge_Pair.csv", row.names=FALSE)
 
 ```
 
 
 
-#### Table S5BD Odds Results
+#### Table S6BD Odds Results
 ```{r}
 ##Merge results
 Tolerance_Odds<-rbind(Tol_Sym_res.odds, Tol_Chl_res.odds)
@@ -1273,7 +1273,7 @@ Tolerance_Odds<-Tolerance_Odds[,c("Phase", "Response" , "Predictor", "Estimate",
 Tolerance_Odds<-Tolerance_Odds %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_Odds, "Tables/TableS5BD_Bleaching_Challenge_Odds.csv", row.names=FALSE)
+write.csv(Tolerance_Odds, "Tables/TableS6BD_Bleaching_Challenge_Odds.csv", row.names=FALSE)
 
 ```
 
