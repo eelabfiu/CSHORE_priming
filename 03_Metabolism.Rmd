@@ -742,29 +742,7 @@ ggsave(filename="Figures/03_Metabolism/FigS4_Metabolism_Recovery.png", plot=Resp
 
 ### Table S3 Metabolism Post-Priming and Recovery
 
-#### Table S3A-C LME Results
-```{r}
-##Merge results
-Metabolism_LME<-rbind(PP_P_res, PP_R_res, PP_PR_res,
-                      MR_P_res, MR_R_res, MR_PR_res,
-                      RE_P_res, RE_R_res, RE_PR_res)
-
-##Rename columns
-Metabolism_LME<-Metabolism_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
-  
-##Organize
-Metabolism_LME<-Metabolism_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
-
-##Decimals
-Metabolism_LME<-Metabolism_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
-  
-##Save
-write.csv(Metabolism_LME, "Tables/TableS3ABC_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
-
-```
-
-
-#### Table S3D AOV Results
+#### Table S3A AOV Results
 ```{r}
 ##Merge results
 Metabolism_AOV<-rbind(PP_P_res.trt, PP_R_res.trt, PP_PR_res.trt,
@@ -781,9 +759,30 @@ Metabolism_AOV<-Metabolism_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "
 Metabolism_AOV<-Metabolism_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Metabolism_AOV, "Tables/TableS3D_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
+write.csv(Metabolism_AOV, "Tables/TableS3A_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
 
 ```
 
+
+#### Table S3B-D LME Results
+```{r}
+##Merge results
+Metabolism_LME<-rbind(PP_P_res, PP_R_res, PP_PR_res,
+                      MR_P_res, MR_R_res, MR_PR_res,
+                      RE_P_res, RE_R_res, RE_PR_res)
+
+##Rename columns
+Metabolism_LME<-Metabolism_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
+  
+##Organize
+Metabolism_LME<-Metabolism_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
+
+##Decimals
+Metabolism_LME<-Metabolism_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Metabolism_LME, "Tables/TableS3BCD_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
+
+```
 
 
