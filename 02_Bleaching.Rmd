@@ -1159,7 +1159,7 @@ Bleaching_TC_fig<-plot_grid(TC_Sym_Treat.plot, TC_Chl_Treat.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS7AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=10, height=5, units="in")
+ggsave(filename="Figures/02_Bleaching/FigS7AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=12, height=5, units="in")
 
 ```
 
@@ -1167,7 +1167,7 @@ ggsave(filename="Figures/02_Bleaching/FigS7AB_Bleaching_Challenge.png", plot=Ble
 ### Figure S7C Tissue Loss Onset
 ```{r}
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS7C_TissueLoss_Challenge.png", plot=Onset_cox.plot, dpi=300, width=10, height=5, units="in")
+ggsave(filename="Figures/02_Bleaching/FigS7C_TissueLoss_Challenge.png", plot=Onset_cox.plot, dpi=300, width=12, height=5, units="in")
 ```
 
 
@@ -1175,27 +1175,7 @@ ggsave(filename="Figures/02_Bleaching/FigS7C_TissueLoss_Challenge.png", plot=Ons
 
 ### Table S2 Bleaching Post-Priming and Recovery
 
-#### Table S2A-C GLM Results
-```{r}
-##Merge results
-Bleaching_LME<-rbind(PP_Sym_res, PP_Chl_res, RE_Chl_res)
-
-##Rename columns
-Bleaching_LME<-Bleaching_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
-  
-##Organize
-Bleaching_LME<-Bleaching_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
-
-##Decimals
-Bleaching_LME<-Bleaching_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
-  
-##Save
-write.csv(Bleaching_LME, "Tables/TableS2ABC_Bleaching_PP_RE_LME.csv", row.names=FALSE)
-
-```
-
-
-#### Table S2D AOV Results
+#### Table S2A AOV Results
 ```{r}
 ##Merge results
 Bleaching_AOV<-rbind(PP_Sym_res.trt, PP_Chl_res.trt, RE_Chl_res.trt)
@@ -1210,7 +1190,27 @@ Bleaching_AOV<-Bleaching_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "MS
 Bleaching_AOV<-Bleaching_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Bleaching_AOV, "Tables/TableS2D_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
+write.csv(Bleaching_AOV, "Tables/TableS2A_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
+
+```
+
+
+#### Table S2B-C GLM Results
+```{r}
+##Merge results
+Bleaching_LME<-rbind(PP_Sym_res, PP_Chl_res, RE_Chl_res)
+
+##Rename columns
+Bleaching_LME<-Bleaching_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
+  
+##Organize
+Bleaching_LME<-Bleaching_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
+
+##Decimals
+Bleaching_LME<-Bleaching_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Bleaching_LME, "Tables/TableS2BC_Bleaching_PP_RE_LME.csv", row.names=FALSE)
 
 ```
 
@@ -1258,7 +1258,7 @@ write.csv(TableS5F, "Tables/TableS5F_Tissue_Challenge_Pair.csv", row.names=FALSE
 
 
 
-#### Table S6 Odds Results
+#### Table S5BD Odds Results
 ```{r}
 ##Merge results
 Tolerance_Odds<-rbind(Tol_Sym_res.odds, Tol_Chl_res.odds)
