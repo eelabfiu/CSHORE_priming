@@ -1,0 +1,1158 @@
+---
+title: "Thermal Performance of Photosynthesis and Respiration After Stress Priming"
+author: "Serena Hackerott and Harmony Martell"
+date: "08/18/2025"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("Rmisc")) install.packages("Rmisc")
+if (!require("lme4")) install.packages("lme4")
+if (!require("tidyr")) install.packages("tidyr")
+if (!require("ggpubr")) install.packages("ggpubr")
+if (!require("emmeans")) install.packages("emmeans")
+if (!require("car")) install.packages("car")
+if (!require("DHARMa")) install.packages("DHARMa")
+if (!require("lmerTest")) install.packages("lmerTest")
+if (!require("effectsize")) install.packages("effectsize")
+
+##Load Packages
+library(ggplot2) #Required for ggplots
+library(cowplot) #Required for plotting panel figures
+library(Rmisc) #Required for SummarySE function
+library(lme4) #Required for mixed effects modeling
+library(tidyr) #Required for data organization
+library(ggpubr) #Required for adding p value brackets of comparisons to plots
+library(emmeans) #Required for pairwise comparisons 
+library(car) #Required for Anova on glm
+library(DHARMa) #Required to check residuals of mixed effects models
+library(lmerTest) #Required for p values for lmer models
+library(effectsize) #Required for eta_squared effect sizes
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Sample Data and Metadata
+
+### Load and Organize Data
+```{r}
+##Load Data
+TPC_Resp<-read.csv("Data/TPC_CurveFits_Respiration.csv", header=TRUE)
+TPC_Phot<-read.csv("Data/TPC_CurveFits_gPhotosynthesis.csv", header=TRUE)
+
+##Set factor variables
+names(TPC_Resp)
+names(TPC_Phot)
+
+TPC_Resp$Treatment<-factor(TPC_Resp$Treatment, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+TPC_Resp$TreatCode<-factor(TPC_Resp$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+TPC_Resp$GenoCode<-ifelse(TPC_Resp$GenoCode=="B", "Blue", ifelse(TPC_Resp$GenoCode=="G", "Green", ifelse(TPC_Resp$GenoCode=="Y", "Yellow", NA)))
+TPC_Resp$GenoCode<-factor(TPC_Resp$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+TPC_Resp$Genotype<-factor(TPC_Resp$Genotype, levels=c("AC032", "AC062", "AC112"))
+
+TPC_Phot$Treatment<-factor(TPC_Phot$Treatment, levels=c("Ambient", "Temperature", "Nutrients", "Combined"))
+TPC_Phot$TreatCode<-factor(TPC_Phot$TreatCode, ordered=TRUE, levels=c("A", "T", "N", "C"))
+TPC_Phot$GenoCode<-ifelse(TPC_Phot$GenoCode=="B", "Blue", ifelse(TPC_Resp$GenoCode=="G", "Green", ifelse(TPC_Phot$GenoCode=="Y", "Yellow", NA)))
+TPC_Phot$GenoCode<-factor(TPC_Phot$GenoCode, ordered=TRUE, levels=c("Blue", "Green", "Yellow"))
+TPC_Phot$Genotype<-factor(TPC_Phot$Genotype, levels=c("AC032", "AC062", "AC112"))
+
+
+##Add a Sample Set Variable
+TPC_Resp$SampSet<-paste(TPC_Resp$Timepoint, TPC_Resp$Genotype, TPC_Resp$TreatCode, sep="_")
+TPC_Phot$SampSet<-paste(TPC_Phot$Timepoint, TPC_Phot$Genotype, TPC_Phot$TreatCode, sep="_")
+
+##Set Rownames
+rownames(TPC_Resp)<-TPC_Resp$replicateID
+rownames(TPC_Phot)<-TPC_Phot$replicateID
+
+##Retain Variables of Interest
+TPC_Resp<-TPC_Resp[,c("coralID", "replicateID", "TreatCode", "Treatment", "Treat_Geno", "GenoCode", "Genotype", "SampSet", "rmax", "topt", "ctmax", "e", "thermal_safety_margin", "thermal_tolerance", "breadth")]
+
+TPC_Phot<-TPC_Phot[,c("coralID", "replicateID", "TreatCode", "Treatment", "Treat_Geno", "GenoCode", "Genotype", "SampSet", "rmax", "topt", "ctmax", "eh", "thermal_safety_margin", "thermal_tolerance", "breadth")]
+
+str(TPC_Resp)
+str(TPC_Phot)
+
+```
+
+### Check for Outliers
+
+#### Respiration
+```{r}
+boxplot(TPC_Resp$rmax~TPC_Resp$SampSet)
+boxplot(TPC_Resp$topt~TPC_Resp$SampSet)
+boxplot(TPC_Resp$ctmax~TPC_Resp$SampSet)
+boxplot(TPC_Resp$e~TPC_Resp$SampSet)
+boxplot(TPC_Resp$thermal_safety_margin~TPC_Resp$SampSet)
+boxplot(TPC_Resp$thermal_tolerance~TPC_Resp$SampSet)
+boxplot(TPC_Resp$breadth~TPC_Resp$SampSet)
+
+```
+
+
+#### Photosynthesis
+```{r}
+boxplot(TPC_Phot$rmax~TPC_Phot$SampSet)
+boxplot(TPC_Phot$topt~TPC_Phot$SampSet)
+boxplot(TPC_Phot$ctmax~TPC_Phot$SampSet)
+boxplot(TPC_Phot$e~TPC_Phot$SampSet)
+boxplot(TPC_Phot$thermal_safety_margin~TPC_Phot$SampSet)
+boxplot(TPC_Phot$thermal_tolerance~TPC_Phot$SampSet)
+boxplot(TPC_Phot$breadth~TPC_Phot$SampSet)
+
+```
+
+
+# Respiration
+
+### R Max
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$rmax)
+shapiro.test(TPC_Resp$rmax)
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_rmax_lme<-lmer(rmax~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_rmax_lme_res <- simulateResiduals(fittedModel = TPC_R_rmax_lme, plot = F)
+plot(TPC_R_rmax_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_R_rmax_lme)
+anova(TPC_R_rmax_lme)
+eta_squared(TPC_R_rmax_lme)
+
+##Save p-values
+TPC_R_rmax_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_rmax_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_rmax_res<-data.frame(summary(TPC_R_rmax_lme)$coefficients)
+TPC_R_rmax_res$Predictor<-rownames(TPC_R_rmax_res)
+TPC_R_rmax_res$Process<-"Respiration"
+TPC_R_rmax_res$Response<-"Rmax"
+TPC_R_rmax_res$Timepoint<-"TPC"
+
+TPC_R_rmax_res.trt<-data.frame(anova(TPC_R_rmax_lme))
+TPC_R_rmax_res.trt$Eta2_partial<-eta_squared(TPC_R_rmax_lme)$Eta2_partial
+TPC_R_rmax_res.trt$Predictor<-rownames(TPC_R_rmax_res.trt)
+TPC_R_rmax_res.trt$Process<-"Respiration"
+TPC_R_rmax_res.trt$Response<-"Rmax"
+TPC_R_rmax_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_rmax_Treat<-summarySE(TPC_Resp, measurevar="rmax", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_rmax_Treat.plot<-ggplot(TPC_R_rmax_Treat, aes(x=Treatment, y=rmax, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=rmax-se, ymax=rmax+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration R Max")+
+  ylim(0,8)+
+  stat_pvalue_manual(data=TPC_R_rmax_lme.p,  y.position=6, step.increase=0.3,  label="p"); TPC_R_rmax_Treat.plot
+```
+
+Respiration Rmax is higher in Combined priming treatment
+
+
+### T Opt
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$topt)
+shapiro.test(TPC_Resp$topt)
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_topt_lme<-lmer(topt~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_topt_lme_res <- simulateResiduals(fittedModel = TPC_R_topt_lme, plot = F)
+plot(TPC_R_topt_lme_res, quantreg=F)
+#May need to consider transformation 
+
+##Model results
+summary(TPC_R_topt_lme)
+anova(TPC_R_topt_lme)
+eta_squared(TPC_R_topt_lme)
+
+##Save p-values
+TPC_R_topt_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_topt_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_topt_res<-data.frame(summary(TPC_R_topt_lme)$coefficients)
+TPC_R_topt_res$Predictor<-rownames(TPC_R_topt_res)
+TPC_R_topt_res$Process<-"Respiration"
+TPC_R_topt_res$Response<-"Topt"
+TPC_R_topt_res$Timepoint<-"TPC"
+
+TPC_R_topt_res.trt<-data.frame(anova(TPC_R_topt_lme))
+TPC_R_topt_res.trt$Eta2_partial<-eta_squared(TPC_R_topt_lme)$Eta2_partial
+TPC_R_topt_res.trt$Predictor<-rownames(TPC_R_topt_res.trt)
+TPC_R_topt_res.trt$Process<-"Respiration"
+TPC_R_topt_res.trt$Response<-"Topt"
+TPC_R_topt_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_topt_Treat<-summarySE(TPC_Resp, measurevar="topt", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_topt_Treat.plot<-ggplot(TPC_R_topt_Treat, aes(x=Treatment, y=topt, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=topt-se, ymax=topt+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration T Opt")+
+  ylim(30,38); TPC_R_topt_Treat.plot
+```
+
+No significant change in TOpt in Primed treatments, but consider transformations or GLMs
+
+
+### CT Max
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$ctmax)
+shapiro.test(TPC_Resp$ctmax)
+#Not normal
+
+hist(log(TPC_Resp$ctmax+1))
+shapiro.test(log(TPC_Resp$ctmax+1))
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_ctmax_lme<-lmer(ctmax~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_ctmax_lme_res <- simulateResiduals(fittedModel = TPC_R_ctmax_lme, plot = F)
+plot(TPC_R_ctmax_lme_res, quantreg=F)
+#May need to consider transformation 
+
+##Model results
+summary(TPC_R_ctmax_lme)
+anova(TPC_R_ctmax_lme)
+eta_squared(TPC_R_ctmax_lme)
+
+##Save p-values
+TPC_R_ctmax_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_ctmax_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_ctmax_res<-data.frame(summary(TPC_R_ctmax_lme)$coefficients)
+TPC_R_ctmax_res$Predictor<-rownames(TPC_R_ctmax_res)
+TPC_R_ctmax_res$Process<-"Respiration"
+TPC_R_ctmax_res$Response<-"CTmax"
+TPC_R_ctmax_res$Timepoint<-"TPC"
+
+TPC_R_ctmax_res.trt<-data.frame(anova(TPC_R_ctmax_lme))
+TPC_R_ctmax_res.trt$Eta2_partial<-eta_squared(TPC_R_ctmax_lme)$Eta2_partial
+TPC_R_ctmax_res.trt$Predictor<-rownames(TPC_R_ctmax_res.trt)
+TPC_R_ctmax_res.trt$Process<-"Respiration"
+TPC_R_ctmax_res.trt$Response<-"CTmax"
+TPC_R_ctmax_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_ctmax_Treat<-summarySE(TPC_Resp, measurevar="ctmax", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_ctmax_Treat.plot<-ggplot(TPC_R_ctmax_Treat, aes(x=Treatment, y=ctmax, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=ctmax-se, ymax=ctmax+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration CT Max")+
+  ylim(36,44); TPC_R_ctmax_Treat.plot
+```
+
+No significant change in CTmax in Primed treatments, but consider transformations or GLMs
+
+
+### E
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$e)
+shapiro.test(TPC_Resp$e)
+#Not normal
+
+##Check normality
+hist(log(TPC_Resp$e+1))
+shapiro.test(log(TPC_Resp$e+1))
+#Improved
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_e_lme<-lmer(e~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_e_lme_res <- simulateResiduals(fittedModel = TPC_R_e_lme, plot = F)
+plot(TPC_R_e_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_R_e_lme)
+anova(TPC_R_e_lme)
+eta_squared(TPC_R_e_lme)
+
+##Save p-values
+TPC_R_e_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_e_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_e_res<-data.frame(summary(TPC_R_e_lme)$coefficients)
+TPC_R_e_res$Predictor<-rownames(TPC_R_e_res)
+TPC_R_e_res$Process<-"Respiration"
+TPC_R_e_res$Response<-"E"
+TPC_R_e_res$Timepoint<-"TPC"
+
+TPC_R_e_res.trt<-data.frame(anova(TPC_R_e_lme))
+TPC_R_e_res.trt$Eta2_partial<-eta_squared(TPC_R_e_lme)$Eta2_partial
+TPC_R_e_res.trt$Predictor<-rownames(TPC_R_e_res.trt)
+TPC_R_e_res.trt$Process<-"Respiration"
+TPC_R_e_res.trt$Response<-"E"
+TPC_R_e_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_e_Treat<-summarySE(TPC_Resp, measurevar="e", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_e_Treat.plot<-ggplot(TPC_R_e_Treat, aes(x=Treatment, y=e, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=e-se, ymax=e+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration E")+
+  ylim(0,4); TPC_R_e_Treat.plot
+```
+
+No significant change in E in Primed treatments
+
+
+### Thermal Safety Margin
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$thermal_safety_margin)
+shapiro.test(TPC_Resp$thermal_safety_margin)
+#Not normal
+
+hist(log(TPC_Resp$thermal_safety_margin+1))
+shapiro.test(log(TPC_Resp$thermal_safety_margin+1))
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_tsm_lme<-lmer(thermal_safety_margin~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_tsm_lme_res <- simulateResiduals(fittedModel = TPC_R_tsm_lme, plot = F)
+plot(TPC_R_tsm_lme_res, quantreg=F)
+#May need to consider transformation 
+
+##Model results
+summary(TPC_R_tsm_lme)
+anova(TPC_R_tsm_lme)
+eta_squared(TPC_R_tsm_lme)
+
+##Save p-values
+TPC_R_tsm_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_tsm_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_tsm_res<-data.frame(summary(TPC_R_tsm_lme)$coefficients)
+TPC_R_tsm_res$Predictor<-rownames(TPC_R_tsm_res)
+TPC_R_tsm_res$Process<-"Respiration"
+TPC_R_tsm_res$Response<-"Thermal Safety Margin"
+TPC_R_tsm_res$Timepoint<-"TPC"
+
+TPC_R_tsm_res.trt<-data.frame(anova(TPC_R_tsm_lme))
+TPC_R_tsm_res.trt$Eta2_partial<-eta_squared(TPC_R_tsm_lme)$Eta2_partial
+TPC_R_tsm_res.trt$Predictor<-rownames(TPC_R_tsm_res.trt)
+TPC_R_tsm_res.trt$Process<-"Respiration"
+TPC_R_tsm_res.trt$Response<-"Thermal Safety Margin"
+TPC_R_tsm_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_tsm_Treat<-summarySE(TPC_Resp, measurevar="thermal_safety_margin", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_tsm_Treat.plot<-ggplot(TPC_R_tsm_Treat, aes(x=Treatment, y=thermal_safety_margin, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=thermal_safety_margin-se, ymax=thermal_safety_margin+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration Thermal Margin")+
+  ylim(0,8); TPC_R_tsm_Treat.plot
+```
+
+No significant change in Thermal Safety Margin in Primed treatments, but consider transformations or GLMs
+
+
+### Thermal Tolerance
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$thermal_tolerance)
+shapiro.test(TPC_Resp$thermal_tolerance)
+#Nearly normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_tol_lme<-lmer(thermal_tolerance~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_tol_lme_res <- simulateResiduals(fittedModel = TPC_R_tol_lme, plot = F)
+plot(TPC_R_tol_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_R_tol_lme)
+anova(TPC_R_tol_lme)
+eta_squared(TPC_R_tol_lme)
+
+##Save p-values
+TPC_R_tol_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_tol_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_tol_res<-data.frame(summary(TPC_R_tol_lme)$coefficients)
+TPC_R_tol_res$Predictor<-rownames(TPC_R_tol_res)
+TPC_R_tol_res$Process<-"Respiration"
+TPC_R_tol_res$Response<-"Thermal Tolerance"
+TPC_R_tol_res$Timepoint<-"TPC"
+
+TPC_R_tol_res.trt<-data.frame(anova(TPC_R_tol_lme))
+TPC_R_tol_res.trt$Eta2_partial<-eta_squared(TPC_R_tol_lme)$Eta2_partial
+TPC_R_tol_res.trt$Predictor<-rownames(TPC_R_tol_res.trt)
+TPC_R_tol_res.trt$Process<-"Respiration"
+TPC_R_tol_res.trt$Response<-"Thermal Tolerance"
+TPC_R_tol_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_tol_Treat<-summarySE(TPC_Resp, measurevar="thermal_tolerance", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_tol_Treat.plot<-ggplot(TPC_R_tol_Treat, aes(x=Treatment, y=thermal_tolerance, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=thermal_tolerance-se, ymax=thermal_tolerance+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration Tolerance")+
+  ylim(0,30); TPC_R_tol_Treat.plot
+```
+
+No significant change in Tolerance in Primed treatments
+
+
+### Breadth
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Resp$breadth)
+shapiro.test(TPC_Resp$breadth)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_R_breadth_lme<-lmer(breadth~Treatment+ (1|Genotype), data=TPC_Resp)
+
+##Check residuals
+TPC_R_breadth_lme_res <- simulateResiduals(fittedModel = TPC_R_breadth_lme, plot = F)
+plot(TPC_R_breadth_lme_res, quantreg=F)
+#Residuals ok
+
+##Model results
+summary(TPC_R_breadth_lme)
+anova(TPC_R_breadth_lme)
+eta_squared(TPC_R_breadth_lme)
+
+##Save p-values
+TPC_R_breadth_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Resp$Treatment)[-1], p=round(summary(TPC_R_breadth_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_R_breadth_res<-data.frame(summary(TPC_R_breadth_lme)$coefficients)
+TPC_R_breadth_res$Predictor<-rownames(TPC_R_breadth_res)
+TPC_R_breadth_res$Process<-"Respiration"
+TPC_R_breadth_res$Response<-"Breadth"
+TPC_R_breadth_res$Timepoint<-"TPC"
+
+TPC_R_breadth_res.trt<-data.frame(anova(TPC_R_breadth_lme))
+TPC_R_breadth_res.trt$Eta2_partial<-eta_squared(TPC_R_breadth_lme)$Eta2_partial
+TPC_R_breadth_res.trt$Predictor<-rownames(TPC_R_breadth_res.trt)
+TPC_R_breadth_res.trt$Process<-"Respiration"
+TPC_R_breadth_res.trt$Response<-"Breadth"
+TPC_R_breadth_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_R_breadth_Treat<-summarySE(TPC_Resp, measurevar="breadth", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_R_breadth_Treat.plot<-ggplot(TPC_R_breadth_Treat, aes(x=Treatment, y=breadth, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=breadth-se, ymax=breadth+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Respiration Breadth")+
+  ylim(0,8); TPC_R_breadth_Treat.plot
+```
+
+No significant change in Breadth in Primed treatments
+
+
+# Photosynthesis
+
+### R Max
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$rmax)
+shapiro.test(TPC_Phot$rmax)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_rmax_lme<-lmer(rmax~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_rmax_lme_res <- simulateResiduals(fittedModel = TPC_P_rmax_lme, plot = F)
+plot(TPC_P_rmax_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_P_rmax_lme)
+anova(TPC_P_rmax_lme)
+eta_squared(TPC_P_rmax_lme)
+
+##Save p-values
+TPC_P_rmax_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_rmax_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_rmax_res<-data.frame(summary(TPC_P_rmax_lme)$coefficients)
+TPC_P_rmax_res$Predictor<-rownames(TPC_P_rmax_res)
+TPC_P_rmax_res$Process<-"Photosynthesis"
+TPC_P_rmax_res$Response<-"Rmax"
+TPC_P_rmax_res$Timepoint<-"TPC"
+
+TPC_P_rmax_res.trt<-data.frame(anova(TPC_P_rmax_lme))
+TPC_P_rmax_res.trt$Eta2_partial<-eta_squared(TPC_P_rmax_lme)$Eta2_partial
+TPC_P_rmax_res.trt$Predictor<-rownames(TPC_P_rmax_res.trt)
+TPC_P_rmax_res.trt$Process<-"Photosynthesis"
+TPC_P_rmax_res.trt$Response<-"Rmax"
+TPC_P_rmax_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_rmax_Treat<-summarySE(TPC_Phot, measurevar="rmax", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_rmax_Treat.plot<-ggplot(TPC_P_rmax_Treat, aes(x=Treatment, y=rmax, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=rmax-se, ymax=rmax+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis R Max")+
+  ylim(0,20)+
+  stat_pvalue_manual(data=TPC_P_rmax_lme.p,  y.position=13, step.increase=0.3,  label="p"); TPC_P_rmax_Treat.plot
+```
+
+Increase in R max in primed treatments exposed to elevated nutrients
+
+
+### T Opt
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$topt)
+shapiro.test(TPC_Phot$topt)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_topt_lme<-lmer(topt~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_topt_lme_res <- simulateResiduals(fittedModel = TPC_P_topt_lme, plot = F)
+plot(TPC_P_topt_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_P_topt_lme)
+anova(TPC_P_topt_lme)
+eta_squared(TPC_P_topt_lme)
+
+##Save p-values
+TPC_P_topt_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_topt_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_topt_res<-data.frame(summary(TPC_P_topt_lme)$coefficients)
+TPC_P_topt_res$Predictor<-rownames(TPC_P_topt_res)
+TPC_P_topt_res$Process<-"Photosynthesis"
+TPC_P_topt_res$Response<-"Topt"
+TPC_P_topt_res$Timepoint<-"TPC"
+
+TPC_P_topt_res.trt<-data.frame(anova(TPC_P_topt_lme))
+TPC_P_topt_res.trt$Eta2_partial<-eta_squared(TPC_P_topt_lme)$Eta2_partial
+TPC_P_topt_res.trt$Predictor<-rownames(TPC_P_topt_res.trt)
+TPC_P_topt_res.trt$Process<-"Photosynthesis"
+TPC_P_topt_res.trt$Response<-"Topt"
+TPC_P_topt_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_topt_Treat<-summarySE(TPC_Phot, measurevar="topt", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_topt_Treat.plot<-ggplot(TPC_P_topt_Treat, aes(x=Treatment, y=topt, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=topt-se, ymax=topt+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis T Opt")+
+  ylim(26,34); TPC_P_topt_Treat.plot
+```
+
+No significant change in TOpt in Primed treatments
+
+
+### CT Max
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$ctmax)
+shapiro.test(TPC_Phot$ctmax)
+#Nearly normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_ctmax_lme<-lmer(ctmax~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_ctmax_lme_res <- simulateResiduals(fittedModel = TPC_P_ctmax_lme, plot = F)
+plot(TPC_P_ctmax_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_P_ctmax_lme)
+anova(TPC_P_ctmax_lme)
+eta_squared(TPC_P_ctmax_lme)
+
+##Save p-values
+TPC_P_ctmax_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_ctmax_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_ctmax_res<-data.frame(summary(TPC_P_ctmax_lme)$coefficients)
+TPC_P_ctmax_res$Predictor<-rownames(TPC_P_ctmax_res)
+TPC_P_ctmax_res$Process<-"Photosynthesis"
+TPC_P_ctmax_res$Response<-"CTmax"
+TPC_P_ctmax_res$Timepoint<-"TPC"
+
+TPC_P_ctmax_res.trt<-data.frame(anova(TPC_P_ctmax_lme))
+TPC_P_ctmax_res.trt$Eta2_partial<-eta_squared(TPC_P_ctmax_lme)$Eta2_partial
+TPC_P_ctmax_res.trt$Predictor<-rownames(TPC_P_ctmax_res.trt)
+TPC_P_ctmax_res.trt$Process<-"Photosynthesis"
+TPC_P_ctmax_res.trt$Response<-"CTmax"
+TPC_P_ctmax_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_ctmax_Treat<-summarySE(TPC_Phot, measurevar="ctmax", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_ctmax_Treat.plot<-ggplot(TPC_P_ctmax_Treat, aes(x=Treatment, y=ctmax, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=ctmax-se, ymax=ctmax+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis CT Max")+
+  ylim(36,44); TPC_P_ctmax_Treat.plot
+```
+
+No significant change in CTmax in Primed treatments
+
+
+### EH
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$eh)
+shapiro.test(TPC_Phot$eh)
+#Not normal
+
+##Check normality
+hist(log(TPC_Phot$eh+1))
+shapiro.test(log(TPC_Phot$eh+1))
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_eh_lme<-lmer(eh~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_eh_lme_res <- simulateResiduals(fittedModel = TPC_P_eh_lme, plot = F)
+plot(TPC_P_eh_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_P_eh_lme)
+anova(TPC_P_eh_lme)
+eta_squared(TPC_P_eh_lme)
+
+##Save p-values
+TPC_P_eh_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_eh_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_eh_res<-data.frame(summary(TPC_P_eh_lme)$coefficients)
+TPC_P_eh_res$Predictor<-rownames(TPC_P_eh_res)
+TPC_P_eh_res$Process<-"Photosynthesis"
+TPC_P_eh_res$Response<-"EH"
+TPC_P_eh_res$Timepoint<-"TPC"
+
+TPC_P_eh_res.trt<-data.frame(anova(TPC_P_eh_lme))
+TPC_P_eh_res.trt$Eta2_partial<-eta_squared(TPC_P_eh_lme)$Eta2_partial
+TPC_P_eh_res.trt$Predictor<-rownames(TPC_P_eh_res.trt)
+TPC_P_eh_res.trt$Process<-"Photosynthesis"
+TPC_P_eh_res.trt$Response<-"EH"
+TPC_P_eh_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_eh_Treat<-summarySE(TPC_Phot, measurevar="eh", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_eh_Treat.plot<-ggplot(TPC_P_eh_Treat, aes(x=Treatment, y=eh, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=eh-se, ymax=eh+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis EH")+
+  ylim(0,4.5)+
+  stat_pvalue_manual(data=TPC_P_eh_lme.p,  y.position=3.5, step.increase=0.2,  label="p"); TPC_P_eh_Treat.plot
+```
+
+Drop in EH in treatments pre-exposed to elevated temperature
+
+
+### Thermal Safety Margin
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$thermal_safety_margin)
+shapiro.test(TPC_Phot$thermal_safety_margin)
+#Not normal
+
+hist(log(TPC_Phot$thermal_safety_margin+1))
+shapiro.test(log(TPC_Phot$thermal_safety_margin+1))
+#Not normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_tsm_lme<-lmer(thermal_safety_margin~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_tsm_lme_res <- simulateResiduals(fittedModel = TPC_P_tsm_lme, plot = F)
+plot(TPC_P_tsm_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_P_tsm_lme)
+anova(TPC_P_tsm_lme)
+eta_squared(TPC_P_tsm_lme)
+
+##Save p-values
+TPC_P_tsm_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_tsm_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_tsm_res<-data.frame(summary(TPC_P_tsm_lme)$coefficients)
+TPC_P_tsm_res$Predictor<-rownames(TPC_P_tsm_res)
+TPC_P_tsm_res$Process<-"Photosynthesis"
+TPC_P_tsm_res$Response<-"Thermal Safety Margin"
+TPC_P_tsm_res$Timepoint<-"TPC"
+
+TPC_P_tsm_res.trt<-data.frame(anova(TPC_P_tsm_lme))
+TPC_P_tsm_res.trt$Eta2_partial<-eta_squared(TPC_P_tsm_lme)$Eta2_partial
+TPC_P_tsm_res.trt$Predictor<-rownames(TPC_P_tsm_res.trt)
+TPC_P_tsm_res.trt$Process<-"Photosynthesis"
+TPC_P_tsm_res.trt$Response<-"Thermal Safety Margin"
+TPC_P_tsm_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_tsm_Treat<-summarySE(TPC_Phot, measurevar="thermal_safety_margin", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_tsm_Treat.plot<-ggplot(TPC_P_tsm_Treat, aes(x=Treatment, y=thermal_safety_margin, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=thermal_safety_margin-se, ymax=thermal_safety_margin+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis Thermal Margin")+
+  ylim(2,10); TPC_P_tsm_Treat.plot
+```
+
+No significant change in Thermal Safety Margin in Primed treatments
+
+
+### Thermal Tolerance
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$thermal_tolerance)
+shapiro.test(TPC_Phot$thermal_tolerance)
+#Nearly normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_tol_lme<-lmer(thermal_tolerance~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_tol_lme_res <- simulateResiduals(fittedModel = TPC_P_tol_lme, plot = F)
+plot(TPC_P_tol_lme_res, quantreg=F)
+#Residuals ok without transformation 
+
+##Model results
+summary(TPC_P_tol_lme)
+anova(TPC_P_tol_lme)
+eta_squared(TPC_P_tol_lme)
+
+##Save p-values
+TPC_P_tol_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_tol_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_tol_res<-data.frame(summary(TPC_P_tol_lme)$coefficients)
+TPC_P_tol_res$Predictor<-rownames(TPC_P_tol_res)
+TPC_P_tol_res$Process<-"Photosynthesis"
+TPC_P_tol_res$Response<-"Thermal Tolerance"
+TPC_P_tol_res$Timepoint<-"TPC"
+
+TPC_P_tol_res.trt<-data.frame(anova(TPC_P_tol_lme))
+TPC_P_tol_res.trt$Eta2_partial<-eta_squared(TPC_P_tol_lme)$Eta2_partial
+TPC_P_tol_res.trt$Predictor<-rownames(TPC_P_tol_res.trt)
+TPC_P_tol_res.trt$Process<-"Photosynthesis"
+TPC_P_tol_res.trt$Response<-"Thermal Tolerance"
+TPC_P_tol_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_tol_Treat<-summarySE(TPC_Phot, measurevar="thermal_tolerance", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_tol_Treat.plot<-ggplot(TPC_P_tol_Treat, aes(x=Treatment, y=thermal_tolerance, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=thermal_tolerance-se, ymax=thermal_tolerance+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis Tolerance")+
+  ylim(20,50)+
+  stat_pvalue_manual(data=TPC_P_tol_lme.p,  y.position=45, step.increase=0.13,  label="p"); TPC_P_tol_Treat.plot
+```
+
+Drop in Tolerance in Nutrients treatment
+
+
+### Breadth
+
+#### Model
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(TPC_Phot$breadth)
+shapiro.test(TPC_Phot$breadth)
+#Normal
+
+##Model as a function of Priming Treatment, with Genotype as a Random effect
+TPC_P_breadth_lme<-lmer(breadth~Treatment+ (1|Genotype), data=TPC_Phot)
+
+##Check residuals
+TPC_P_breadth_lme_res <- simulateResiduals(fittedModel = TPC_P_breadth_lme, plot = F)
+plot(TPC_P_breadth_lme_res, quantreg=F)
+#Residuals ok
+
+##Model results
+summary(TPC_P_breadth_lme)
+anova(TPC_P_breadth_lme)
+eta_squared(TPC_P_breadth_lme)
+
+##Save p-values
+TPC_P_breadth_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(TPC_Phot$Treatment)[-1], p=round(summary(TPC_P_breadth_lme)$coefficients[18:20], 3))
+
+##Save results
+TPC_P_breadth_res<-data.frame(summary(TPC_P_breadth_lme)$coefficients)
+TPC_P_breadth_res$Predictor<-rownames(TPC_P_breadth_res)
+TPC_P_breadth_res$Process<-"Photosynthesis"
+TPC_P_breadth_res$Response<-"Breadth"
+TPC_P_breadth_res$Timepoint<-"TPC"
+
+TPC_P_breadth_res.trt<-data.frame(anova(TPC_P_breadth_lme))
+TPC_P_breadth_res.trt$Eta2_partial<-eta_squared(TPC_P_breadth_lme)$Eta2_partial
+TPC_P_breadth_res.trt$Predictor<-rownames(TPC_P_breadth_res.trt)
+TPC_P_breadth_res.trt$Process<-"Photosynthesis"
+TPC_P_breadth_res.trt$Response<-"Breadth"
+TPC_P_breadth_res.trt$Timepoint<-"TPC"
+
+```
+
+
+#### Plot
+```{r}
+##Summary statistics by Treatment
+TPC_P_breadth_Treat<-summarySE(TPC_Phot, measurevar="breadth", groupvars=c("Treatment"), na.rm=TRUE)
+
+##Plot Average Symbiont Density across Treatments
+TPC_P_breadth_Treat.plot<-ggplot(TPC_P_breadth_Treat, aes(x=Treatment, y=breadth, colour=Treatment)) + 
+  scale_colour_manual(values=Treat.colors.o[-2])+
+  geom_errorbar(aes(ymin=breadth-se, ymax=breadth+se), width=cap.sz, linewidth=bar.sz) +
+  geom_point(size=point.sz)+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"))+
+  labs(x="Priming Treatment",
+        y="Photosynthesis Breadth")+
+  ylim(0,8); TPC_P_breadth_Treat.plot
+```
+
+No significant change in Breadth in Primed treatments
+
+
+# Preliminary Figures
+
+### TPC Parameters
+```{r}
+##Prepare for Panel
+TPC_R_rmax_Treat.plot<- TPC_R_rmax_Treat.plot + theme(legend.position="none")
+TPC_R_topt_Treat.plot<- TPC_R_topt_Treat.plot + theme(legend.position="none")
+TPC_R_ctmax_Treat.plot<- TPC_R_ctmax_Treat.plot + theme(legend.position="none")
+TPC_R_e_Treat.plot<- TPC_R_e_Treat.plot + theme(legend.position="none")
+TPC_R_tsm_Treat.plot<- TPC_R_tsm_Treat.plot + theme(legend.position="none")
+TPC_R_tol_Treat.plot<- TPC_R_tol_Treat.plot + theme(legend.position="none")
+TPC_R_breadth_Treat.plot<- TPC_R_breadth_Treat.plot + theme(legend.position="none")
+
+TPC_P_rmax_Treat.plot<- TPC_P_rmax_Treat.plot + theme(legend.position="none")
+TPC_P_topt_Treat.plot<- TPC_P_topt_Treat.plot + theme(legend.position="none")
+TPC_P_ctmax_Treat.plot<- TPC_P_ctmax_Treat.plot + theme(legend.position="none")
+TPC_P_eh_Treat.plot<- TPC_P_eh_Treat.plot + theme(legend.position="none")
+TPC_P_tsm_Treat.plot<- TPC_P_tsm_Treat.plot + theme(legend.position="none")
+TPC_P_tol_Treat.plot<- TPC_P_tol_Treat.plot + theme(legend.position="none")
+TPC_P_breadth_Treat.plot<- TPC_P_breadth_Treat.plot + theme(legend.position="none")
+
+##Create Panels
+TPC_fig<-plot_grid(TPC_R_rmax_Treat.plot, TPC_R_topt_Treat.plot, TPC_R_ctmax_Treat.plot,
+                   TPC_R_e_Treat.plot, TPC_R_tsm_Treat.plot, 
+                   TPC_R_tol_Treat.plot, TPC_R_breadth_Treat.plot,
+                   TPC_P_rmax_Treat.plot, TPC_P_topt_Treat.plot, TPC_P_ctmax_Treat.plot,
+                   TPC_P_eh_Treat.plot, TPC_P_tsm_Treat.plot, 
+                   TPC_P_tol_Treat.plot, TPC_P_breadth_Treat.plot,
+                               rel_widths=1, rel_heights=1, 
+                               ncol=7, nrow=2, byrow=T, 
+                               label_size=panel.lab.sz, align="h")
+
+##Save Figure
+ggsave(filename="Figures/03_Metabolism/TPC_Parameters.png", plot=TPC_fig, dpi=300, width=30, height=8, units="in")
+```
+
