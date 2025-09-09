@@ -182,7 +182,7 @@ sdat0 <- meta %>%
 sdat_Chal <- sdat0[sdat0$Phase == "Challenge",] %>%
   dplyr::select(Timepoint, Genotype, Treatment, ChalTreat, ID) %>%
   filter(Treatment %in% c("Temperature","Ambient","Naive")) %>%
-  mutate(group = Treatment,
+  dplyr::mutate(group = Treatment,
          group = gsub("Temperature", "Primed", group),
          group = gsub("Ambient", "Control", group),
          group = factor(group)) %>%
@@ -201,7 +201,7 @@ save(sdat0, sdat_Chal, countMatrix_Chal, counts,
 # Create full DESeqDataSet
 dds <- DESeqDataSetFromMatrix(countData = countMatrix_Chal,
                               colData = sdat_Chal,
-                              design = ~ Genotype + group + Timepoint + group:Timepoint)
+                              design = ~ Genotype + group * Timepoint)
 ### Remove genes counted zero times
 dds <- dds[ rowSums(counts(dds)) > 0, ]
 
@@ -257,6 +257,8 @@ dev.off()
 # Filter weakly expressed genes 
 keep <- rowSums(counts(dds) >= 10) >= 3
 dds_filtered <- dds[keep, ]
+dds_filtered$Timepoint <- relevel(factor(dds_filtered$Timepoint), "C1")
+dds_filtered$group <- relevel(factor(dds_filtered$group), "Control")
 
 dds2 <- estimateSizeFactors(dds_filtered)
 normalized_counts <- counts(dds2, normalized=TRUE)
@@ -278,64 +280,63 @@ resultsNames(dsr)
 ## Extract all treatment contrasts combinations considering interactions
 
 ```{r extract results for treatment contrasts}
-
 coef_names <- resultsNames(dsr)
 
-# ?????? 1. Helper to pull out the exact names of the main + interaction terms
+# --- helper: pull main + (if needed) interaction coefficients for a level/timepoint
 get_coefs <- function(level, timepoint) {
-  # main effect (difference at C1)
+  # main effect: group_<Level>_vs_Control
   main_coef <- paste0("group_", level, "_vs_Control")
-  if (! main_coef %in% coef_names) {
+  if (!main_coef %in% coef_names) {
     stop("Could not find main term: ", main_coef)
   }
-  if (timepoint == "C1") {
-    return(main_coef)
-  }
-  # interaction term for C2???C6
-  int_coef <- paste0("Timepoint", timepoint, ".group", level)
-  if (! int_coef %in% coef_names) {
+  # C1 uses only the main effect
+  if (timepoint == "C1") return(main_coef)
+
+  # interaction: group<Level>.TimepointCk  (e.g., groupNaive.TimepointC2)
+  int_coef <- paste0("group", level, ".Timepoint", timepoint)
+  if (!int_coef %in% coef_names) {
     stop("Could not find interaction term: ", int_coef)
   }
   c(main_coef, int_coef)
 }
 
-# Function to pull each contrast
+# --- run one contrast and tidy
 get_contrast <- function(dds, level, comparator, timepoint) {
   coefs1 <- get_coefs(level, timepoint)
-  
-  # for ???vs Control??? we subtract nothing; for ???Primed vs Naive??? we subtract Naive
+
   if (comparator == "Control") {
-    contrast_list <- list(coefs1, character(0))
+    # within-timepoint treatment vs Control
+    res <- if (length(coefs1) == 1L) {
+      results(dds, name = coefs1)                       # e.g., C1: group_<level>_vs_Control
+    } else {
+      results(dds, contrast = list(coefs1))             # e.g., Ck: main + interaction
+    }
   } else {
-    coefs2        <- get_coefs(comparator, timepoint)
-    contrast_list <- list(coefs1, coefs2)
+    # treatment A vs treatment B within timepoint (difference of effects)
+    coefs2 <- get_coefs(comparator, timepoint)
+    res <- results(dds, contrast = list(coefs1, coefs2))
   }
-  
-  # pull results, tidy up
-  res <- results(dds, contrast = contrast_list)
+
   as.data.frame(res) %>%
-    rownames_to_column("gene") %>%
-    mutate(
-      level      = level,
-      comparator = comparator,
-      timepoint  = timepoint
-    )
+    tibble::rownames_to_column("gene") %>%
+    mutate(level = level, comparator = comparator, timepoint = timepoint)
 }
 
-# Build a grid of the 18 contrasts
+# --- grid of contrasts you want
 timepoints <- paste0("C", 1:6)
+
 contrast_grid <- bind_rows(
-  expand.grid(level      = c("Naive","Primed"),
+  expand.grid(level = c("Naive","Primed"),
               comparator = "Control",
-              timepoint  = timepoints,
+              timepoint = timepoints,
               stringsAsFactors = FALSE),
-  expand.grid(level      = "Primed",
+  expand.grid(level = "Primed",
               comparator = "Naive",
-              timepoint  = timepoints,
+              timepoint = timepoints,
               stringsAsFactors = FALSE)
 )
 
-# Map over them and bind into one big results table
+# --- run all contrasts
 DE_results <- pmap_dfr(
   list(level      = contrast_grid$level,
        comparator = contrast_grid$comparator,
@@ -344,6 +345,7 @@ DE_results <- pmap_dfr(
 )
 
 head(DE_results)
+
 
 write_csv(DE_results, file = "New_analysis_JARC/output/DE_Chal_full_model.csv")
 
@@ -399,19 +401,43 @@ pub_table
 
 ## Compute correlations of Naive vs Pre-exposed responses reative to control at each timepoint  
 ```{r}
+coef_names <- resultsNames(dsr)
+
+get_coefs <- function(level, timepoint) {
+  main_coef <- paste0("group_", level, "_vs_Control")
+  stopifnot(main_coef %in% coef_names)
+
+  if (timepoint == "C1") return(main_coef)
+
+  int_coef <- paste0("group", level, ".Timepoint", timepoint)
+  stopifnot(int_coef %in% coef_names)
+
+  c(main_coef, int_coef)
+}
+
+# Contrast-of-contrasts: (Naive vs Ctrl) - (Primed vs Ctrl) within a timepoint
+contrast_naive_vs_primed <- function(dds, timepoint) {
+  add_naive  <- get_coefs("Naive",  timepoint)
+  add_primed <- get_coefs("Primed", timepoint)
+
+  res <- results(dds, contrast = list(add_naive, add_primed))
+  as.data.frame(res) %>%
+    rownames_to_column("gene") %>%
+    mutate(contrast = "Naive_vsCtrl  -  Primed_vsCtrl",
+           timepoint = timepoint)
+}
+
+# Run for all timepoints C1..C6
 timepoints <- paste0("C", 1:6)
 
-pn_results <- map_dfr(timepoints, function(tp) {
-  get_contrast(dsr,
-               level      = "Primed",
-               comparator = "Naive",
-               timepoint  = tp)
-}) %>%
-  # keep only the columns we need
-  select(gene, timepoint, log2FoldChange, pvalue, padj)
+res_NvP <- map_dfr(timepoints, ~ contrast_naive_vs_primed(dsr, .x))
+
+head(res_NvP)
+
+timepoints <- paste0("C", 1:6)
 
 # filter to significant genes of the interaction: padj < 0.05
-sig_pn <- pn_results %>% filter(!is.na(padj) & padj < 0.05)
+sig_pn <- res_NvP %>% filter(!is.na(padj) & padj < 0.05)
 
 #  Plot distribution of LFC differences across timepoints ???????????????????????????
 ggplot(sig_pn, aes(x = timepoint, y = log2FoldChange)) +
@@ -432,7 +458,7 @@ wide <- DE_results %>%
   mutate(contrast = paste(level, comparator, sep = "_vs_")) %>%
   select(gene, contrast, timepoint, log2FoldChange, padj) %>%
   # keep only the three we need
-  filter(contrast %in% c("Naive_vs_Control", "Primed_vs_Control", "Primed_vs_Naive")) %>%
+  filter(contrast %in% c("Naive_vs_Control", "Primed_vs_Control")) %>%
   # pivot wider so each gene×timepoint has columns:
   #    log2FC_Naive, padj_Naive, log2FC_Primed, padj_Primed, log2FC_Int, padj_Int
   pivot_wider(
@@ -441,25 +467,29 @@ wide <- DE_results %>%
     names_glue  = "{.value}_{contrast}"
   )
 
+wide$padj_interaction <- res_NvP$padj
+  
+
 # 2. Classify genes
 wide <- wide %>%
   mutate(class = case_when(
-    padj_Primed_vs_Naive < alpha &
+    padj_interaction < alpha &
       padj_Naive_vs_Control   < alpha &
       padj_Primed_vs_Control  < alpha
       ~ "sigDE in both, different response",
 
-    padj_Primed_vs_Naive < alpha &
+    padj_interaction < alpha &
       padj_Naive_vs_Control   < alpha
       ~ "sigDE in Naive, different response",
 
-    padj_Primed_vs_Naive < alpha &
+    padj_interaction < alpha &
       padj_Primed_vs_Control  < alpha
       ~ "sigDE in Primed, different response",
 
     TRUE ~ "NotDE"
   )) %>%
   unique()
+
 
 # Plot scatter for each timepoint
 p1 <- ggplot(wide, aes(x = log2FoldChange_Naive_vs_Control,
@@ -576,7 +606,7 @@ alpha       <- 0.05
 timepoints  <- paste0("C", 2:6)
 groups      <- c("Naive","Primed")
 
-dds <- DESeq(dds_filtered, test = "LRT", reduced = ~ Genotype + group + Timepoint)
+dds <- DESeq(dds_filtered, test = "LRT", reduced = ~ Genotype + Timepoint)
 res_int <- results(dds)
 sig_genes <- rownames(res_int)[ which(res_int$padj < 0.01) ]
 length(sig_genes)  # how many interaction???dynamic genes

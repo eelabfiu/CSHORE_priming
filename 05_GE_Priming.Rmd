@@ -263,47 +263,306 @@ Assessing DEG's across Treatments for each Priming Timepoint (PP and RE). Includ
 
 ```{r}
 ##Update Design Formula
-design(DDS_Prime) <- formula(~ Genotype + Time.Treat)
+design(DDS_Prime) <- formula(~ Genotype + Timepoint*Treatment )
+DDS_Prime$Timepoint <- relevel(factor(DDS_Prime$Timepoint), "PP")
+DDS_Prime$Treatment <- relevel(factor(DDS_Prime$Treatment), "Ambient")
 
 ##Run DESeq
-DES_Prime<-DESeq(DDS_Prime, betaPrior=TRUE)
+DES_Prime<-DESeq(DDS_Prime)
+resultsNames(DES_Prime)
 
+```
+
+```{r}
+
+## Wrapper to extract results for all contrasts 
+
+# -- Helper to uniquely match a coef name from resultsNames() --
+.find_coef <- function(nn, pattern) {
+  hits <- grep(pattern, nn, value = TRUE)
+  if (length(hits) != 1L) {
+    stop(sprintf("Could not uniquely match '%s'. Found: %s",
+                 pattern, paste(hits, collapse = ", ")))
+  }
+  hits
+}
+
+# -- Core: run a comparison and attach shrunken LFC correctly --
+.results_with_shrink <- function(dds, contrast_or_name, label) {
+  # 1) Unshrunken results (for p/padj)
+  if (is.character(contrast_or_name) && length(contrast_or_name) == 1L) {
+    # single coefficient -> use name=
+    res <- results(dds, name = contrast_or_name)
+    # 2) Shrink with apeglm (only valid for coef/name)
+    lfc_shr <- lfcShrink(dds, coef = contrast_or_name, type = "apeglm")$log2FoldChange
+  } else {
+    # list / linear contrast -> use contrast=
+    res <- results(dds, contrast = contrast_or_name)
+    # 2) Shrink with ashr (supports contrasts)
+    lfc_shr <- lfcShrink(dds, contrast = contrast_or_name, type = "ashr")$log2FoldChange
+  }
+
+  out <- as.data.frame(res)
+  out$lfc_shrunk <- lfc_shr
+  out$comparison <- label
+  out$gene <- rownames(out)
+  out
+}
+
+# -- Public wrapper using Timepoint (PP, RE) and Treatment (Ambient ref) --
+run_all_DESeq2_contrasts <- function(dds,
+                                     treatments = c("Temperature","Nutrients","Combined"),
+                                     treatment_ref = "Ambient",
+                                     time_ref = "PP",
+                                     time_alt = "RE") {
+  stopifnot(inherits(dds, "DESeqDataSet"))
+  nn <- resultsNames(dds)
+
+  # Coef name resolvers (adjust regex if your names differ slightly)
+  time_coef <- .find_coef(nn, sprintf("^Timepoint[_]*%s[_]*vs[_]*%s$", time_alt, time_ref))
+  trt_coef  <- function(trt)
+    .find_coef(nn, sprintf("^Treatment_%s[_]*vs[_]*%s$", trt, treatment_ref))
+  inter_coef <- function(trt)
+    .find_coef(nn, sprintf("^Timepoint%s[.]*Treatment%s$", time_alt, trt))
+
+  out <- list()
+
+  # A) Treatment vs Ambient within PP (reference timepoint): single coef -> name=
+  for (trt in treatments) {
+    lab <- sprintf("PP: %s vs %s", trt, treatment_ref)
+    out[[lab]] <- .results_with_shrink(dds, contrast_or_name = trt_coef(trt), label = lab)
+  }
+
+  # B) Treatment vs Ambient within RE: (main + interaction) -> list contrast
+  for (trt in treatments) {
+    lab <- sprintf("RE: %s vs %s", trt, treatment_ref)
+    out[[lab]] <- .results_with_shrink(
+      dds,
+      contrast_or_name = list(c(trt_coef(trt), inter_coef(trt))),
+      label = lab
+    )
+  }
+
+  # C) Time change (RE - PP) within each treatment
+  # Ambient: single coef
+  lab <- sprintf("Time: %s - %s within %s", time_alt, time_ref, treatment_ref)
+  out[[lab]] <- .results_with_shrink(dds, contrast_or_name = time_coef, label = lab)
+
+  # Non-ambient: (time main + interaction)
+  for (trt in treatments) {
+    lab <- sprintf("Time: %s - %s within %s", time_alt, time_ref, trt)
+    out[[lab]] <- .results_with_shrink(
+      dds,
+      contrast_or_name = list(c(time_coef, inter_coef(trt))),
+      label = lab
+    )
+  }
+
+  # D) Direct treatment–treatment comparisons within PP and RE
+  if (length(treatments) >= 2) {
+    for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
+      if (i >= j) next
+      t1 <- treatments[i]; t2 <- treatments[j]
+
+      # PP: main coefs only
+      lab_pp <- sprintf("PP: %s - %s", t1, t2)
+      out[[lab_pp]] <- .results_with_shrink(
+        dds,
+        contrast_or_name = list(c(trt_coef(t1)), c(trt_coef(t2))),
+        label = lab_pp
+      )
+
+      # RE: (main + interaction) for each
+      lab_re <- sprintf("RE: %s - %s", t1, t2)
+      out[[lab_re]] <- .results_with_shrink(
+        dds,
+        contrast_or_name = list(
+          c(trt_coef(t1), inter_coef(t1)),
+          c(trt_coef(t2), inter_coef(t2))
+        ),
+        label = lab_re
+      )
+    }
+  }
+
+  bind_rows(out) %>%
+    relocate(gene, comparison, lfc_shrunk, log2FoldChange, lfcSE, stat, pvalue, padj)
+}
+
+
+```
+
+```{r, using the wrapper above}
+
+# ============================
+# Example usage
+# ============================
+# Ensure references:
+# dds$Timepoint  <- relevel(factor(dds$Timepoint), "PP")
+# dds$Treatment  <- relevel(factor(dds$Treatment), "Ambient")
+# dds$Genotype   <- factor(dds$Genotype)
+# design(dds)    <- ~ Genotype + Timepoint * Treatment
+# dds            <- DESeq(dds)
+
+# Run all contrasts:
+all_res <- run_all_DESeq2_contrasts(DES_Prime)
+head(all_res)
+
+unique(all_res$comparison)
+```
+
+
+```{r, manual approach}
 ##Get Results for each Contrast of interest from Updated DESeq model
-#crosses Timepoint and Treatment
-DE_Prime<- crossing(Timepoint=c("PP", "RE"), contrasts_Prime) %>%
-  mutate(DE_Prime.list = pmap(list(Timepoint, num, den), function(x, y, z) {
-    results(DES_Prime, contrast = c("Time.Treat", paste0(x, ".", c(y, z))))}))
+
+# 1: Treatment vs Ambient within PP
+# Use the main Treatment coefficients (because PP is the reference time):
+
+res_PP_Temp      <- results(DES_Prime, name = "Treatment_Temperature_vs_Ambient")
+res_PP_Nutrients <- results(DES_Prime, name = "Treatment_Nutrients_vs_Ambient")
+res_PP_Combined  <- results(DES_Prime, name = "Treatment_Combined_vs_Ambient")
+
+# 2: Treatment vs Ambient within RE
+# Add the relevant interaction to the PP effect (PP is the baseline for Time)
+
+res_RE_Temp <- results(DES_Prime, contrast = list(
+  c("Treatment_Temperature_vs_Ambient",
+    "TimepointRE.TreatmentTemperature")
+))
+# Do the same for Nutrients and Combined:
+res_RE_Nutrients <- results(DES_Prime, contrast = list(
+  c("Treatment_Nutrients_vs_Ambient",
+    "TimepointRE.TreatmentNutrients")
+))
+res_RE_Combined <- results(DES_Prime, contrast = list(
+  c("Treatment_Combined_vs_Ambient",
+    "TimepointRE.TreatmentCombined")
+))
+
+# 3: RE–PP time effect within a treatment (i.e., change over time)
+# This is the interaction itself (since RE vs PP for Ambient is Time_RE_vs_PP; for a non-Ambient treatment it’s that plus the interaction difference).
+
+res_time_Ambient <- results(DES_Prime, name = "Timepoint_RE_vs_PP")
+res_time_Temp <- results(DES_Prime, contrast = list(
+  c("Timepoint_RE_vs_PP", "TimepointRE.TreatmentTemperature")
+))
+res_time_Comb <- results(DES_Prime, contrast = list(
+  c("Timepoint_RE_vs_PP", "TimepointRE.TreatmentCombined")
+))
+res_time_Nuts <- results(DES_Prime, contrast = list(
+  c("Timepoint_RE_vs_PP", "TimepointRE.TreatmentNutrients")
+))
+
+# 4: Direct treatment–treatment comparisons within a timepoint
+# Because PP is the reference for Time, within PP you can compare, e.g., Combined vs Temperature:
+
+# (Combined - Temperature) at PP:
+res_PP_Comb_vs_Temp <- results(DES_Prime, contrast = list(
+  c("Treatment_Combined_vs_Ambient"),
+  c("Treatment_Temperature_vs_Ambient")
+))
+
+# (Combined - Temperature) at RE:
+res_RE_Comb_vs_Temp <- results(DES_Prime, contrast = list(
+  c("Treatment_Combined_vs_Ambient", "TimepointRE.TreatmentCombined"),
+  c("Treatment_Temperature_vs_Ambient", "TimepointRE.TreatmentTemperature")
+))
+
+# (Combined - Nutrients) at PP:
+res_PP_Comb_vs_Nuts <- results(DES_Prime, contrast = list(
+  c("Treatment_Combined_vs_Ambient"),
+  c("Treatment_Nutrients_vs_Ambient")
+))
+
+# (Combined - Nutrients) at RE:
+res_RE_Comb_vs_Nuts <- results(DES_Prime, contrast = list(
+  c("Treatment_Combined_vs_Ambient", "TimepointRE.TreatmentCombined"),
+  c("Treatment_Nutrients_vs_Ambient", "TimepointRE.TreatmentNutrients")
+))
+
+# (Temperature - Nutrients) at PP:
+res_PP_Nuts_vs_Temp <- results(DES_Prime, contrast = list(
+  c("Treatment_Temperature_vs_Ambient"),
+  c("Treatment_Nutrients_vs_Ambient")
+))
+
+# (Temperature - Nutrients) at RE:
+res_RE_Nuts_vs_Temp <- results(DES_Prime, contrast = list(
+  c("Treatment_Temperature_vs_Ambient", "TimepointRE.TreatmentTemperature"),
+  c("Treatment_Nutrients_vs_Ambient", "TimepointRE.TreatmentNutrients")
+))
+
+
+## Extract Shrinked log2fold but keep using padj from results extracted before
+res_RE_Temp_shrunk <- lfcShrink(DES_Prime,
+  contrast = list(c("Treatment_Temperature_vs_Ambient","TimepointRE.TreatmentTemperature")),
+  type = "ashr"
+)
+
 ```
 
 
 ### Significant Differential Expression
 ```{r}
-##Identify Significant Differential Expression plus Up and Down regulation
-DE_Prime <- DE_Prime %>%
-  mutate(sig = map(DE_Prime.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.05), ]), "gene")),
-          up = map(sig, ~ filter(., log2FoldChange > 0)),
-        down = map(sig, ~ filter(., log2FoldChange < 0)), 
-        genes=map(DE_Prime.list, ~ rownames_to_column(data.frame(.), "gene"))) 
 
-##Generate logP values for all differential expression contrasts
-DE_Prime <- DE_Prime %>% mutate(logP = map(DE_Prime.list, ~ data.frame(
-  gene = rownames(data.frame(.)),
-  logP = -log10(data.frame(.)$pvalue) * sign(data.frame(.)$log2FoldChange))))
+summarise_DE_counts <- function(all_res) {
+  
+  # --- Parse comparison labels into Timepoint / num / den ---
+  parsed <- all_res %>%
+    mutate(
+      Timepoint = str_match(comparison, "^(PP|RE)")[,2],
+      num       = str_match(comparison, "^[^:]+:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*")[,2],
+      den       = str_match(comparison, "(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$")[,2]
+    )
+  
+  # --- Define contrasts of interest ---
+  wanted <- tibble(
+    num = c("Temperature","Nutrients","Combined",   
+            "Nutrients","Temperature","Temperature",
+            "Nutrients"),
+    den = c("Ambient","Ambient","Ambient",
+            "Temperature","Combined","Nutrients",
+            "Combined")
+  )
+  
+  # --- Summarise significant DE genes per contrast and timepoint ---
+  DE_tab <- parsed %>%
+    semi_join(wanted, by = c("num","den")) %>%
+    filter(Timepoint %in% c("PP","RE")) %>%
+    group_by(Timepoint, num, den) %>%
+    summarise(
+      nsig = sum(!is.na(padj) & padj < 0.05),
+      nup  = sum(!is.na(padj) & padj < 0.05 & log2FoldChange > 0),
+      ndn  = sum(!is.na(padj) & padj < 0.05 & log2FoldChange < 0),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]"),
+      contrast_label = paste(num, "vs", den)
+    ) %>%
+    mutate(contrast_label = factor(
+      contrast_label,
+      levels = c("Temperature vs Ambient",
+                 "Nutrients vs Ambient",
+                 "Combined vs Ambient",
+                 "Nutrients vs Temperature",
+                 "Temperature vs Combined",
+                 "Temperature vs Nutrients",
+                 "Nutrients vs Combined")
+    )) %>%
+    select(contrast_label, Timepoint, `DEGs [up, down]`) %>%
+    pivot_wider(names_from = Timepoint, values_from = `DEGs [up, down]`) %>%
+    arrange(contrast_label)
+  
+  return(DE_tab)
+}
 
-##Number of Significant DEGs
-DE_Prime_tab <- DE_Prime %>%
-  filter((num == "Temperature" & den == "Ambient")| 
-  (num == "Nutrients" & den == "Ambient")| (num == "Combined" & den == "Ambient")) %>%
-  mutate(nsig = map_dbl( sig, ~ nrow(.)),
-          nup = map_dbl(  up, ~ nrow(.)),
-          ndn = map_dbl(down, ~ nrow(.)),
-          `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]")) %>%
-  mutate(Timepoint = case_when(Timepoint=="PP"~ "PP", Timepoint=="RE"~ "RE")) %>%
-  mutate(Timepoint = factor(Timepoint, levels = c("PP", "RE"))) %>%
-  dplyr::select(Timepoint, num, den, `DEGs [up, down]`) %>%
-  spread(Timepoint, `DEGs [up, down]`)
+DE_Prime_tab <- summarise_DE_counts(all_res)
+print(DE_Prime_tab)
 
-DE_Prime_tab
+
+
+
 ```
 
 Differential gene expression is triggered by priming (PP), especially in the treatments exposed to elevated temperature (Temperature and Combined). The largest change is triggered in the Temperature treatment, followed by the Combined treatment. Minimal changes in gene expression are retained after recovery (RE).
@@ -311,31 +570,29 @@ Differential gene expression is triggered by priming (PP), especially in the tre
 
 Save Differential Expression Results
 ```{r}
-save(DE_Prime, file="Outputs/DE_Prime.RData")
+save(all_res, file="Outputs/DE_Prime.RData")
 ```
 
 
 # Similarity of DEGs
-
 ### Organize DEG and LFC Data
-Creating a dataframe to compare the responses to the Temperature and Combined treatments. Ignoring Nutrient treatment (no DEGs). Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
+Creating a dataframe to compare the responses to the Temperature and Combined treatments. Ignoring Nutrient treatment for now (only 15 DEGs). Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
 "shared sigDE response", "shared sigDE, different response", "sigDE in Temperature priming", "sigDE in Combined priming", "nonDE"
 
 ```{r}
 ##Dataframe of DESeq Results of all Genes
-DES_Prime_res<-DE_Prime %>%
-  unnest(genes) %>%
-  mutate(contrast = paste(num, den, sep = ".")) %>%
-  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, padj)
+DES_Prime_res<- all_res %>%
+  separate(comparison, into = c("Timepoint", "contrast"), sep = ": ") %>%
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, lfcSE, lfc_shrunk, padj)
 
 ##Subset PP Timepoint
 DES_PP_res<-subset(DES_Prime_res, Timepoint=="PP")
 
-##Ignore Nutrients.Ambient contrasts (no DEG)
-DES_PP_res<-subset(DES_PP_res, !(contrast=="Nutrients.Ambient"))
+##keep only Temp vs ambient and combined vs ambient
+DES_PP_res<-subset(DES_PP_res, contrast %in% c("Temperature vs Ambient","Combined vs Ambient"))
 
 ##Rename Columns
-DES_PP_res$Treatment<-ifelse(DES_PP_res$contrast=="Temperature.Ambient", "Temperature", ifelse(DES_PP_res$contrast=="Combined.Ambient", "Combined", NA))
+DES_PP_res$Treatment<-ifelse(DES_PP_res$contrast=="Temperature vs Ambient", "Temperature", ifelse(DES_PP_res$contrast=="Combined vs Ambient", "Combined", NA))
 DES_PP_res<-DES_PP_res %>% rename(L2FC=log2FoldChange)
 
 ##Drop unnecessary contrast column
@@ -345,15 +602,26 @@ DES_PP_res <- DES_PP_res %>%
 ##Wide DF 
 DES_PP_wide<- DES_PP_res %>% pivot_wider(
     names_from  = Treatment,
-    values_from = c(L2FC, padj))
+    values_from = c(L2FC, lfcSE, lfc_shrunk, padj))
+
+## Add stats to compare across contrasts
+# Contrats vs contrasts analysis
+
+res_delta <- results(DES_Prime, contrast=list(
+  c("Treatment_Combined_vs_Ambient"),
+  c("Treatment_Temperature_vs_Ambient")
+))
 
 ##Add Compare column
+DES_PP_wide$padj_delta <- res_delta$padj
 DES_PP_wide <- DES_PP_wide %>%
   mutate(CompareDEG = case_when(
-    padj_Temperature < 0.05 & padj_Combined < 0.05 & sign(L2FC_Temperature) == sign(L2FC_Combined) ~ "Shared SigDE Response", 
-    padj_Temperature < 0.05 & padj_Combined < 0.05 & sign(L2FC_Temperature) != sign(L2FC_Combined) ~ "Shared SigDE, Different Response", 
-     padj_Temperature < 0.05 & padj_Combined > 0.05 ~ "SigDE in Temperature",
-    padj_Temperature > 0.05 & padj_Combined < 0.05 ~ "SigDE in Combined", 
+    padj_Temperature < 0.05 & padj_Combined < 0.05 & padj_delta >= 0.05 ~ "Shared SigDE, Same Response", 
+    padj_Temperature < 0.05 & padj_Combined < 0.05 & padj_delta < 0.05 ~ "Shared SigDE, Different Response", 
+    padj_Temperature < 0.05 & padj_Combined > 0.05 & padj_delta < 0.05 ~ "SigDE in Temperature, Different Response",
+    padj_Temperature > 0.05 & padj_Combined < 0.05 & padj_delta < 0.05 ~ "SigDE in Combined, Different Response", 
+    padj_Temperature < 0.05 & padj_Combined > 0.05 & padj_delta >= 0.05 ~ "SigDE in Temperature, Same Response",
+    padj_Temperature > 0.05 & padj_Combined < 0.05 & padj_delta >= 0.05 ~ "SigDE in Combined, Same Response", 
     padj_Temperature > 0.05 & padj_Combined > 0.05 ~ "NotDE", 
     is.na(padj_Temperature) | is.na(padj_Combined) ~ "NotDE"))
 
@@ -364,7 +632,7 @@ table(DES_PP_wide$CompareDEG)
 
 ### Plot Temperature vs Combined
 ```{r}
-DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Combined, color = CompareDEG))+
+DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = lfc_shrunk_Temperature, y = lfc_shrunk_Combined, color = CompareDEG))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
@@ -380,7 +648,7 @@ DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Com
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
   scale_color_manual(
-    values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Combined"   = "#D95F02","SigDE in Temperature"  = "#BA1E02FF")) +
+    values = c( "NotDE"= "grey80", "SigDE in Combined, Different Response" = "#D95F02","SigDE in Temperature, Different Response"  = "#BA1E02FF", "Shared SigDE, Different Response" = "#7570B3","Shared SigDE, Same Response" = "grey80")) +
   labs(x = expression(paste('log'[2]*'FC (Temperature-Primed)')),
        y = expression(paste('log'[2]*'FC (Combined-Primed)')), 
        color = NULL)+

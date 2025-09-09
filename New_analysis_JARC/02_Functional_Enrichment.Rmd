@@ -57,7 +57,7 @@ head(ck_A)
 
 write_delim(ck_A@compareClusterResult, file = 'New_analysis_JARC/output/PvsNclustersGO_results.tab', delim = '\t')
 options(enrichplot.colours = c("black","grey"))
-dotplot <- dotplot(ck_A, showCategory = 3, label_format = 50);dotplot
+dotplot <- dotplot(ck_A, showCategory = 5, label_format = 50);dotplot
 ggsave(plot = dotplot,filename = "New_analysis_JARC/figures/dotplot_GO_clusters_PvsN.png",width = 9,height=8)
 
 ```
