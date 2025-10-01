@@ -20,18 +20,21 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ### Load Packages
 ```{r}
 ##Install Packages if Needed
-if (!require("DESeq2")) BiocManager::install("DESeq2")
+
 if (!require("tidyverse")) install.packages("tidyverse")
 if (!require("cowplot")) install.packages("cowplot")
-if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
-if (!require("apeglm")) BiocManager::install("apeglm")
-if (!require("topGO")) BiocManager::install("topGO")
-if (!require("devtools")) install.packages("devtools")
-if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
 if (!require("png")) install.packages("png")
 
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
 if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
 if (!require("enrichplot")) BiocManager::install("enrichplot")
+if (!require("apeglm")) BiocManager::install("apeglm")
+if (!require("topGO")) BiocManager::install("topGO")
+
+if (!require("devtools")) install.packages("devtools")
+if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
+if (!require("ashr")) devtools::install_github("stephens999/ashr")
 
 
 ##Load Packages
@@ -39,6 +42,7 @@ library(DESeq2) #Required for Differential Expression Analysis
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
 library(apeglm) #Required for L2FC Shrinkage 
+library(ashr) #Required for L2FC Shrinkage 
 library(topGO) #Required for GO term enrichment analysis with nonmodel organisms
 library(ggvenn) #Required for custom Venn Diagrams 
 library(png) #Required for reading in png figures
@@ -627,12 +631,22 @@ DES_PP_wide <- DES_PP_wide %>%
 
 ##Check frequency of each Comparison case
 table(DES_PP_wide$CompareDEG)
+
+##Summarize Compare Column
+DES_PP_wide <- DES_PP_wide %>%
+  mutate(CompareCases = case_when(CompareDEG == "NotDE" ~ "NotDE", 
+                        CompareDEG == "Shared SigDE, Same Response" ~ "Shared Response", 
+                        CompareDEG == "SigDE in Temperature, Same Response" ~ "Shared Response",
+                        CompareDEG == "SigDE in Combined, Same Response" ~ "Shared Response",
+                        CompareDEG == "SigDE in Temperature, Different Response" ~ "Unique to Temperature",
+                        CompareDEG == "SigDE in Combined, Different Response" ~ "Unique to Combined",
+                        CompareDEG == "Shared SigDE, Different Response" ~ "Different Response"))
 ```
 
 
 ### Plot Temperature vs Combined
 ```{r}
-DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = lfc_shrunk_Temperature, y = lfc_shrunk_Combined, color = CompareDEG))+
+DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Combined, color = CompareDEG))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
@@ -648,7 +662,7 @@ DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = lfc_shrunk_Temperature, y = lf
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
   scale_color_manual(
-    values = c( "NotDE"= "grey80", "SigDE in Combined, Different Response" = "#D95F02","SigDE in Temperature, Different Response"  = "#BA1E02FF", "Shared SigDE, Different Response" = "#7570B3","Shared SigDE, Same Response" = "grey80")) +
+    values = c( "NotDE"= "grey80", "SigDE in Combined, Different Response" = "#D95F02","SigDE in Temperature, Different Response"  = "#BA1E02FF", "Shared SigDE, Different Response" = "#7570B3","Shared SigDE, Same Response" = "#FABA39FF", "SigDE in Combined, Same Response" = "#FABA39FF", "SigDE in Temperature, Same Response"= "#FABA39FF")) +
   labs(x = expression(paste('log'[2]*'FC (Temperature-Primed)')),
        y = expression(paste('log'[2]*'FC (Combined-Primed)')), 
        color = NULL)+
@@ -658,7 +672,59 @@ DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = lfc_shrunk_Temperature, y = lf
 ```
 
 
+```{r}
+##Colors by Comparison Case
+Cross_Prime_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF",  "Unique to Combined" = "#D95F02", "Unique to Temperature"   = "#BA1E02FF", "Different Response" = "#7570B3")
+
+##Comparison Plot
+DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Combined, color = CompareCases))+
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
+  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
+  geom_point(data = DES_PP_wide %>% filter(CompareCases == "NotDE"), alpha = 0.3, size = 1) +
+  geom_point(data = DES_PP_wide %>% filter(CompareCases == "Shared Response"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_PP_wide %>% filter(CompareCases != "NotDE" & CompareCases != "Shared Response"), alpha = 0.8, size = 2) +
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position="top")+
+  scale_color_manual(values = Cross_Prime_Compare.cols) +
+  labs(x = expression(paste('log'[2]*'FC (Temperature-Primed)')),
+       y = expression(paste('log'[2]*'FC (Combined-Primed)')), 
+       color = NULL)+
+  xlim(-12, 6)+
+  ylim(-10, 8)+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  annotate(geom="text", x=1.5, y=8, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-10, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_Prime.plot
+```
+
+
+### ID Different Response Genes
+
+#### Unique to Combined
+```{r}
+Comb.genes_PP<- go.all %>% filter(gene %in% DES_PP_wide$gene[which(DES_PP_wide$CompareCases=="Unique to Combined")])
+
+Comb.genes_PP
+```
+
+
+#### Unique or Stronger in Temperature
+```{r}
+Temp.genes_PP<- go.all %>% filter(gene %in% c(DES_PP_wide$gene[which(DES_PP_wide$CompareCases=="Unique to Temperature")], DES_PP_wide$gene[which(DES_PP_wide$CompareCases=="Different Response")]) & ontology=="BP")
+
+Temp.genes_PP
+```
+
+
 ### Venn Diagrams
+Skipping this and will likely remove!
 
 #### Upregulated
 Creating a list of DEG for Temperature and Combined priming treatments, selected based on adjusted p value < 0.05
@@ -712,48 +778,12 @@ ggsave(filename="Figures/05_GeneExp/DEG_PP_Down_Venn.png", plot=DEG_PP_down_Venn
 
 ### Gene Lists
 
-#### Gene Universe
 ```{r}
-##List of all Genes
+##Gene Universe
 Genes_PP<-unique(DES_PP_wide$gene)
 
-```
-
-
-#### Temperature Primed
-```{r}
-##Up-regulated
-Genes_PP_T.up<-DES_PP_wide$gene[which(DES_PP_wide$padj_Temperature < 0.05 &
-                                        DES_PP_wide$L2FC_Temperature > 0)]
-
-##Down-regulated
-Genes_PP_T.dn<-DES_PP_wide$gene[which(DES_PP_wide$padj_Temperature < 0.05 &
-                                        DES_PP_wide$L2FC_Temperature < 0)]
-```
-
-
-#### Combined Primed
-```{r}
-##Up-regulated
-Genes_PP_C.up<-DES_PP_wide$gene[which(DES_PP_wide$padj_Combined < 0.05 &
-                                        DES_PP_wide$L2FC_Combined > 0)]
-
-##Down-regulated
-Genes_PP_C.dn<-DES_PP_wide$gene[which(DES_PP_wide$padj_Combined < 0.05 &
-                                        DES_PP_wide$L2FC_Combined < 0)]
-```
-
-
-#### By Response
-```{r}
 ##Shared Response
-Genes_PP_Shared<-DES_PP_wide$gene[which(DES_PP_wide$CompareDEG == "Shared SigDE Response")]
-
-##Unique to Temperature
-Genes_PP_Temp<-DES_PP_wide$gene[which(DES_PP_wide$CompareDEG == "SigDE in Temperature")]
-
-##Unique to Combined
-Genes_PP_Comb<-DES_PP_wide$gene[which(DES_PP_wide$CompareDEG == "SigDE in Combined")]
+Genes_PP_Shared<-DES_PP_wide$gene[which(DES_PP_wide$CompareCases == "Shared Response")]
 
 ```
 
@@ -774,9 +804,28 @@ GO_PP_Shared.res$Response<-"Shared Response"
 ```
 
 
+Will likely remove these Case-Specific Enrichments 
+### Temperature Primed
+```{r}
+##Up-regulated
+Genes_PP_T.up<-DES_PP_wide$gene[which(DES_PP_wide$padj_Temperature < 0.05 &
+                                        DES_PP_wide$L2FC_Temperature > 0)]
+
+##Down-regulated
+Genes_PP_T.dn<-DES_PP_wide$gene[which(DES_PP_wide$padj_Temperature < 0.05 &
+                                        DES_PP_wide$L2FC_Temperature < 0)]
+
+##All
+Genes_PP_Temp<-unique(c(Genes_PP_T.up, Genes_PP_T.dn))
+```
+
+
+
+
+
 ### Temperature-Primed
 
-#### Temperature-Specific
+#### Temperature All GEG
 ```{r}
 GO_PP_Temp <- enricher(gene=Genes_PP_Temp, universe=Genes_PP,
      pAdjustMethod = "BH", qvalueCutoff = 0.05,
@@ -788,7 +837,7 @@ dotplot(GO_PP_Temp, showCategory = 25, label_format = 50)
 ##Save Results
 GO_PP_Temp.res<-data.frame(GO_PP_Temp)
 GO_PP_Temp.res$Timepoint<-"PP"
-GO_PP_Temp.res$Response<-"Temperature-Specific Response"
+GO_PP_Temp.res$Response<-"Temperature DEG Response"
 ```
 
 
@@ -825,16 +874,35 @@ GO_PP_T.dn.res$Response<-"Repressed in Temperature"
 
 
 
-### Combined-Primed
+### Combined Primed
+```{r}
+##Up-regulated
+Genes_PP_C.up<-DES_PP_wide$gene[which(DES_PP_wide$padj_Combined < 0.05 &
+                                        DES_PP_wide$L2FC_Combined > 0)]
 
-#### Combined-Specific
+##Down-regulated
+Genes_PP_C.dn<-DES_PP_wide$gene[which(DES_PP_wide$padj_Combined < 0.05 &
+                                        DES_PP_wide$L2FC_Combined < 0)]
+
+##All
+Genes_PP_Comb<-unique(c(Genes_PP_C.up, Genes_PP_C.dn))
+```
+
+
+
+#### Combined All DEG
 ```{r}
 GO_PP_Comb <- enricher(gene=Genes_PP_Comb, universe=Genes_PP,
      pAdjustMethod = "BH", qvalueCutoff = 0.05,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-#No enriched terms
+dotplot(GO_PP_Comb, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_PP_Comb.res<-data.frame(GO_PP_Comb)
+GO_PP_Comb.res$Timepoint<-"PP"
+GO_PP_Comb.res$Response<-"Combined DEG Response"
 ```
 
 
@@ -895,13 +963,27 @@ ggsave(filename="Figures/05_GeneExp/Fig2E_GO_Enrich_Priming.png", plot=GO_PP_Sha
 ```
 
 
+### New Figure 2DE?
+```{r}
+##Create Panels
+DEG_GO_PP_fig<-plot_grid(DEG_Cross_Prime.plot, GO_PP_Shared.plot, 
+                          rel_widths=c(.9, 1), rel_heights=c(1, 1), 
+                          ncol=2, byrow=T, 
+                          labels = c('D', 'E'), 
+                          label_size=panel.lab.sz, align="h")
+
+
+##Save File
+ggsave(filename="Figures/05_GeneExp/Fig2DE_DEG_Enrich_Priming.png", plot=DEG_GO_PP_fig, dpi=300, width=14, height=6, units="in")
+```
+
 
 # Tables
 
 ### Table S5 GO Terms Post-Priming
 ```{r}
 ##Merge results
-GO_Enrich_PP<-rbind(GO_PP_Shared.res, GO_PP_Temp.res, GO_PP_T.up.res, GO_PP_T.dn.res, GO_PP_C.dn.res)
+GO_Enrich_PP<-rbind(GO_PP_Shared.res, GO_PP_Temp.res, GO_PP_T.up.res, GO_PP_T.dn.res, GO_PP_Comb.res, GO_PP_C.dn.res)
 
 ##Rename columns
 GO_Enrich_PP<-GO_Enrich_PP %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ratio" = BgRatio, p = pvalue,  "p Adj." = p.adjust, q = qvalue)

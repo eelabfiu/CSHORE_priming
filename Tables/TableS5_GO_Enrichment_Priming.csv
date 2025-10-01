@@ -1,66 +1,72 @@
 "Timepoint","Response","ID","Description","Gene Ratio","Term Ratio","p","p Adj.","q"
-"PP","Shared Response","GO:0043393","regulation of protein binding","5/337","10/12045",0,0.001,0
-"PP","Shared Response","GO:0060415","muscle tissue morphogenesis","5/337","10/12045",0,0.001,0
-"PP","Shared Response","GO:1903566","positive regulation of protein localization to cilium","5/337","12/12045",0,0.001,0.001
-"PP","Shared Response","GO:0051098","regulation of binding","6/337","22/12045",0,0.002,0.001
-"PP","Shared Response","GO:0032970","regulation of actin filament-based process","5/337","20/12045",0,0.011,0.009
-"PP","Shared Response","GO:0060341","regulation of cellular localization","6/337","32/12045",0,0.011,0.009
-"PP","Shared Response","GO:0051493","regulation of cytoskeleton organization","5/337","22/12045",0,0.012,0.01
-"PP","Shared Response","GO:0031122","cytoplasmic microtubule organization","6/337","34/12045",0,0.012,0.01
-"PP","Shared Response","GO:0051240","positive regulation of multicellular organismal process","6/337","35/12045",0,0.012,0.01
-"PP","Shared Response","GO:0010638","positive regulation of organelle organization","4/337","14/12045",0,0.014,0.012
-"PP","Shared Response","GO:0051480","regulation of cytosolic calcium ion concentration","5/337","27/12045",0.001,0.021,0.018
-"PP","Shared Response","GO:0008037","cell recognition","4/337","16/12045",0.001,0.021,0.018
-"PP","Shared Response","GO:0030198","extracellular matrix organization","6/337","44/12045",0.001,0.03,0.025
-"PP","Shared Response","GO:0006955","immune response","7/337","62/12045",0.002,0.035,0.03
-"PP","Shared Response","GO:2000026","regulation of multicellular organismal development","6/337","48/12045",0.002,0.041,0.035
-"PP","Shared Response","GO:0006979","response to oxidative stress","5/337","34/12045",0.002,0.044,0.037
-"PP","Temperature-Specific Response","GO:0032501","multicellular organismal process","26/620","213/12045",0,0.015,0.014
-"PP","Temperature-Specific Response","GO:0060294","cilium movement involved in cell motility","5/620","12/12045",0,0.041,0.041
-"PP","Induced in Temperature","GO:0007266","Rho protein signal transduction","7/427","27/12045",0,0.006,0.005
-"PP","Induced in Temperature","GO:0060294","cilium movement involved in cell motility","5/427","12/12045",0,0.006,0.005
-"PP","Induced in Temperature","GO:0060271","cilium assembly","11/427","78/12045",0,0.009,0.009
-"PP","Induced in Temperature","GO:0003341","cilium movement","6/427","23/12045",0,0.009,0.009
-"PP","Induced in Temperature","GO:0035082","axoneme assembly","4/427","11/12045",0,0.026,0.026
-"PP","Repressed in Temperature","GO:0032970","regulation of actin filament-based process","9/530","20/12045",0,0,0
-"PP","Repressed in Temperature","GO:0060415","muscle tissue morphogenesis","6/530","10/12045",0,0,0
-"PP","Repressed in Temperature","GO:1903566","positive regulation of protein localization to cilium","6/530","12/12045",0,0.001,0.001
-"PP","Repressed in Temperature","GO:0051240","positive regulation of multicellular organismal process","9/530","35/12045",0,0.001,0.001
-"PP","Repressed in Temperature","GO:0051493","regulation of cytoskeleton organization","7/530","22/12045",0,0.002,0.002
-"PP","Repressed in Temperature","GO:0043393","regulation of protein binding","5/530","10/12045",0,0.002,0.002
-"PP","Repressed in Temperature","GO:0060341","regulation of cellular localization","8/530","32/12045",0,0.003,0.003
-"PP","Repressed in Temperature","GO:0006749","glutathione metabolic process","6/530","20/12045",0,0.007,0.007
-"PP","Repressed in Temperature","GO:0010638","positive regulation of organelle organization","5/530","14/12045",0,0.01,0.009
-"PP","Repressed in Temperature","GO:0051098","regulation of binding","6/530","22/12045",0,0.011,0.01
-"PP","Repressed in Temperature","GO:0032880","regulation of protein localization","8/530","42/12045",0,0.014,0.013
-"PP","Repressed in Temperature","GO:0030198","extracellular matrix organization","8/530","44/12045",0.001,0.016,0.014
-"PP","Repressed in Temperature","GO:0010564","regulation of cell cycle process","7/530","34/12045",0.001,0.016,0.014
-"PP","Repressed in Temperature","GO:0031122","cytoplasmic microtubule organization","7/530","34/12045",0.001,0.016,0.014
-"PP","Repressed in Temperature","GO:0006418","tRNA aminoacylation for protein translation","5/530","18/12045",0.001,0.021,0.019
-"PP","Repressed in Temperature","GO:0034976","response to endoplasmic reticulum stress","4/530","11/12045",0.001,0.022,0.02
-"PP","Repressed in Temperature","GO:2000026","regulation of multicellular organismal development","8/530","48/12045",0.001,0.023,0.021
-"PP","Repressed in Temperature","GO:0006997","nucleus organization","4/530","12/12045",0.001,0.027,0.025
-"PP","Repressed in Temperature","GO:0032956","regulation of actin cytoskeleton organization","4/530","12/12045",0.001,0.027,0.025
-"PP","Repressed in Temperature","GO:0032879","regulation of localization","12/530","103/12045",0.002,0.034,0.031
-"PP","Repressed in Temperature","GO:0032386","regulation of intracellular transport","4/530","13/12045",0.002,0.034,0.031
-"PP","Repressed in Combined","GO:0032970","regulation of actin filament-based process","9/530","20/12045",0,0,0
-"PP","Repressed in Combined","GO:0060415","muscle tissue morphogenesis","6/530","10/12045",0,0,0
-"PP","Repressed in Combined","GO:1903566","positive regulation of protein localization to cilium","6/530","12/12045",0,0.001,0.001
-"PP","Repressed in Combined","GO:0051240","positive regulation of multicellular organismal process","9/530","35/12045",0,0.001,0.001
-"PP","Repressed in Combined","GO:0051493","regulation of cytoskeleton organization","7/530","22/12045",0,0.002,0.002
-"PP","Repressed in Combined","GO:0043393","regulation of protein binding","5/530","10/12045",0,0.002,0.002
-"PP","Repressed in Combined","GO:0060341","regulation of cellular localization","8/530","32/12045",0,0.003,0.003
-"PP","Repressed in Combined","GO:0006749","glutathione metabolic process","6/530","20/12045",0,0.007,0.007
-"PP","Repressed in Combined","GO:0010638","positive regulation of organelle organization","5/530","14/12045",0,0.01,0.009
-"PP","Repressed in Combined","GO:0051098","regulation of binding","6/530","22/12045",0,0.011,0.01
-"PP","Repressed in Combined","GO:0032880","regulation of protein localization","8/530","42/12045",0,0.014,0.013
-"PP","Repressed in Combined","GO:0030198","extracellular matrix organization","8/530","44/12045",0.001,0.016,0.014
-"PP","Repressed in Combined","GO:0010564","regulation of cell cycle process","7/530","34/12045",0.001,0.016,0.014
-"PP","Repressed in Combined","GO:0031122","cytoplasmic microtubule organization","7/530","34/12045",0.001,0.016,0.014
-"PP","Repressed in Combined","GO:0006418","tRNA aminoacylation for protein translation","5/530","18/12045",0.001,0.021,0.019
-"PP","Repressed in Combined","GO:0034976","response to endoplasmic reticulum stress","4/530","11/12045",0.001,0.022,0.02
-"PP","Repressed in Combined","GO:2000026","regulation of multicellular organismal development","8/530","48/12045",0.001,0.023,0.021
-"PP","Repressed in Combined","GO:0006997","nucleus organization","4/530","12/12045",0.001,0.027,0.025
-"PP","Repressed in Combined","GO:0032956","regulation of actin cytoskeleton organization","4/530","12/12045",0.001,0.027,0.025
-"PP","Repressed in Combined","GO:0032879","regulation of localization","12/530","103/12045",0.002,0.034,0.031
-"PP","Repressed in Combined","GO:0032386","regulation of intracellular transport","4/530","13/12045",0.002,0.034,0.031
+"PP","Shared Response","GO:0032970","regulation of actin filament-based process","10/1258","20/12045",0,0.005,0.005
+"PP","Shared Response","GO:0032501","multicellular organismal process","41/1258","213/12045",0,0.014,0.012
+"PP","Shared Response","GO:0008037","cell recognition","8/1258","16/12045",0,0.014,0.012
+"PP","Shared Response","GO:0060415","muscle tissue morphogenesis","6/1258","10/12045",0,0.023,0.021
+"PP","Temperature DEG Response","GO:0032970","regulation of actin filament-based process","9/1011","20/12045",0,0.007,0.006
+"PP","Temperature DEG Response","GO:0043393","regulation of protein binding","6/1011","10/12045",0,0.008,0.007
+"PP","Temperature DEG Response","GO:0060415","muscle tissue morphogenesis","6/1011","10/12045",0,0.008,0.007
+"PP","Temperature DEG Response","GO:0032501","multicellular organismal process","35/1011","213/12045",0,0.008,0.007
+"PP","Temperature DEG Response","GO:0051240","positive regulation of multicellular organismal process","11/1011","35/12045",0,0.008,0.007
+"PP","Temperature DEG Response","GO:1903566","positive regulation of protein localization to cilium","6/1011","12/12045",0,0.016,0.014
+"PP","Induced in Temperature","GO:0007266","Rho protein signal transduction","7/435","27/12045",0,0.006,0.006
+"PP","Induced in Temperature","GO:0060294","cilium movement involved in cell motility","5/435","12/12045",0,0.006,0.006
+"PP","Induced in Temperature","GO:0060271","cilium assembly","11/435","78/12045",0,0.01,0.01
+"PP","Induced in Temperature","GO:0003341","cilium movement","6/435","23/12045",0,0.01,0.01
+"PP","Induced in Temperature","GO:0035082","axoneme assembly","4/435","11/12045",0,0.024,0.024
+"PP","Induced in Temperature","GO:0007018","microtubule-based movement","11/435","92/12045",0,0.024,0.024
+"PP","Repressed in Temperature","GO:0032970","regulation of actin filament-based process","9/576","20/12045",0,0,0
+"PP","Repressed in Temperature","GO:0060415","muscle tissue morphogenesis","6/576","10/12045",0,0,0
+"PP","Repressed in Temperature","GO:1903566","positive regulation of protein localization to cilium","6/576","12/12045",0,0.001,0.001
+"PP","Repressed in Temperature","GO:0051240","positive regulation of multicellular organismal process","9/576","35/12045",0,0.003,0.002
+"PP","Repressed in Temperature","GO:0051493","regulation of cytoskeleton organization","7/576","22/12045",0,0.003,0.003
+"PP","Repressed in Temperature","GO:0043393","regulation of protein binding","5/576","10/12045",0,0.003,0.003
+"PP","Repressed in Temperature","GO:0060341","regulation of cellular localization","8/576","32/12045",0,0.006,0.005
+"PP","Repressed in Temperature","GO:0042127","regulation of cell population proliferation","10/576","54/12045",0,0.01,0.009
+"PP","Repressed in Temperature","GO:0006749","glutathione metabolic process","6/576","20/12045",0,0.011,0.01
+"PP","Repressed in Temperature","GO:0010638","positive regulation of organelle organization","5/576","14/12045",0,0.013,0.012
+"PP","Repressed in Temperature","GO:0051098","regulation of binding","6/576","22/12045",0,0.016,0.014
+"PP","Repressed in Temperature","GO:0032880","regulation of protein localization","8/576","42/12045",0.001,0.024,0.021
+"PP","Repressed in Temperature","GO:0010564","regulation of cell cycle process","7/576","34/12045",0.001,0.026,0.023
+"PP","Repressed in Temperature","GO:0031122","cytoplasmic microtubule organization","7/576","34/12045",0.001,0.026,0.023
+"PP","Repressed in Temperature","GO:0030198","extracellular matrix organization","8/576","44/12045",0.001,0.026,0.023
+"PP","Repressed in Temperature","GO:0051234","establishment of localization","20/576","197/12045",0.001,0.028,0.025
+"PP","Repressed in Temperature","GO:0006418","tRNA aminoacylation for protein translation","5/576","18/12045",0.001,0.028,0.025
+"PP","Repressed in Temperature","GO:0034976","response to endoplasmic reticulum stress","4/576","11/12045",0.001,0.028,0.025
+"PP","Repressed in Temperature","GO:2000026","regulation of multicellular organismal development","8/576","48/12045",0.002,0.035,0.031
+"PP","Repressed in Temperature","GO:0006997","nucleus organization","4/576","12/12045",0.002,0.035,0.031
+"PP","Repressed in Temperature","GO:0032956","regulation of actin cytoskeleton organization","4/576","12/12045",0.002,0.035,0.031
+"PP","Repressed in Temperature","GO:0032386","regulation of intracellular transport","4/576","13/12045",0.003,0.047,0.041
+"PP","Repressed in Temperature","GO:0042981","regulation of apoptotic process","13/576","113/12045",0.003,0.048,0.043
+"PP","Repressed in Temperature","GO:0032501","multicellular organismal process","20/576","213/12045",0.003,0.05,0.044
+"PP","Combined DEG Response","GO:0060415","muscle tissue morphogenesis","5/619","10/12045",0,0.018,0.017
+"PP","Combined DEG Response","GO:0008037","cell recognition","6/619","16/12045",0,0.018,0.017
+"PP","Combined DEG Response","GO:1903566","positive regulation of protein localization to cilium","5/619","12/12045",0,0.027,0.025
+"PP","Combined DEG Response","GO:0032970","regulation of actin filament-based process","6/619","20/12045",0,0.037,0.034
+"PP","Combined DEG Response","GO:0010638","positive regulation of organelle organization","5/619","14/12045",0,0.037,0.034
+"PP","Combined DEG Response","GO:0051098","regulation of binding","6/619","22/12045",0.001,0.037,0.034
+"PP","Combined DEG Response","GO:0051493","regulation of cytoskeleton organization","6/619","22/12045",0.001,0.037,0.034
+"PP","Repressed in Combined","GO:0032970","regulation of actin filament-based process","9/576","20/12045",0,0,0
+"PP","Repressed in Combined","GO:0060415","muscle tissue morphogenesis","6/576","10/12045",0,0,0
+"PP","Repressed in Combined","GO:1903566","positive regulation of protein localization to cilium","6/576","12/12045",0,0.001,0.001
+"PP","Repressed in Combined","GO:0051240","positive regulation of multicellular organismal process","9/576","35/12045",0,0.003,0.002
+"PP","Repressed in Combined","GO:0051493","regulation of cytoskeleton organization","7/576","22/12045",0,0.003,0.003
+"PP","Repressed in Combined","GO:0043393","regulation of protein binding","5/576","10/12045",0,0.003,0.003
+"PP","Repressed in Combined","GO:0060341","regulation of cellular localization","8/576","32/12045",0,0.006,0.005
+"PP","Repressed in Combined","GO:0042127","regulation of cell population proliferation","10/576","54/12045",0,0.01,0.009
+"PP","Repressed in Combined","GO:0006749","glutathione metabolic process","6/576","20/12045",0,0.011,0.01
+"PP","Repressed in Combined","GO:0010638","positive regulation of organelle organization","5/576","14/12045",0,0.013,0.012
+"PP","Repressed in Combined","GO:0051098","regulation of binding","6/576","22/12045",0,0.016,0.014
+"PP","Repressed in Combined","GO:0032880","regulation of protein localization","8/576","42/12045",0.001,0.024,0.021
+"PP","Repressed in Combined","GO:0010564","regulation of cell cycle process","7/576","34/12045",0.001,0.026,0.023
+"PP","Repressed in Combined","GO:0031122","cytoplasmic microtubule organization","7/576","34/12045",0.001,0.026,0.023
+"PP","Repressed in Combined","GO:0030198","extracellular matrix organization","8/576","44/12045",0.001,0.026,0.023
+"PP","Repressed in Combined","GO:0051234","establishment of localization","20/576","197/12045",0.001,0.028,0.025
+"PP","Repressed in Combined","GO:0006418","tRNA aminoacylation for protein translation","5/576","18/12045",0.001,0.028,0.025
+"PP","Repressed in Combined","GO:0034976","response to endoplasmic reticulum stress","4/576","11/12045",0.001,0.028,0.025
+"PP","Repressed in Combined","GO:2000026","regulation of multicellular organismal development","8/576","48/12045",0.002,0.035,0.031
+"PP","Repressed in Combined","GO:0006997","nucleus organization","4/576","12/12045",0.002,0.035,0.031
+"PP","Repressed in Combined","GO:0032956","regulation of actin cytoskeleton organization","4/576","12/12045",0.002,0.035,0.031
+"PP","Repressed in Combined","GO:0032386","regulation of intracellular transport","4/576","13/12045",0.003,0.047,0.041
+"PP","Repressed in Combined","GO:0042981","regulation of apoptotic process","13/576","113/12045",0.003,0.048,0.043
+"PP","Repressed in Combined","GO:0032501","multicellular organismal process","20/576","213/12045",0.003,0.05,0.044
