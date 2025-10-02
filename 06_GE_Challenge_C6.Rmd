@@ -31,6 +31,7 @@ if (!require("png")) install.packages("png")
 if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
 if (!require("enrichplot")) BiocManager::install("enrichplot")
 if (!require("ggh4x")) install.packages("ggh4x")
+if (!require("ashr")) devtools::install_github("stephens999/ashr")
 
 
 ##Load Packages
@@ -43,6 +44,7 @@ library(png) #Required for reading in png figures
 library(clusterProfiler) #Required for GO term enrichment
 library(enrichplot) #Required for dotplots of GO terms
 library(ggh4x) #Required for custom panel sizes in facets
+library(ashr) #Required for L2FC Shrinkage 
 
 ```
 
@@ -102,10 +104,11 @@ Checking for differentially expressed genes at p < 0.05 between contrasts of int
 ### Define Contrasts
 To determine the response to thermal stress (C6) across priming treatments, compare each treatment (Naive, Temperature, Nutrients, Combined) to Ambient (control) treatment. 
 
+Likely remove this contrast list as contrasts are being pulled with a new script
 ```{r}
 ##Response to Priming
-contrasts_C6<-tibble(num=c("Naive", "Temperature", "Nutrients", "Combined"),
-                                 den=c(rep("Ambient", 4)))
+#contrasts_C6<-tibble(num=c("Naive", "Temperature", "Nutrients", "Combined"),
+#                                 den=c(rep("Ambient", 4)))
 ```
 
 
@@ -116,18 +119,169 @@ Assessing DEG's across Treatments. Includes L2FC shrinkage in calculation of res
 ##Update Design Formula
 design(DDS_C6) <- formula(~ Genotype + Treatment)
 
+##Ambient as Reference Level
+DDS_C6$Treatment <- relevel(factor(DDS_C6$Treatment), "Ambient")
+
 ##Run DESeq
-DES_C6<-DESeq(DDS_C6, betaPrior=TRUE)
+DES_C6<-DESeq(DDS_C6)
+resultsNames(DES_C6)
 
 ##Get Results for each Contrast of interest from Updated DESeq model
-DE_C6<- crossing(contrasts_C6) %>%
-  mutate(DE_C6.list = pmap(list(num, den), function(num, den) {
-    results(DES_C6, contrast = c("Treatment", num, den))}))
+#DE_C6<- crossing(contrasts_C6) %>%
+#  mutate(DE_C6.list = pmap(list(num, den), function(num, den) {
+#    results(DES_C6, contrast = c("Treatment", num, den))}))
+
+```
+
+#### Extract Contrasts
+Updated with Javi's new script
+```{r}
+
+## Wrapper to extract results for all contrasts 
+
+# -- Helper to uniquely match a coef name from resultsNames() --
+.find_coef <- function(nn, pattern) {
+  hits <- grep(pattern, nn, value = TRUE)
+  if (length(hits) != 1L) {
+    stop(sprintf("Could not uniquely match '%s'. Found: %s",
+                 pattern, paste(hits, collapse = ", ")))
+  }
+  hits
+}
+
+# -- Core: run a comparison and attach shrunken LFC correctly --
+.results_with_shrink <- function(dds, contrast_or_name, label) {
+  # 1) Unshrunken results (for p/padj)
+  if (is.character(contrast_or_name) && length(contrast_or_name) == 1L) {
+    # single coefficient -> use name=
+    res <- results(dds, name = contrast_or_name)
+    # 2) Shrink with apeglm (only valid for coef/name)
+    lfc_shr <- lfcShrink(dds, coef = contrast_or_name, type = "apeglm")$log2FoldChange
+  } else {
+    # list / linear contrast -> use contrast=
+    res <- results(dds, contrast = contrast_or_name)
+    # 2) Shrink with ashr (supports contrasts)
+    lfc_shr <- lfcShrink(dds, contrast = contrast_or_name, type = "ashr")$log2FoldChange
+  }
+
+  out <- as.data.frame(res)
+  out$lfc_shrunk <- lfc_shr
+  out$comparison <- label
+  out$gene <- rownames(out)
+  out
+}
+
+# -- Public wrapper using Treatment (Ambient ref) --
+run_all_DESeq2_contrasts_C6 <- function(dds,
+                                     treatments = c("Naive", "Temperature","Nutrients","Combined"),
+                                     treatment_ref = "Ambient") {
+  stopifnot(inherits(dds, "DESeqDataSet"))
+  nn <- resultsNames(dds)
+
+  # Coef name resolvers (adjust regex if your names differ slightly)
+  trt_coef  <- function(trt)
+    .find_coef(nn, sprintf("^Treatment_%s[_]*vs[_]*%s$", trt, treatment_ref))
+  
+  out <- list()
+
+  # A) Treatment vs Ambient: single coef -> name=
+  for (trt in treatments) {
+    lab <- sprintf("%s vs %s", trt, treatment_ref)
+    out[[lab]] <- .results_with_shrink(dds, contrast_or_name = trt_coef(trt), label = lab)
+  }
+
+
+  # D) Direct treatment vs treatment comparisons
+  if (length(treatments) >= 2) {
+    for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
+      if (i >= j) next
+      t1 <- treatments[i]; t2 <- treatments[j]
+
+      # main coefs only
+      lab_C6 <- sprintf("%s - %s", t1, t2)
+      out[[lab_C6]] <- .results_with_shrink(
+        dds,
+        contrast_or_name = list(c(trt_coef(t1)), c(trt_coef(t2))),
+        label = lab_C6
+      )
+    }
+  }
+
+  bind_rows(out) %>%
+    relocate(gene, comparison, lfc_shrunk, log2FoldChange, lfcSE, stat, pvalue, padj)
+}
+
 
 ```
 
 
+```{r}
+
+# Run all contrasts:
+all_res_C6 <- run_all_DESeq2_contrasts_C6(DES_C6)
+head(all_res_C6)
+
+unique(all_res_C6$comparison)
+```
+
+
 ### Significant Differential Expression
+Updated with Javi's new script
+```{r}
+summarise_DE_counts_C6 <- function(all_res_C6) {
+  
+  # --- Parse comparison labels into num / den ---
+  parsed <- all_res_C6 %>%
+    mutate(
+      num       = str_match(comparison, "^[^:]+:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*")[,2],
+      den       = str_match(comparison, "(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$")[,2]
+    )
+  
+  # --- Define contrasts of interest ---
+  wanted <- tibble(
+    num = c("Naive", "Temperature","Nutrients","Combined",   
+            "Temperature","Nutrients","Combined"),
+    den = c("Ambient","Ambient","Ambient", "Ambient",
+            "Naive", "Naive", "Naive")
+  )
+  
+  # --- Summarise significant DE genes per contrast ---
+  DE_tab <- parsed %>%
+    semi_join(wanted, by = c("num","den")) %>%
+    group_by(num, den) %>%
+    summarise(
+      nsig = sum(!is.na(padj) & padj < 0.05),
+      nup  = sum(!is.na(padj) & padj < 0.05 & log2FoldChange > 0),
+      ndn  = sum(!is.na(padj) & padj < 0.05 & log2FoldChange < 0),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]"),
+      contrast_label = paste(num, "vs", den)
+    ) %>%
+    mutate(contrast_label = factor(
+      contrast_label,
+      levels = c("Naive vs Ambient",
+                 "Temperature vs Ambient",
+                 "Nutrients vs Ambient",
+                 "Combined vs Ambient",
+                 "Temperature vs Naive",
+                 "Nutrients vs Naive",
+                 "Combined vs Naive")
+    ))
+  
+  return(DE_tab)
+}
+
+DE_C6_tab <- summarise_DE_counts_C6(all_res_C6)
+print(DE_C6_tab)
+
+
+```
+
+
+
+Original from Ross's method (likely remove)
 ```{r}
 ##Identify Significant Differential Expression plus Up and Down regulation
 DE_C6 <- DE_C6 %>%
