@@ -20,17 +20,17 @@ knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
 ### Load Packages
 ```{r}
 ##Install Packages if Needed
-if (!require("DESeq2")) BiocManager::install("DESeq2")
-if (!require("tidyverse")) install.packages("tidyverse")
-if (!require("cowplot")) install.packages("cowplot")
 if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
 if (!require("apeglm")) BiocManager::install("apeglm")
-if (!require("devtools")) install.packages("devtools")
-if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
-if (!require("png")) install.packages("png")
 if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
 if (!require("enrichplot")) BiocManager::install("enrichplot")
+
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
 if (!require("ggh4x")) install.packages("ggh4x")
+
+if (!require("devtools")) install.packages("devtools")
 if (!require("ashr")) devtools::install_github("stephens999/ashr")
 
 
@@ -39,8 +39,6 @@ library(DESeq2) #Required for Differential Expression Analysis
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
 library(apeglm) #Required for L2FC Shrinkage 
-library(ggvenn) #Required for custom Venn Diagrams 
-library(png) #Required for reading in png figures
 library(clusterProfiler) #Required for GO term enrichment
 library(enrichplot) #Required for dotplots of GO terms
 library(ggh4x) #Required for custom panel sizes in facets
@@ -100,16 +98,7 @@ DDS_C6<-DDS_C6[C6_Genes_Keep,]
 # Differential Expression
 Checking for differentially expressed genes at p < 0.05 between contrasts of interest between treatments.
 
-
-### Define Contrasts
 To determine the response to thermal stress (C6) across priming treatments, compare each treatment (Naive, Temperature, Nutrients, Combined) to Ambient (control) treatment. 
-
-Likely remove this contrast list as contrasts are being pulled with a new script
-```{r}
-##Response to Priming
-#contrasts_C6<-tibble(num=c("Naive", "Temperature", "Nutrients", "Combined"),
-#                                 den=c(rep("Ambient", 4)))
-```
 
 
 ### DEG with DESeq
@@ -126,15 +115,10 @@ DDS_C6$Treatment <- relevel(factor(DDS_C6$Treatment), "Ambient")
 DES_C6<-DESeq(DDS_C6)
 resultsNames(DES_C6)
 
-##Get Results for each Contrast of interest from Updated DESeq model
-#DE_C6<- crossing(contrasts_C6) %>%
-#  mutate(DE_C6.list = pmap(list(num, den), function(num, den) {
-#    results(DES_C6, contrast = c("Treatment", num, den))}))
-
 ```
 
+
 #### Extract Contrasts
-Updated with Javi's new script
 ```{r}
 
 ## Wrapper to extract results for all contrasts 
@@ -226,7 +210,6 @@ unique(all_res_C6$comparison)
 
 
 ### Significant Differential Expression
-Updated with Javi's new script
 ```{r}
 summarise_DE_counts_C6 <- function(all_res_C6) {
   
@@ -281,38 +264,7 @@ print(DE_C6_tab)
 
 
 
-Original from Ross's method (likely remove)
-```{r}
-##Identify Significant Differential Expression plus Up and Down regulation
-DE_C6 <- DE_C6 %>%
-  mutate(sig = map(DE_C6.list, ~ rownames_to_column(data.frame(.[which(.$padj < 0.05), ]), "gene")),
-          up = map(sig, ~ filter(., log2FoldChange > 0)),
-        down = map(sig, ~ filter(., log2FoldChange < 0)), 
-        genes=map(DE_C6.list, ~ rownames_to_column(data.frame(.), "gene"))) 
-
-##Generate logP values for all differential expression contrasts
-DE_C6 <- DE_C6 %>% mutate(logP = map(DE_C6.list, ~ data.frame(
-  gene = rownames(data.frame(.)),
-  logP = -log10(data.frame(.)$pvalue) * sign(data.frame(.)$log2FoldChange))))
-
-##Number of Significant DEGs
-DE_C6_tab <- DE_C6 %>%
-  filter((num == "Naive" & den == "Ambient")| 
-           (num == "Temperature" & den == "Ambient")| 
-           (num == "Nutrients" & den == "Ambient")| 
-           (num == "Combined" & den == "Ambient")) %>%
-  mutate(nsig = map_dbl( sig, ~ nrow(.)),
-          nup = map_dbl(  up, ~ nrow(.)),
-          ndn = map_dbl(down, ~ nrow(.)),
-          `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]")) %>%
-  unite("contrast", num, den, sep = ".") %>%
-  dplyr::select(contrast, `DEGs [up, down]`) %>%
-  spread(contrast, `DEGs [up, down]`)
-
-DE_C6_tab
-```
-
-Large transcriptomic responses to acute thermal stress in all Heated treatments relative to the Ambient control. 
+Large transcriptomic responses to acute thermal stress in all Heated treatments relative to the Ambient control. Also, 10's to 100's of genes different in Primed treatments vs Naive
 
 
 Save Differential Expression Results
@@ -328,82 +280,217 @@ Creating a dataframe to compare the responses of each of the Primed treatments (
 "shared sigDE response", "shared sigDE, different response", "sigDE in Primed", "sigDE in Naive", "nonDE"
 
 ```{r}
-##Dataframe of DESeq Results of all Genes
-DES_C6_res<-DE_C6 %>%
-  unnest(genes) %>%
-  mutate(contrast = paste(num, den, sep = ".")) %>%
-  dplyr::select(.,contrast, gene, log2FoldChange, padj)
+
+##keep only Heated treatments vs Ambient 
+DES_C6_Heated_res<-subset(all_res_C6, comparison %in% c("Naive vs Ambient", "Temperature vs Ambient","Combined vs Ambient","Nutrients vs Ambient"))
 
 ##Rename Columns
-DES_C6_res$Treatment<-ifelse(DES_C6_res$contrast=="Naive.Ambient", "Naive",
-                            ifelse(DES_C6_res$contrast=="Temperature.Ambient", "Temperature", 
-                            ifelse(DES_C6_res$contrast=="Nutrients.Ambient", "Nutrients",
-                            ifelse(DES_C6_res$contrast=="Combined.Ambient", "Combined", NA))))
-DES_C6_res<-DES_C6_res %>% rename(L2FC=log2FoldChange)
+DES_C6_Heated_res$Treatment<-ifelse(DES_C6_Heated_res$comparison=="Naive vs Ambient", "Naive", ifelse( DES_C6_Heated_res$comparison=="Temperature vs Ambient", "Temperature", ifelse(DES_C6_Heated_res$comparison=="Combined vs Ambient", "Combined", ifelse(DES_C6_Heated_res$comparison=="Nutrients vs Ambient", "Nutrients",  NA))))
 
-##Drop unnecessary contrast column
-DES_C6_res <- DES_C6_res %>%
-      dplyr::select(-contrast)
+DES_C6_Heated_res<-DES_C6_Heated_res %>% rename(L2FC=log2FoldChange)
+
+##Drop unnecessary comparison column
+DES_C6_Heated_res <- DES_C6_Heated_res %>%
+      dplyr::select(-comparison, -stat, -pvalue, -baseMean)
 
 ##Wide DF 
-DES_C6_wide<- DES_C6_res %>% pivot_wider(
+DES_C6_wide<- DES_C6_Heated_res %>% pivot_wider(
     names_from  = Treatment,
-    values_from = c(L2FC, padj))
+    values_from = c(L2FC, lfcSE, lfc_shrunk, padj))
+
+```
+
+```{r}
+##Colors by Comparison Case
+Cross_C6_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF", "Unique to Naive" = "#28BBECFF", "Unique to Temperature"   = "#BA1E02FF",  "Unique to Combined" = "#D95F02",  "Unique to Nutrients" = "#31F299FF",  "Different Response" = "#7570B3")
+
+```
+
+
+### Temperature vs Naive
+
+#### Compare DEGs
+```{r}
+## Add stats to compare across contrasts
+res_delta_Temp <- results(DES_C6, contrast=list(
+  c("Treatment_Naive_vs_Ambient"),
+  c("Treatment_Temperature_vs_Ambient")))
+
+DES_C6_wide$padj_delta_TvV <- res_delta_Temp$padj
+
 
 ##Add Compare column for Naive vs Temperature
 DES_C6_wide <- DES_C6_wide %>%
   mutate(CompareDEG_Temp = case_when(
-    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Temperature) == sign(L2FC_Naive) ~ "Shared SigDE Response", 
-    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Temperature) != sign(L2FC_Naive) ~ "Shared SigDE, Different Response", 
-     padj_Temperature < 0.05 & padj_Naive > 0.05 ~ "SigDE in Primed",
-    padj_Temperature > 0.05 & padj_Naive < 0.05 ~ "SigDE in Naive", 
+    padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta_TvV >= 0.05 ~ "Shared SigDE, Same Response", 
+    padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta_TvV < 0.05 ~ "Shared SigDE, Different Response",  
+    padj_Temperature < 0.05 & padj_Naive > 0.05 & padj_delta_TvV < 0.05 ~ "SigDE in Temperature, Different Response",
+    padj_Temperature > 0.05 & padj_Naive < 0.05  & padj_delta_TvV < 0.05 ~ "SigDE in Naive, Different Response", 
+    padj_Temperature < 0.05 & padj_Naive > 0.05 & padj_delta_TvV >= 0.05 ~ "SigDE in Temperature, Same Response",
+    padj_Temperature > 0.05 & padj_Naive < 0.05 & padj_delta_TvV >= 0.05 ~ "SigDE in Naive, Same Response", 
     padj_Temperature > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
     is.na(padj_Temperature) | is.na(padj_Naive) ~ "NotDE"))
-
-##Add Compare column for Naive vs Nutrients
-DES_C6_wide <- DES_C6_wide %>%
-  mutate(CompareDEG_Nutr = case_when(
-    padj_Nutrients < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Nutrients) == sign(L2FC_Naive) ~ "Shared SigDE Response", 
-    padj_Nutrients < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Nutrients) != sign(L2FC_Naive) ~ "Shared SigDE, Different Response", 
-     padj_Nutrients < 0.05 & padj_Naive > 0.05 ~ "SigDE in Primed",
-    padj_Nutrients > 0.05 & padj_Naive < 0.05 ~ "SigDE in Naive", 
-    padj_Nutrients > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Nutrients) | is.na(padj_Naive) ~ "NotDE"))
-
-##Add Compare column for Naive vs Combined
-DES_C6_wide <- DES_C6_wide %>%
-  mutate(CompareDEG_Comb = case_when(
-    padj_Combined < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Combined) == sign(L2FC_Naive) ~ "Shared SigDE Response", 
-    padj_Combined < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Combined) != sign(L2FC_Naive) ~ "Shared SigDE, Different Response", 
-     padj_Combined < 0.05 & padj_Naive > 0.05 ~ "SigDE in Primed",
-    padj_Combined > 0.05 & padj_Naive < 0.05 ~ "SigDE in Naive", 
-    padj_Combined > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Combined) | is.na(padj_Naive) ~ "NotDE"))
-
 
 ##Check frequency of each Comparison case
 table(DES_C6_wide$CompareDEG_Temp)
 
+##Summarize Compare Column
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(CompareCases_Temp = case_when(CompareDEG_Temp == "NotDE" ~ "NotDE", 
+                        CompareDEG_Temp == "Shared SigDE, Same Response" ~ "Shared Response", 
+                        CompareDEG_Temp == "SigDE in Temperature, Same Response" ~ "Shared Response",
+                        CompareDEG_Temp == "SigDE in Naive, Same Response" ~ "Shared Response",
+                        CompareDEG_Temp == "SigDE in Temperature, Different Response" ~ "Unique to Temperature",
+                        CompareDEG_Temp == "SigDE in Naive, Different Response" ~ "Unique to Naive",
+                        CompareDEG_Temp == "Shared SigDE, Different Response" ~ "Different Response"))
+```
+
+
+#### Plot Comparison
+```{r}
+DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naive, color = CompareCases_Temp))+
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
+  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Temp == "NotDE"), alpha = 0.3, size = 1) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Temp == "Shared Response"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Temp != "NotDE" & CompareCases_Temp != "Shared Response"), alpha = 0.8, size = 2) +
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position="top")+
+  scale_color_manual(values = Cross_C6_Compare.cols) +
+  labs(x = expression(paste('log'[2]*'FC (Temperature-Primed)')),
+       y = expression(paste('log'[2]*'FC (Naive)')), 
+       color = NULL)+
+  xlim(-11, 11)+
+  ylim(-11, 11)+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1);DEG_Cross_C6_T.plot
+```
+
+
+### Combined vs Naive
+
+#### Compare DEGs
+```{r}
+## Add stats to compare across contrasts
+res_delta_Comb <- results(DES_C6, contrast=list(
+  c("Treatment_Naive_vs_Ambient"),
+  c("Treatment_Combined_vs_Ambient")))
+
+DES_C6_wide$padj_delta_CvV <- res_delta_Comb$padj
+
+##Add Compare column for Naive vs Combined
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(CompareDEG_Comb = case_when(
+    padj_Combined < 0.05 & padj_Naive < 0.05 & padj_delta_CvV >= 0.05 ~ "Shared SigDE, Same Response", 
+    padj_Combined < 0.05 & padj_Naive < 0.05 & padj_delta_CvV < 0.05 ~ "Shared SigDE, Different Response",  
+    padj_Combined < 0.05 & padj_Naive > 0.05 & padj_delta_CvV < 0.05 ~ "SigDE in Combined, Different Response",
+    padj_Combined > 0.05 & padj_Naive < 0.05  & padj_delta_CvV < 0.05 ~ "SigDE in Naive, Different Response", 
+    padj_Combined < 0.05 & padj_Naive > 0.05 & padj_delta_CvV >= 0.05 ~ "SigDE in Combined, Same Response",
+    padj_Combined > 0.05 & padj_Naive < 0.05 & padj_delta_CvV >= 0.05 ~ "SigDE in Naive, Same Response", 
+    padj_Combined > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
+    is.na(padj_Combined) | is.na(padj_Naive) ~ "NotDE"))
+
+##Check frequency of each Comparison case
+table(DES_C6_wide$CompareDEG_Comb)
+
+##Summarize Compare Column
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(CompareCases_Comb = case_when(CompareDEG_Comb == "NotDE" ~ "NotDE", 
+                        CompareDEG_Comb == "Shared SigDE, Same Response" ~ "Shared Response", 
+                        CompareDEG_Comb == "SigDE in Combined, Same Response" ~ "Shared Response",
+                        CompareDEG_Comb == "SigDE in Naive, Same Response" ~ "Shared Response",
+                        CompareDEG_Comb == "SigDE in Combined, Different Response" ~ "Unique to Combined",
+                        CompareDEG_Comb == "SigDE in Naive, Different Response" ~ "Unique to Naive",
+                        CompareDEG_Comb == "Shared SigDE, Different Response" ~ "Different Response"))
+```
+
+
+#### Plot Comparison
+```{r}
+DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, color = CompareCases_Comb))+
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
+  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
+  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Comb == "NotDE"), alpha = 0.3, size = 1) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Comb == "Shared Response"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Comb != "NotDE" & CompareCases_Comb != "Shared Response"), alpha = 0.8, size = 2) +
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position="top")+
+  scale_color_manual(values = Cross_C6_Compare.cols) +
+  labs(x = expression(paste('log'[2]*'FC (Combined-Primed)')),
+       y = expression(paste('log'[2]*'FC (Naive)')), 
+       color = NULL)+
+  xlim(-11, 11)+
+  ylim(-11, 11)+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1);DEG_Cross_C6_C.plot
+```
+
+
+### Nutrients vs Naive
+
+#### Compare DEGs
+```{r}
+## Add stats to compare across contrasts
+res_delta_Nutr <- results(DES_C6, contrast=list(
+  c("Treatment_Naive_vs_Ambient"),
+  c("Treatment_Nutrients_vs_Ambient")))
+
+DES_C6_wide$padj_delta_NvV <- res_delta_Nutr$padj
+
+##Add Compare column for Naive vs Nutrients
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(CompareDEG_Nutr = case_when(
+    padj_Nutrients < 0.05 & padj_Naive < 0.05 & padj_delta_NvV >= 0.05 ~ "Shared SigDE, Same Response", 
+    padj_Nutrients < 0.05 & padj_Naive < 0.05 & padj_delta_NvV < 0.05 ~ "Shared SigDE, Different Response",  
+    padj_Nutrients < 0.05 & padj_Naive > 0.05 & padj_delta_NvV < 0.05 ~ "SigDE in Nutrients, Different Response",
+    padj_Nutrients > 0.05 & padj_Naive < 0.05  & padj_delta_NvV < 0.05 ~ "SigDE in Naive, Different Response", 
+    padj_Nutrients < 0.05 & padj_Naive > 0.05 & padj_delta_NvV >= 0.05 ~ "SigDE in Nutrients, Same Response",
+    padj_Nutrients > 0.05 & padj_Naive < 0.05 & padj_delta_NvV >= 0.05 ~ "SigDE in Naive, Same Response", 
+    padj_Nutrients > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
+    is.na(padj_Nutrients) | is.na(padj_Naive) ~ "NotDE"))
+
+##Check frequency of each Comparison case
 table(DES_C6_wide$CompareDEG_Nutr)
 
-table(DES_C6_wide$CompareDEG_Comb)
+##Summarize Compare Column
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(CompareCases_Nutr = case_when(CompareDEG_Nutr == "NotDE" ~ "NotDE", 
+                        CompareDEG_Nutr == "Shared SigDE, Same Response" ~ "Shared Response", 
+                        CompareDEG_Nutr == "SigDE in Nutrients, Same Response" ~ "Shared Response",
+                        CompareDEG_Nutr == "SigDE in Naive, Same Response" ~ "Shared Response",
+                        CompareDEG_Nutr == "SigDE in Nutrients, Different Response" ~ "Unique to Nutrients",
+                        CompareDEG_Nutr == "SigDE in Naive, Different Response" ~ "Unique to Naive",
+                        CompareDEG_Nutr == "Shared SigDE, Different Response" ~ "Different Response"))
 ```
 
 
-### Plot Temperature vs Naive
+#### Plot Comparison
 ```{r}
-DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Temperature, color = CompareDEG_Temp))+
+DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive, color = CompareCases_Nutr))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_C6_wide %>% filter(CompareDEG_Temp == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_C6_wide %>% filter(CompareDEG_Temp != "NotDE"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Nutr == "NotDE"), alpha = 0.3, size = 1) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Nutr == "Shared Response"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(CompareCases_Nutr != "NotDE" & CompareCases_Nutr != "Shared Response"), alpha = 0.8, size = 2) +
   theme_bw() +
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
@@ -413,209 +500,17 @@ DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Temperatur
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
-  ylim(-9, 9)+
-  xlim(-9,9)+
-  scale_color_manual(
-    values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#BA1E02FF")) +
-  labs(x = expression(paste('log'[2]*'FC (Naive)')),
-       y = expression(paste('log'[2]*'FC (Temperature-Primed)')), 
+  scale_color_manual(values = Cross_C6_Compare.cols) +
+  labs(x = expression(paste('log'[2]*'FC (Nutrients-Primed)')),
+       y = expression(paste('log'[2]*'FC (Naive)')), 
        color = NULL)+
-  guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_T.plot
+  xlim(-11, 11)+
+  ylim(-11, 11)+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1);DEG_Cross_C6_N.plot
 ```
 
-
-### Plot Nutrients vs Naive
-```{r}
-DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Nutrients, color = CompareDEG_Nutr))+
-  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
-  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
-  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_C6_wide %>% filter(CompareDEG_Nutr == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_C6_wide %>% filter(CompareDEG_Nutr != "NotDE"), alpha = 0.6, size = 2) +
-  theme_bw() +
-  theme(axis.title.x = element_text(size = axis.title.sz), 
-        axis.title.y = element_text(size = axis.title.sz), 
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
-        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
-        legend.title=element_text(size=leg.title.sz), 
-        legend.box.background = element_rect(color = "black"), 
-        legend.position="top")+
-  ylim(-9, 9)+
-  xlim(-9,9)+
-  scale_color_manual(
-    values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#31F299FF")) +
-  labs(x = expression(paste('log'[2]*'FC (Naive)')),
-       y = expression(paste('log'[2]*'FC (Nutrients-Primed)')), 
-       color = NULL)+
-  guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_N.plot
-```
-
-
-### Plot Combined vs Naive
-```{r}
-DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Naive, y = L2FC_Combined, color = CompareDEG_Comb))+
-  geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
-  geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
-  geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_C6_wide %>% filter(CompareDEG_Comb == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_C6_wide %>% filter(CompareDEG_Comb != "NotDE"), alpha = 0.6, size = 2) +
-  theme_bw() +
-  theme(axis.title.x = element_text(size = axis.title.sz), 
-        axis.title.y = element_text(size = axis.title.sz), 
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
-        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
-        legend.title=element_text(size=leg.title.sz), 
-        legend.box.background = element_rect(color = "black"), 
-        legend.position="top")+
-  ylim(-9, 9)+
-  xlim(-9,9)+
-  scale_color_manual(
-    values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#D95F02")) +
-  labs(x = expression(paste('log'[2]*'FC (Naive)')),
-       y = expression(paste('log'[2]*'FC (Combined-Primed)')), 
-       color = NULL)+
-  guides(color=guide_legend(nrow=2))+
-  annotate(geom="text", x=5.25, y=9, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-5, y=-9, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_C6_C.plot
-```
-
-
-### Venn Diagrams
-
-#### Temperature vs Naive
-
-Upregulated
-```{r}
-##Gene Lists
-C6_TvV_up<-list(
-  Temperature = DES_C6_res$gene[which(DES_C6_res$Treatment=="Temperature" &
-                                      DES_C6_res$padj < 0.05 & 
-                                      DES_C6_res$L2FC > 0)],
-  Naive = DES_C6_res$gene[which(DES_C6_res$Treatment=="Naive" &
-                                   DES_C6_res$padj < 0.05 & 
-                                    DES_C6_res$L2FC > 0)])
-##Venn Diagram
-C6_TvV_up_Venn.plot<-ggvenn(C6_TvV_up, 
-       fill_color=c(Treat.colors.o[c(3,2)]), fill_alpha = 0.7, show_percentage = F,
-        text_size=levels.sz, set_name_size=0);C6_TvV_up_Venn.plot
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/C6_TvV_up_Venn.png", plot=C6_TvV_up_Venn.plot, dpi=300, width=3, height=3, units="in")
-
-```
-
-
-Downregulated
-```{r}
-##Gene Lists
-C6_TvV_down<-list(
-  Temperature = DES_C6_res$gene[which(DES_C6_res$Treatment=="Temperature" &
-                                      DES_C6_res$padj < 0.05 & 
-                                      DES_C6_res$L2FC < 0)],
-  Naive = DES_C6_res$gene[which(DES_C6_res$Treatment=="Naive" &
-                                   DES_C6_res$padj < 0.05 & 
-                                    DES_C6_res$L2FC < 0)])
-##Venn Diagram
-C6_TvV_down_Venn.plot<-ggvenn(C6_TvV_down, 
-       fill_color=c(Treat.colors.o[c(3,2)]), fill_alpha = 0.7, show_percentage = F,
-        text_size=levels.sz, set_name_size=0);C6_TvV_down_Venn.plot
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/C6_TvV_down_Venn.png", plot=C6_TvV_down_Venn.plot, dpi=300, width=3, height=3, units="in")
-
-```
-
-
-#### Nutrients vs Naive
-Upregulated
-```{r}
-##Gene Lists
-C6_NvV_up<-list(
-  Temperature = DES_C6_res$gene[which(DES_C6_res$Treatment=="Nutrients" &
-                                      DES_C6_res$padj < 0.05 & 
-                                      DES_C6_res$L2FC > 0)],
-  Naive = DES_C6_res$gene[which(DES_C6_res$Treatment=="Naive" &
-                                   DES_C6_res$padj < 0.05 & 
-                                    DES_C6_res$L2FC > 0)])
-##Venn Diagram
-C6_NvV_up_Venn.plot<-ggvenn(C6_NvV_up, 
-       fill_color=c(Treat.colors.o[c(4,2)]), fill_alpha = 0.7, show_percentage = F,
-        text_size=levels.sz, set_name_size=0);C6_NvV_up_Venn.plot
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/C6_NvV_up_Venn.png", plot=C6_NvV_up_Venn.plot, dpi=300, width=3, height=3, units="in")
-
-```
-
-
-Downregulated
-```{r}
-##Gene Lists
-C6_NvV_down<-list(
-  Temperature = DES_C6_res$gene[which(DES_C6_res$Treatment=="Nutrients" &
-                                      DES_C6_res$padj < 0.05 & 
-                                      DES_C6_res$L2FC < 0)],
-  Naive = DES_C6_res$gene[which(DES_C6_res$Treatment=="Naive" &
-                                   DES_C6_res$padj < 0.05 & 
-                                    DES_C6_res$L2FC < 0)])
-##Venn Diagram
-C6_NvV_down_Venn.plot<-ggvenn(C6_NvV_down, 
-       fill_color=c(Treat.colors.o[c(4,2)]), fill_alpha = 0.7, show_percentage = F,
-        text_size=levels.sz, set_name_size=0);C6_NvV_down_Venn.plot
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/C6_NvV_down_Venn.png", plot=C6_NvV_down_Venn.plot, dpi=300, width=3, height=3, units="in")
-
-```
-
-
-#### Combined vs Naive
-Upregulated
-```{r}
-##Gene Lists
-C6_CvV_up<-list(
-  Temperature = DES_C6_res$gene[which(DES_C6_res$Treatment=="Combined" &
-                                      DES_C6_res$padj < 0.05 & 
-                                      DES_C6_res$L2FC > 0)],
-  Naive = DES_C6_res$gene[which(DES_C6_res$Treatment=="Naive" &
-                                   DES_C6_res$padj < 0.05 & 
-                                    DES_C6_res$L2FC > 0)])
-##Venn Diagram
-C6_CvV_up_Venn.plot<-ggvenn(C6_CvV_up, 
-       fill_color=c(Treat.colors.o[c(5,2)]), fill_alpha = 0.7, show_percentage = F,
-        text_size=levels.sz, set_name_size=0);C6_CvV_up_Venn.plot
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/C6_CvV_up_Venn.png", plot=C6_CvV_up_Venn.plot, dpi=300, width=3, height=3, units="in")
-
-```
-
-
-Downregulated
-```{r}
-##Gene Lists
-C6_CvV_down<-list(
-  Temperature = DES_C6_res$gene[which(DES_C6_res$Treatment=="Combined" &
-                                      DES_C6_res$padj < 0.05 & 
-                                      DES_C6_res$L2FC < 0)],
-  Naive = DES_C6_res$gene[which(DES_C6_res$Treatment=="Naive" &
-                                   DES_C6_res$padj < 0.05 & 
-                                    DES_C6_res$L2FC < 0)])
-##Venn Diagram
-C6_CvV_down_Venn.plot<-ggvenn(C6_CvV_down, 
-       fill_color=c(Treat.colors.o[c(5,2)]), fill_alpha = 0.7, show_percentage = F,
-        text_size=levels.sz, set_name_size=0);C6_CvV_down_Venn.plot
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/C6_CvV_down_Venn.png", plot=C6_CvV_down_Venn.plot, dpi=300, width=3, height=3, units="in")
-
-```
 
 
 # Functional Enrichment
@@ -640,9 +535,6 @@ Genes_C6_T.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Temperature < 0.05 &
 Genes_C6_T.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Temperature < 0.05 &
                                         DES_C6_wide$L2FC_Temperature < 0)]
 
-##Unique to Primed relative to Naive
-Genes_C6_Temp<-DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp == "SigDE in Primed")]
-
 ```
 
 
@@ -655,9 +547,6 @@ Genes_C6_N.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Nutrients < 0.05 &
 ##Down-regulated
 Genes_C6_N.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Nutrients < 0.05 &
                                         DES_C6_wide$L2FC_Nutrients < 0)]
-
-##Unique to Primed relative to Naive
-Genes_C6_Nutr<-DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr == "SigDE in Primed")]
 
 ```
 
@@ -672,9 +561,6 @@ Genes_C6_C.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Combined < 0.05 &
 Genes_C6_C.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Combined < 0.05 &
                                         DES_C6_wide$L2FC_Combined < 0)]
 
-##Unique to Primed relative to Naive
-Genes_C6_Comb<-DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb == "SigDE in Primed")]
-
 ```
 
 
@@ -688,27 +574,10 @@ Genes_C6_V.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Naive < 0.05 &
 Genes_C6_V.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Naive < 0.05 &
                                         DES_C6_wide$L2FC_Naive < 0)]
 
-##Full Shared Response
-Genes_C6_Shared<-unique(DES_C6_wide$gene[which(
-    DES_C6_wide$CompareDEG_Temp == "Shared SigDE Response" |
-    DES_C6_wide$CompareDEG_Nutr == "Shared SigDE Response" |
-    DES_C6_wide$CompareDEG_Comb == "Shared SigDE Response")])
-
 ```
 
 
 ### Temperature Primed
-
-#### Unique vs Naive
-```{r}
-GO_C6_Temp <- enricher(gene=Genes_C6_Temp, universe=Genes_C6,
-     pAdjustMethod = "BH", qvalueCutoff = 0.05,
-     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
-     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
-
-#No enriched terms
-```
-
 
 #### Upregulated
 ```{r}
@@ -744,17 +613,6 @@ GO_C6_T.dn.res$Response<-"Repressed in Temperature"
 
 ### Nutrients Primed
 
-#### Unique vs Naive
-```{r}
-GO_C6_Nutr <- enricher(gene=Genes_C6_Nutr, universe=Genes_C6,
-     pAdjustMethod = "BH", qvalueCutoff = 0.05,
-     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
-     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
-
-#No enriched terms
-```
-
-
 #### Upregulated
 ```{r}
 GO_C6_N.up <- enricher(gene=Genes_C6_N.up, universe=Genes_C6,
@@ -789,17 +647,6 @@ GO_C6_N.dn.res$Response<-"Repressed in Nutrients"
 
 ### Combined Primed
 
-#### Unique vs Naive
-```{r}
-GO_C6_Comb <- enricher(gene=Genes_C6_Comb, universe=Genes_C6,
-     pAdjustMethod = "BH", qvalueCutoff = 0.05,
-     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
-     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
-
-#No enriched terms
-```
-
-
 #### Upregulated
 ```{r}
 GO_C6_C.up <- enricher(gene=Genes_C6_C.up, universe=Genes_C6,
@@ -833,22 +680,6 @@ GO_C6_C.dn.res$Response<-"Repressed in Combined"
 
 
 ### Naive Response
-
-#### Shared Response
-```{r}
-GO_C6_Shared <- enricher(gene=Genes_C6_Shared, universe=Genes_C6,
-     pAdjustMethod = "BH", qvalueCutoff = 0.05,
-     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
-     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
-
-dotplot(GO_C6_Shared, showCategory = 25, label_format = 50)
-
-##Save Results
-GO_C6_Shared.res<-data.frame(GO_C6_Shared)
-GO_C6_Shared.res$Timepoint<-"C6"
-GO_C6_Shared.res$Response<-"Shared Response"
-```
-
 
 #### Upregulated
 ```{r}
@@ -941,8 +772,13 @@ GO_Terms_C6$Gene_Ratio<-GO_Terms_C6$SigGenes/GO_Terms_C6$TermGenes
 
 unique(GO_Terms_C6$Description)
 ```
+Update below here
 
+"tumor necrosis factor-mediated signaling pathway"
+"mismatch repair"
+"homophilic cell adhesion via plasma membrane adhesion molecules"   
 
+rm("response to stress")
 #### Set Process Categories
 ```{r}
 GO_Terms_C6$Group<-"Proteolysis"
