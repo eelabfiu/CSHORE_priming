@@ -554,7 +554,7 @@ summarise_DE_counts <- function(all_res) {
                  "Temperature vs Nutrients",
                  "Nutrients vs Combined")
     )) %>%
-    select(contrast_label, Timepoint, `DEGs [up, down]`) %>%
+    dplyr::select(contrast_label, Timepoint, `DEGs [up, down]`) %>%
     pivot_wider(names_from = Timepoint, values_from = `DEGs [up, down]`) %>%
     arrange(contrast_label)
   
@@ -801,6 +801,41 @@ GO_PP_Shared.plot<-dotplot(GO_PP_Shared, showCategory = 25, label_format = 50); 
 GO_PP_Shared.res<-data.frame(GO_PP_Shared)
 GO_PP_Shared.res$Timepoint<-"PP"
 GO_PP_Shared.res$Response<-"Shared Response"
+
+# Separate UP and DOWN
+Genes_PP_Shared_UP<-DES_PP_wide %>%
+  filter(CompareCases == "Shared Response") %>%
+  filter(L2FC_Temperature > 0) %>%
+  pull(gene)
+
+GO_PP_Shared_Up <- enricher(gene=Genes_PP_Shared_UP, universe=Genes_PP,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PP_Shared_UP.plot<-dotplot(GO_PP_Shared_Up, showCategory = 25, label_format = 50); GO_PP_Shared_UP.plot
+
+##Save Results
+GO_PP_Shared_up.res<-data.frame(GO_PP_Shared)
+GO_PP_Shared_up.res$Timepoint<-"PP"
+GO_PP_Shared_up.res$Response<-"Shared upregulated Response"
+
+Genes_PP_Shared_down<-DES_PP_wide %>%
+  filter(CompareCases == "Shared Response") %>%
+  filter(L2FC_Temperature < 0) %>%
+  pull(gene)
+
+GO_PP_Shared_down <- enricher(gene=Genes_PP_Shared_down, universe=Genes_PP,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PP_Shared_down.plot<-dotplot(GO_PP_Shared_down, showCategory = 25, label_format = 50); GO_PP_Shared_down.plot
+
+##Save Results
+GO_PP_Shared_down.res<-data.frame(GO_PP_Shared)
+GO_PP_Shared_down.res$Timepoint<-"PP"
+GO_PP_Shared_down.res$Response<-"Shared downregulated Response"
 ```
 
 

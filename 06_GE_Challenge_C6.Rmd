@@ -198,7 +198,7 @@ run_all_DESeq2_contrasts_C6 <- function(dds,
       t1 <- treatments[i]; t2 <- treatments[j]
 
       # main coefs only
-      lab_C6 <- sprintf("%s - %s", t1, t2)
+      lab_C6 <- sprintf("%s vs %s", t1, t2)
       out[[lab_C6]] <- .results_with_shrink(
         dds,
         contrast_or_name = list(c(trt_coef(t1)), c(trt_coef(t2))),
@@ -231,18 +231,18 @@ Updated with Javi's new script
 summarise_DE_counts_C6 <- function(all_res_C6) {
   
   # --- Parse comparison labels into num / den ---
+  pattern <- "^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$"
+
   parsed <- all_res_C6 %>%
-    mutate(
-      num       = str_match(comparison, "^[^:]+:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*")[,2],
-      den       = str_match(comparison, "(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$")[,2]
-    )
-  
+    mutate(num = str_match(comparison, pattern)[, 2],
+           den = str_match(comparison, pattern)[, 3]
+  )
   # --- Define contrasts of interest ---
   wanted <- tibble(
     num = c("Naive", "Temperature","Nutrients","Combined",   
-            "Temperature","Nutrients","Combined"),
+            "Naive", "Naive", "Naive"),
     den = c("Ambient","Ambient","Ambient", "Ambient",
-            "Naive", "Naive", "Naive")
+            "Temperature","Nutrients","Combined")
   )
   
   # --- Summarise significant DE genes per contrast ---
@@ -265,9 +265,9 @@ summarise_DE_counts_C6 <- function(all_res_C6) {
                  "Temperature vs Ambient",
                  "Nutrients vs Ambient",
                  "Combined vs Ambient",
-                 "Temperature vs Naive",
-                 "Nutrients vs Naive",
-                 "Combined vs Naive")
+                 "Naive vs Temperature",
+                 "Naive vs Nutrients",
+                 "Naive vs Combined")
     ))
   
   return(DE_tab)
