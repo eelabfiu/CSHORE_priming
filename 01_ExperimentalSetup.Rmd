@@ -1,7 +1,7 @@
 ---
 title: "Experimental Setup of Priming Conditions"
-author: "Serena Hackerott and Harmony Martell"
-date: "07/20/2023"
+author: "Serena Hackerott"
+date: "10/16/2025"
 output:
   html_document:
     toc: yes
@@ -126,13 +126,61 @@ Design$Stress[which(Design$Priming=="Ambient")]<-Design$Stress[which(Design$Prim
 Design$Stress[which(Design$Priming=="Naive")]<-Design$Stress[which(Design$Priming=="Naive")]-.1
 
 ##Offset Timing for Plotting Visibility
-Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-7]<-
-  Design$Date.Time[which(Design$Priming=="Naive"& Design$Phase=="Challenge")][-7]+(2*60*60)
+Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-8]<-
+  Design$Date.Time[which(Design$Priming=="Naive"& Design$Phase=="Challenge")][-8]+(2*60*60)
 
 ```
 
 
 ### Plot Experimental Phases
+
+#### Priming Timeline
+```{r}
+Priming<-subset(Design, Phase != "Challenge")
+
+ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
+  geom_line(linewidth=bar.sz+2)+
+  scale_color_manual(values = c("darkorchid4", "dodgerblue3", "indianred3"))+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), 
+        axis.text.y=element_blank(), 
+        axis.ticks.y=element_blank(), 
+        legend.position="none")+
+  labs(x="Date", y="Stress Level")+
+  ylim(-.5,7.5)+
+  geom_point(data=Timepoints, aes(x=Date.Time, y=Stress),
+             color="grey0", size=point.sz+1)
+```
+
+
+#### Challenge Timeline
+```{r}
+##Subset Phase
+Challenge<-subset(Design, Phase == "Challenge")
+
+##Offset Timing for Plotting Visibility
+Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]<-
+  Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]-(60*60)
+
+##Plot
+ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=Stress)) +
+  geom_line(linewidth=bar.sz+2)+
+  scale_color_manual(values = c("darkorchid4", "dodgerblue3", "indianred3"))+
+  theme_classic()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"), 
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.position="none")+
+  labs(x="Date", y="Degrees Above Ambient")+
+  ylim(-0.5,7.5)+
+  geom_point(data=Timepoints[-c(1:3),], aes(x=Date.Time, y=Stress),
+             color="grey0", size=point.sz+1)
+```
+
+
 ```{r Figure 1A}
 ####Plot Experimental Phases
 Priming_Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +

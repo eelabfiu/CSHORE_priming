@@ -23,6 +23,7 @@ Recovery,4/24/2022,12:00,0,Ambient
 Challenge,4/25/2022,12:00,0,Ambient
 Challenge,4/26/2022,12:00,0,Ambient
 Challenge,4/27/2022,12:00,0,Ambient
+Challenge,4/28/2022,13:00,0,Ambient
 Acclimation,4/4/2022,12:00,0,Naive
 Acclimation,4/5/2022,12:00,0,Naive
 Acclimation,4/6/2022,12:00,0,Naive
@@ -51,6 +52,7 @@ Challenge,4/26/2022,1:00,7,Naive
 Challenge,4/26/2022,4:00,0,Naive
 Challenge,4/26/2022,12:00,0,Naive
 Challenge,4/27/2022,12:00,0,Naive
+Challenge,4/28/2022,13:00,0,Naive
 Acclimation,4/4/2022,12:00,0,Primed
 Acclimation,4/5/2022,12:00,0,Primed
 Acclimation,4/6/2022,12:00,0,Primed
@@ -80,3 +82,4 @@ Challenge,4/26/2022,1:00,7,Primed
 Challenge,4/26/2022,4:00,0,Primed
 Challenge,4/26/2022,12:00,0,Primed
 Challenge,4/27/2022,12:00,0,Primed
+Challenge,4/28/2022,13:00,0,Primed
