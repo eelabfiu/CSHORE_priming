@@ -112,14 +112,10 @@ DES_Chal<-DESeq(DDS_Chal)
 resultsNames(DES_Chal)
 
 ```
-
-
 #### Extract Contrasts
 ```{r}
 
-## Wrapper to extract results for all contrasts 
-
-# -- Helper to uniquely match a coef name from resultsNames() --
+# --- Helper: uniquely match one coef name from resultsNames() ---
 .find_coef <- function(nn, pattern) {
   hits <- grep(pattern, nn, value = TRUE)
   if (length(hits) != 1L) {
@@ -129,155 +125,111 @@ resultsNames(DES_Chal)
   hits
 }
 
-# -- Core: run a comparison and attach shrunken LFC correctly --
+# --- Core: run results() + shrink, returning a tidy data.frame ---
 .results_with_shrink <- function(dds, contrast_or_name, label) {
-  # 1) Unshrunken results (for p/padj)
+  # Unshrunken results for inference
   if (is.character(contrast_or_name) && length(contrast_or_name) == 1L) {
-    # single coefficient -> use name=
     res <- results(dds, name = contrast_or_name)
-    # 2) Shrink with apeglm (only valid for coef/name)
+    # Shrinkage for display
     lfc_shr <- lfcShrink(dds, coef = contrast_or_name, type = "apeglm")$log2FoldChange
   } else {
-    # list / linear contrast -> use contrast=
     res <- results(dds, contrast = contrast_or_name)
-    # 2) Shrink with ashr (supports contrasts)
     lfc_shr <- lfcShrink(dds, contrast = contrast_or_name, type = "ashr")$log2FoldChange
   }
-
   out <- as.data.frame(res)
   out$lfc_shrunk <- lfc_shr
-  out$comparison <- label
+  out$comparison <- label              # scalar -> recycled to nrow(out)
   out$gene <- rownames(out)
   out
 }
 
-# -- Public wrapper using Timepoint (PP, RE) and Treatment (Ambient ref) --
+# --- Public wrapper using your coefficient names exactly as shown ---
 run_all_DESeq2_contrasts_Chal <- function(dds,
-                                     treatments = c("Temperature","Naive"),
-                                     treatment_ref = "Ambient",
-                                     time_ref = "C1",
-                                     time_alt = c("C2", "C3", "C4", "C5", "C6")) {
+                                          treatments   = c("Temperature","Naive"),
+                                          treatment_ref = "Ambient",
+                                          time_ref      = "C1",
+                                          time_alt      = c("C2","C3","C4","C5","C6")) {
   stopifnot(inherits(dds, "DESeqDataSet"))
   nn <- resultsNames(dds)
 
-  # Coef name resolvers (adjust regex if your names differ slightly)
-  time_coef <- .find_coef(nn, sprintf("^Timepoint[_]*%s[_]*vs[_]*%s$", time_alt, time_ref))
+  # Resolvers for *one* timepoint / treatment at a time
   trt_coef  <- function(trt)
-    .find_coef(nn, sprintf("^Treatment_%s[_]*vs[_]*%s$", trt, treatment_ref))
-  inter_coef <- function(trt)
-    .find_coef(nn, sprintf("^Timepoint%s[.]*Treatment%s$", time_alt, trt))
+    .find_coef(nn, paste0("^Treatment_", trt, "_vs_", treatment_ref, "$"))
 
-  out <- list()
+  time_coef <- function(tp)
+    .find_coef(nn, paste0("^Timepoint_", tp, "_vs_", time_ref, "$"))
 
-  # A) Treatment vs Ambient within C1 (reference timepoint): single coef -> name=
+  inter_coef <- function(trt, tp)
+    .find_coef(nn, paste0("^Timepoint", tp, "\\.Treatment", trt, "$"))
+
+  out_list <- list()
+
+  ## A) Treatment vs Ambient within C1 (reference time)
   for (trt in treatments) {
-    lab <- sprintf("C1: %s vs %s", trt, treatment_ref)
-    out[[lab]] <- .results_with_shrink(dds, contrast_or_name = trt_coef(trt), label = lab)
+    lab <- sprintf("%s: %s vs %s", time_ref, trt, treatment_ref)
+    out_list[[lab]] <- .results_with_shrink(dds, trt_coef(trt), lab)
   }
 
-  # B) Treatment vs Ambient within C2-C6: (main + interaction) -> list contrast
-  for (trt in treatments) {
-    lab <- sprintf("C2: %s vs %s", trt, treatment_ref)
-    out[[lab]] <- .results_with_shrink(
-      dds,
-      contrast_or_name = list(c(trt_coef(trt), inter_coef(trt))),
-      label = lab
-    )
-  }
-
-  # C) Time change (C1-C6) within each treatment
-  # Ambient: single coef
-  lab <- sprintf("Time: %s - %s within %s", time_alt, time_ref, treatment_ref)
-  out[[lab]] <- .results_with_shrink(dds, contrast_or_name = time_coef, label = lab)
-
-  # Non-ambient: (time main + interaction)
-  for (trt in treatments) {
-    lab <- sprintf("Time: %s - %s within %s", time_alt, time_ref, trt)
-    out[[lab]] <- .results_with_shrink(
-      dds,
-      contrast_or_name = list(c(time_coef, inter_coef(trt))),
-      label = lab
-    )
-  }
-
-  # D) Direct treatment to treatment comparisons within timepoints
-  if (length(treatments) >= 2) {
-    for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
-      if (i >= j) next
-      t1 <- treatments[i]; t2 <- treatments[j]
-
-      # C1: main coefs only
-      lab_c1 <- sprintf("C1: %s - %s", t1, t2)
-      out[[lab_c1]] <- .results_with_shrink(
+  ## B) Treatment vs Ambient within each alternative timepoint (main + interaction)
+  for (tp in time_alt) {
+    for (trt in treatments) {
+      lab <- sprintf("%s: %s vs %s", tp, trt, treatment_ref)
+      out_list[[paste0("Trt_vs_Ref_", tp, "_", trt)]] <- .results_with_shrink(
         dds,
-        contrast_or_name = list(c(trt_coef(t1)), c(trt_coef(t2))),
-        label = lab_c1
-      )
-
-      # C2: (main + interaction) for each
-      lab_c2 <- sprintf("C2: %s - %s", t1, t2)
-      out[[lab_c2]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(
-          c(trt_coef(t1), inter_coef(t1)),
-          c(trt_coef(t2), inter_coef(t2))
-        ),
-        label = lab_c2
-      )
-      
-      # C3: (main + interaction) for each
-      lab_c3 <- sprintf("C3: %s - %s", t1, t2)
-      out[[lab_c3]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(
-          c(trt_coef(t1), inter_coef(t1)),
-          c(trt_coef(t2), inter_coef(t2))
-        ),
-        label = lab_c3
-      )
-      
-      # C4: (main + interaction) for each
-      lab_c4 <- sprintf("C4: %s - %s", t1, t2)
-      out[[lab_c4]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(
-          c(trt_coef(t1), inter_coef(t1)),
-          c(trt_coef(t2), inter_coef(t2))
-        ),
-        label = lab_c4
-      )
-      
-      # C5: (main + interaction) for each
-      lab_c5 <- sprintf("C5: %s - %s", t1, t2)
-      out[[lab_c5]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(
-          c(trt_coef(t1), inter_coef(t1)),
-          c(trt_coef(t2), inter_coef(t2))
-        ),
-        label = lab_c5
-      )
-      
-      # C6: (main + interaction) for each
-      lab_c6 <- sprintf("C6: %s - %s", t1, t2)
-      out[[lab_c6]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(
-          c(trt_coef(t1), inter_coef(t1)),
-          c(trt_coef(t2), inter_coef(t2))
-        ),
-        label = lab_c6
+        contrast_or_name = list(c(trt_coef(trt), inter_coef(trt, tp))),
+        label = lab
       )
     }
   }
 
-  bind_rows(out) %>%
+  ## C) Time change (tp - C1) within each treatment
+  # Ambient: single time coef
+  for (tp in time_alt) {
+    lab <- sprintf("Time: %s - %s within %s", tp, time_ref, treatment_ref)
+    out_list[[paste0("Time_", tp, "_Ambient")]] <- .results_with_shrink(
+      dds, contrast_or_name = time_coef(tp), label = lab
+    )
+  }
+  # Non-ambient: time main + interaction for each treatment
+  for (tp in time_alt) {
+    for (trt in treatments) {
+      lab <- sprintf("Time: %s - %s within %s", tp, time_ref, trt)
+      out_list[[paste0("Time_", tp, "_", trt)]] <- .results_with_shrink(
+        dds,
+        contrast_or_name = list(c(time_coef(tp), inter_coef(trt, tp))),
+        label = lab
+      )
+    }
+  }
+
+  ## D) Direct treatment-to-treatment within each timepoint
+  if (length(treatments) >= 2) {
+    for (tp in c(time_ref, time_alt)) {
+      for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
+        if (i >= j) next
+        t1 <- treatments[i]; t2 <- treatments[j]
+        lab <- sprintf("%s: %s - %s", tp, t1, t2)
+        if (tp == time_ref) {
+          # C1: main effects only
+          contr <- list(c(trt_coef(t1)), c(trt_coef(t2)))
+        } else {
+          # C2..C6: (main + interaction) for each
+          contr <- list(
+            c(trt_coef(t1), inter_coef(t1, tp)),
+            c(trt_coef(t2), inter_coef(t2, tp))
+          )
+        }
+        out_list[[paste0("TrtDiff_", tp, "_", t1, "_minus_", t2)]] <-
+          .results_with_shrink(dds, contr, lab)
+      }
+    }
+  }
+
+  bind_rows(out_list) %>%
     relocate(gene, comparison, lfc_shrunk, log2FoldChange, lfcSE, stat, pvalue, padj)
 }
 
-
 ```
-
 
 ```{r, using the wrapper above}
 
