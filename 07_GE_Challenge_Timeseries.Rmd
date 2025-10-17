@@ -238,6 +238,7 @@ all_res_Chal <- run_all_DESeq2_contrasts_Chal(DES_Chal)
 head(all_res_Chal)
 
 unique(all_res_Chal$comparison)
+
 ```
 
 
@@ -246,27 +247,45 @@ unique(all_res_Chal$comparison)
 ```{r}
 
 summarise_DE_counts_Chal <- function(all_res_Chal) {
-  
-  # --- Parse comparison labels into Timepoint / num / den ---
-  parsed <- all_res_Chal %>%
-    mutate(
-      Timepoint = str_match(comparison, "^(C1|C2|C3|C4|C5|C6)")[,2],
-      num       = str_match(comparison, "^[^:]+:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*")[,2],
-      den       = str_match(comparison, "(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$")[,2]
+
+  # Pattern A: treatment contrasts like "C2: Temperature vs Ambient" (or with "-")
+  rx_comp <- "^(C[1-6])\\s*:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$"
+  # Pattern B: time contrasts like "Time: C2 - C1 within Temperature" (to ignore)
+  rx_time <- "^Time:\\s*(C[1-6])\\s*[-??????]\\s*C1\\s*within\\s*([A-Za-z0-9]+)\\s*$"
+
+  df <- all_res_Chal %>%
+    dplyr::mutate(comparison = as.character(comparison)) %>%
+    # Try to parse as treatment contrast (A)
+    dplyr::mutate(.mA = str_match(comparison, rx_comp),
+           TP_A = .mA[,2], NUM_A = .mA[,3], DEN_A = .mA[,4]) %>%
+    # Try to parse as time contrast (B) just so we can recognize & drop them
+    dplyr::mutate(.mB = str_match(comparison, rx_time),
+           TP_B = .mB[,2], WITHIN_B = .mB[,3]) %>%
+    dplyr::select(-.mA, -.mB)
+
+  # Keep ONLY rows parsed as treatment contrasts (A): these have non-NA NUM_A & DEN_A
+  parsed <- df %>%
+    filter(!is.na(NUM_A), !is.na(DEN_A), !is.na(TP_A)) %>%
+    transmute(
+      gene,
+      Timepoint = factor(TP_A, levels = paste0("C",1:6)),
+      num = trimws(NUM_A),
+      den = trimws(DEN_A),
+      log2FoldChange, lfcSE, pvalue, padj
     )
-  
-  # --- Define contrasts of interest ---
-  wanted <- tibble(
-    num = c("Temperature","Naive","Temperature"),
-    den = c("Ambient","Ambient","Naive")
+
+  # Contrasts to report
+  wanted <- tribble(
+    ~num,          ~den,
+    "Temperature", "Ambient",
+    "Naive",       "Ambient",
+    "Temperature", "Naive"
   )
-  
-  # --- Summarise significant DE genes per contrast and timepoint ---
+
   DE_tab <- parsed %>%
-    semi_join(wanted, by = c("num", "den")) %>%
-    filter(Timepoint %in% c("C1", "C2", "C3", "C4", "C5", "C6")) %>%
-    group_by(Timepoint, num, den) %>%
-    summarise(
+    semi_join(wanted, by = c("num","den")) %>%
+    dplyr::group_by(Timepoint, num, den) %>%
+    dplyr::summarise(
       nsig = sum(!is.na(padj) & padj < 0.05),
       nup  = sum(!is.na(padj) & padj < 0.05 & log2FoldChange > 0),
       ndn  = sum(!is.na(padj) & padj < 0.05 & log2FoldChange < 0),
@@ -274,138 +293,26 @@ summarise_DE_counts_Chal <- function(all_res_Chal) {
     ) %>%
     mutate(
       `DEGs [up, down]` = paste0(nsig, " [", nup, ", ", ndn, "]"),
-      contrast_label = paste(num, "vs", den)
+      contrast_label = factor(
+        paste(num, "vs", den),
+        levels = c("Temperature vs Ambient",
+                   "Naive vs Ambient",
+                   "Temperature vs Naive")
+      )
     ) %>%
-    mutate(contrast_label = factor(
-      contrast_label,
-      levels = c("Temperature vs Ambient",
-                 "Naive vs Ambient",
-                 "Temperature vs Naive")
-    )) %>%
     dplyr::select(contrast_label, Timepoint, `DEGs [up, down]`) %>%
     pivot_wider(names_from = Timepoint, values_from = `DEGs [up, down]`) %>%
     arrange(contrast_label)
-  
-  return(DE_tab)
+
+  DE_tab
 }
 
 DE_Chal_tab <- summarise_DE_counts_Chal(all_res_Chal)
 print(DE_Chal_tab)
 
 
-
-
 ```
 
-
-
-Old contrasts script below
-### Extract Contrasts by Timepoint
-```{r}
-coef_names <- resultsNames(DDS_Chal)
-
-# Pull out the exact names of the main + interaction terms
-get_coefs <- function(Treatment, Timepoint) {
-  # main effect (difference at C1)
-  main_coef <- paste0("Treatment_", Treatment, "_vs_Ambient")
-  if (! main_coef %in% coef_names) {
-    stop("Could not find main term: ", main_coef)
-  }
-  if (Timepoint == "C1") {
-    return(main_coef)
-  }
-  # interaction term for C2-C6
-  int_coef <- paste0("Treatment", Treatment, ".Timepoint", Timepoint)
-  if (! int_coef %in% coef_names) {
-    stop("Could not find interaction term: ", int_coef)
-  }
-  c(main_coef, int_coef)
-}
-
-# Function to pull each contrast
-get_contrast <- function(dds, Treatment, Baseline, Timepoint) {
-  coefs1 <- get_coefs(Treatment, Timepoint)
-  
-  # for vs Control we subtract nothing; for Primed vs Naive we subtract Naive
-  if (Baseline == "Ambient") {
-    contrast_list <- list(coefs1, character(0))
-  } else {
-    coefs2        <- get_coefs(Baseline, Timepoint)
-    contrast_list <- list(coefs1, coefs2)
-  }
-  
-  # pull results, tidy up
-  res <- results(dds, contrast = contrast_list)
-  as.data.frame(res) %>%
-    rownames_to_column("gene") %>%
-    mutate(
-      Treatment      = Treatment,
-      Baseline = Baseline,
-      Timepoint  = Timepoint
-    )
-}
-
-# Build a grid of the 18 contrasts
-Timepoints <- paste0("C", 1:6)
-contrast_grid <- bind_rows(
-  expand.grid(Treatment      = c("Naive","Temperature"),
-              Baseline = "Ambient",
-              Timepoint  = Timepoints,
-              stringsAsFactors = FALSE),
-  expand.grid(Treatment      = "Temperature",
-              Baseline = "Naive",
-              Timepoint  = Timepoints,
-              stringsAsFactors = FALSE)
-)
-
-# Map over them and bind into one big results table
-DE_Chal <- pmap_dfr(
-  list(Treatment = contrast_grid$Treatment,
-       Baseline = contrast_grid$Baseline,
-       Timepoint  = contrast_grid$Timepoint),
-  ~ get_contrast(DDS_Chal, ..1, ..2, ..3)
-)
-
-# Add Expression based on padj < 0.05 and +/- L2FC
-DE_Chal<-DE_Chal %>% mutate(
-    Expression = case_when(
-      padj < 0.05 & log2FoldChange >  0 ~ "up",
-      padj < 0.05 & log2FoldChange <  0 ~ "down",
-      TRUE                               ~ NA))
-
-head(DE_Chal)
-```
-
-
-### Results Summary
-```{r}
-summary_tbl <- DE_Chal %>%
-  filter(!is.na(padj)) %>%
-  dplyr::count(Treatment, Baseline, Timepoint, Expression)
-
-summary_tbl <- summary_tbl %>%
-  unite("contrast", Treatment, Baseline, sep = " vs ") %>%
-  pivot_wider( 
-    names_from   = c(Timepoint, Expression),
-    values_from  = n,
-    values_fill  = 0,
-    names_sep    = "_"
-  ) %>%
-  # for each C1???C6, glue ???up/down??? into one column
-  rowwise() %>%
-  mutate(
-    C1 = paste0(C1_up + C1_down," (",C1_up, ",", C1_down, ")"),
-    C2 = paste0(C2_up + C2_down," (",C2_up, ",", C2_down, ")"),
-    C3 = paste0(C3_up + C3_down," (",C3_up, ",", C3_down, ")"),
-    C4 = paste0(C4_up + C4_down," (",C4_up, ",", C4_down, ")"),
-    C5 = paste0(C5_up + C5_down," (",C5_up, ",", C5_down, ")"),
-    C6 = paste0(C6_up + C6_down," (",C6_up, ",", C6_down, ")")
-  ) %>%
-  ungroup() %>%
-  select(contrast, C1:C6)
-
-summary_tbl
-```
 
 Throughout the Challenge, the transcriptional response of both Heated treatments peaks at C4 and remains relatively strong through C6. Temperature primed corals seem to display a more muted response compared to Naive in terms of overall DEGs. 10's-100's of genes differ between Primed and Naive throughout Challenge.
 

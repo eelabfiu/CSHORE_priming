@@ -104,7 +104,7 @@ str(TAGmeta)
 
 ### Annotation Files
 Note: Code for creating GO term annotation file is in GO_Annot.Rmd
-```{r} 
+```{r include=FALSE, eval=FALSE} 
 ##Load GO Annotation file
 AcerGene2GO <- read.delim("Data/ACER_GO.txt", header = F)
 colnames(AcerGene2GO) <- c("gene", "go_id")
@@ -504,7 +504,7 @@ DES_PP_res<-subset(DES_PP_res, contrast %in% c("Temperature vs Ambient","Combine
 
 ##Rename Columns
 DES_PP_res$Treatment<-ifelse(DES_PP_res$contrast=="Temperature vs Ambient", "Temperature", ifelse(DES_PP_res$contrast=="Combined vs Ambient", "Combined", NA))
-DES_PP_res<-DES_PP_res %>% rename(L2FC=log2FoldChange)
+DES_PP_res<-DES_PP_res %>% dplyr::rename(L2FC=log2FoldChange)
 
 ##Drop unnecessary contrast column
 DES_PP_res <- DES_PP_res %>%
