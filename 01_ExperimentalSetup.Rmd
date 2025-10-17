@@ -134,11 +134,11 @@ Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-8]
 
 ### Plot Experimental Phases
 
-#### Priming Timeline
+#### Full Timeline
 ```{r}
-Priming<-subset(Design, Phase != "Challenge")
 
-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
+##Plot Full Design
+Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
   geom_line(linewidth=bar.sz+2)+
   scale_color_manual(values = c("darkorchid4", "dodgerblue3", "indianred3"))+
   theme_classic()+
@@ -151,7 +151,11 @@ ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
   labs(x="Date", y="Stress Level")+
   ylim(-.5,7.5)+
   geom_point(data=Timepoints, aes(x=Date.Time, y=Stress),
-             color="grey0", size=point.sz+1)
+             color="grey0", size=point.sz); Design.plot
+
+##Save Figure
+ggsave(filename="Figures/01_Design/Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
+
 ```
 
 
@@ -162,22 +166,28 @@ Challenge<-subset(Design, Phase == "Challenge")
 
 ##Offset Timing for Plotting Visibility
 Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]<-
-  Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]-(60*60)
+  Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]-(1.75 *60*60)
+
+Challenge$Date.Time[which(Challenge$Date.Time==as.POSIXct("2022-04-26 12:00:00 EDT"))]<-as.POSIXct("2022-04-26 6:00:00 EDT")
 
 ##Plot
-ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=Stress)) +
+Challenge.Design.plot<-ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=Stress)) +
   geom_line(linewidth=bar.sz+2)+
   scale_color_manual(values = c("darkorchid4", "dodgerblue3", "indianred3"))+
   theme_classic()+
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle=45, hjust=1), 
         axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
         legend.position="none")+
-  labs(x="Date", y="Degrees Above Ambient")+
+  labs(x="Date and Time", y="Degrees (\u00B0C) Above Ambient")+
   ylim(-0.5,7.5)+
-  geom_point(data=Timepoints[-c(1:3),], aes(x=Date.Time, y=Stress),
-             color="grey0", size=point.sz+1)
+  xlim(as.POSIXct("2022-04-25 12:00:00 EDT"), as.POSIXct("2022-04-26 6:00:00 EDT"))+
+  geom_text(data=Timepoints[-c(1:3),], aes(x=(Date.Time+c(0, -1200, 0, 0, 1200, 0)), y=Stress+0.25, label=Timepoint), color="grey0", size=sig.sz, fontface="bold"); Challenge.Design.plot
+
+##Save Figure
+ggsave(filename="Figures/01_Design/Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
+
 ```
 
 
