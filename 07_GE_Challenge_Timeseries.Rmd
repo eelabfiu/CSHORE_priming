@@ -314,12 +314,12 @@ print(DE_Chal_tab)
 ```
 
 
-Throughout the Challenge, the transcriptional response of both Heated treatments peaks at C4 and remains relatively strong through C6. Temperature primed corals seem to display a more muted response compared to Naive in terms of overall DEGs. 10's-100's of genes differ between Primed and Naive throughout Challenge.
+Throughout the Challenge, the transcriptional response of both Heated treatments peaks at C4 and remains relatively strong through C6. Temperature primed corals seem to display a more muted response compared to Naive in terms of overall DEGs. 10's-100's of genes differ between Primed and Naive throughout Challenge. The difference between Primed and Naive peaks at C3
 
 
 Save Differential Expression Results
 ```{r}
-save(DE_Chal, file="Outputs/DE_Chal_Timeseries.RData")
+save(all_res_Chal, file="Outputs/DE_Chal_Timeseries.RData")
 ```
 
 
@@ -327,61 +327,110 @@ save(DE_Chal, file="Outputs/DE_Chal_Timeseries.RData")
 
 ### Organize DEG and LFC Data
 
+Load Differential Expression Results
+```{r}
+load(file = "Outputs/DE_Chal_Timeseries.RData")
+
+```
+
+
 Creating a dataframe to compare the responses of each of the Heated treatments (Temperature Primed vs Naive) at each Timepoint. Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
 "shared sigDE response", "shared sigDE, different response", "sigDE in Primed", "sigDE in Naive", "nonDE"
 
 ```{r}
-##Subset comparisons vs Ambient
-DE_Chal_vA<-subset(DE_Chal, Baseline=="Ambient")
+##Dataframe of DESeq Results of all Genes
+DES_Chal_res<- all_res_Chal %>%
+  separate(comparison, into = c("Timepoint", "contrast"), sep = ": ") %>%
+  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, lfcSE, lfc_shrunk, padj)
 
-DE_Chal_vA<-DE_Chal_vA %>% rename(L2FC=log2FoldChange)
+##keep only Temp vs Ambient and Naive vs Ambient
+DES_Chal_res<-subset(DES_Chal_res, contrast %in% c("Temperature vs Ambient","Naive vs Ambient"))
+
+##Rename Columns
+DES_Chal_res$Treatment<-ifelse(DES_Chal_res$contrast=="Temperature vs Ambient", "Primed", ifelse(DES_Chal_res$contrast=="Naive vs Ambient", "Naive", NA))
+DES_Chal_res<-DES_Chal_res %>% dplyr::rename(L2FC=log2FoldChange)
+
+##Drop unnecessary contrast column
+DES_Chal_res <- DES_Chal_res %>%
+      dplyr::select(-contrast)
 
 ##Wide DF 
-DE_Chal_vA_wide<- DE_Chal_vA %>% 
-  select(gene, Treatment, Timepoint, L2FC, padj) %>%
-  pivot_wider(
+DES_Chal_wide<- DES_Chal_res %>% pivot_wider(
     names_from  = Treatment,
-    values_from = c(L2FC, padj), 
-     names_glue  = "{.value}_{Treatment}")
+    values_from = c(L2FC, lfcSE, lfc_shrunk, padj))
+
+## Add stats to compare across contrasts by timepoint
+C1_res_delta <- results(DES_Chal, contrast=list(
+  c("Treatment_Naive_vs_Ambient"),
+  c("Treatment_Temperature_vs_Ambient")))
+
+C2_res_delta <- results(DES_Chal, contrast=list(
+  c("TimepointC2.TreatmentNaive"),
+  c("TimepointC2.TreatmentTemperature")))
+
+C3_res_delta <- results(DES_Chal, contrast=list(
+  c("TimepointC3.TreatmentNaive"),
+  c("TimepointC3.TreatmentTemperature")))
+
+C4_res_delta <- results(DES_Chal, contrast=list(
+  c("TimepointC4.TreatmentNaive"),
+  c("TimepointC4.TreatmentTemperature")))
+
+C5_res_delta <- results(DES_Chal, contrast=list(
+  c("TimepointC5.TreatmentNaive"),
+  c("TimepointC5.TreatmentTemperature")))
+
+C6_res_delta <- results(DES_Chal, contrast=list(
+  c("TimepointC6.TreatmentNaive"),
+  c("TimepointC6.TreatmentTemperature")))
 
 
-##Add Compare column for Naive vs Temperature
-DE_Chal_vA_wide <- DE_Chal_vA_wide %>%
+##Add Compare column
+DES_Chal_wide$padj_delta <- c(C1_res_delta$padj, C2_res_delta$padj, C3_res_delta$padj, C4_res_delta$padj, C5_res_delta$padj, C6_res_delta$padj)
+
+DES_Chal_wide <- DES_Chal_wide %>%
   mutate(CompareDEG = case_when(
-    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Temperature) == sign(L2FC_Naive) ~ "Shared SigDE Response", 
-    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
-      sign(L2FC_Temperature) != sign(L2FC_Naive) ~ "Shared SigDE, Different Response", 
-     padj_Temperature < 0.05 & padj_Naive > 0.05 ~ "SigDE in Primed",
-    padj_Temperature > 0.05 & padj_Naive < 0.05 ~ "SigDE in Naive", 
-    padj_Temperature > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Temperature) | is.na(padj_Naive) ~ "NotDE"))
-
+    padj_Primed < 0.05 & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "Shared SigDE, Same Response", 
+    padj_Primed < 0.05 & padj_Naive < 0.05 & padj_delta < 0.05 ~ "Shared SigDE, Different Response", 
+    padj_Primed < 0.05 & padj_Naive > 0.05 & padj_delta < 0.05 ~ "SigDE in Primed, Different Response",
+    padj_Primed > 0.05 & padj_Naive < 0.05 & padj_delta < 0.05 ~ "SigDE in Naive, Different Response", 
+    padj_Primed < 0.05 & padj_Naive > 0.05 & padj_delta >= 0.05 ~ "SigDE in Primed, Same Response",
+    padj_Primed > 0.05 & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "SigDE in Naive, Same Response", 
+    padj_Primed > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
+    is.na(padj_Primed) | is.na(padj_Naive) ~ "NotDE"))
 
 ##Check frequency of each Comparison case
-table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C1")]))
-table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C2")]))
-table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C3")]))
-table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C4")]))
-table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C5")]))
-table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C6")]))
-
- DE_Chal_vA_wide %>%
+DES_Chal_wide %>%
   dplyr::count(CompareDEG, Timepoint) %>%
   pivot_wider( 
     names_from   = c(Timepoint),
     values_from  = n)
+
+##Summarize Compare Column
+DES_Chal_wide <- DES_Chal_wide %>%
+  mutate(CompareCases = case_when(CompareDEG == "NotDE" ~ "NotDE", 
+                        CompareDEG == "Shared SigDE, Same Response" ~ "Shared Response", 
+                        CompareDEG == "SigDE in Primed, Same Response" ~ "Shared Response",
+                        CompareDEG == "SigDE in Naive, Same Response" ~ "Shared Response",
+                        CompareDEG == "SigDE in Primed, Different Response" ~ "Unique to Primed",
+                        CompareDEG == "SigDE in Naive, Different Response" ~ "Unique to Naive",
+                        CompareDEG == "Shared SigDE, Different Response" ~ "Different Response"))
 ```
 
 
 ### Plot Temperature DEG vs Naive DEG
 ```{r}
-DEG_Cross_Chal.plot<-ggplot(DE_Chal_vA_wide, aes(x = L2FC_Naive, y = L2FC_Temperature, color = CompareDEG))+
+##Colors by Comparison Case
+Cross_Chal_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF",  "Unique to Naive" = "#28BBECFF", "Unique to Primed"   = "#BA1E02FF", "Different Response" = "#7570B3")
+
+
+DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = L2FC_Naive, y = L2FC_Primed, color = CompareCases))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DE_Chal_vA_wide %>% filter(CompareDEG == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DE_Chal_vA_wide %>% filter(CompareDEG != "NotDE"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_Chal_wide %>% filter(CompareCases == "NotDE"), alpha = 0.3, size = 1) +
+  geom_point(data = DES_Chal_wide %>% filter(CompareCases == "Shared Response"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_Chal_wide %>% filter(CompareCases != "NotDE" & CompareCases != "Shared Response"), alpha = 0.8, size = 2) +
   theme_bw() +
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
@@ -395,13 +444,11 @@ DEG_Cross_Chal.plot<-ggplot(DE_Chal_vA_wide, aes(x = L2FC_Naive, y = L2FC_Temper
         strip.background = element_rect(fill="white"))+
   ylim(-12, 12)+
   xlim(-12, 12)+
-  scale_color_manual(
-    values = c( "Shared SigDE Response" = "#7570B3", "NotDE"= "grey80", "SigDE in Naive"   = "#28BBECFF", "SigDE in Primed"  = "#BA1E02FF")) +
+  scale_color_manual(values = Cross_Chal_Compare.cols) +
   labs(x = expression(paste('log'[2]*'FC (Naive)')),
        y = expression(paste('log'[2]*'FC (Temperature-Primed)')), 
        color = NULL)+
-  guides(color=guide_legend(nrow=2))+
-  guides(color = guide_legend(override.aes = list(size=c(5))))+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
   facet_wrap(~Timepoint, nrow=2); DEG_Cross_Chal.plot
 ```
 
@@ -414,7 +461,7 @@ DEG_Cross_Chal.plot<-ggplot(DE_Chal_vA_wide, aes(x = L2FC_Naive, y = L2FC_Temper
 #### Gene Universes
 ```{r}
 ##List of all Genes
-Genes_Chal<-unique(DE_Chal_vA_wide$gene)
+Genes_Chal<-unique(DES_Chal_wide$gene)
 
 ```
 
@@ -422,74 +469,74 @@ Genes_Chal<-unique(DE_Chal_vA_wide$gene)
 #### Temperature Primed
 ```{r}
 ##Up-regulated
-Genes_Chal_TvA.up_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C1")]
+Genes_Chal_TvA.up_C1<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed > 0 &
+                                          DES_Chal_wide$Timepoint=="C1")]
 
-Genes_Chal_TvA.up_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C2")]
+Genes_Chal_TvA.up_C2<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed > 0 &
+                                          DES_Chal_wide$Timepoint=="C2")]
 
-Genes_Chal_TvA.up_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C3")]
+Genes_Chal_TvA.up_C3<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed > 0 &
+                                          DES_Chal_wide$Timepoint=="C3")]
 
-Genes_Chal_TvA.up_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C4")]
+Genes_Chal_TvA.up_C4<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed > 0 &
+                                          DES_Chal_wide$Timepoint=="C4")]
 
-Genes_Chal_TvA.up_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C5")]
+Genes_Chal_TvA.up_C5<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed > 0 &
+                                          DES_Chal_wide$Timepoint=="C5")]
 
-Genes_Chal_TvA.up_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C6")]
+Genes_Chal_TvA.up_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed > 0 &
+                                          DES_Chal_wide$Timepoint=="C6")]
 
 
 ##Down-regulated
-Genes_Chal_TvA.dn_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C1")]
+Genes_Chal_TvA.dn_C1<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed < 0 & 
+                                          DES_Chal_wide$Timepoint=="C1")]
 
-Genes_Chal_TvA.dn_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C2")]
+Genes_Chal_TvA.dn_C2<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed < 0 & 
+                                          DES_Chal_wide$Timepoint=="C2")]
 
-Genes_Chal_TvA.dn_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C3")]
+Genes_Chal_TvA.dn_C3<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed < 0 & 
+                                          DES_Chal_wide$Timepoint=="C3")]
 
-Genes_Chal_TvA.dn_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C4")]
+Genes_Chal_TvA.dn_C4<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed < 0 & 
+                                          DES_Chal_wide$Timepoint=="C4")]
 
-Genes_Chal_TvA.dn_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C5")]
+Genes_Chal_TvA.dn_C5<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed < 0 & 
+                                          DES_Chal_wide$Timepoint=="C5")]
 
-Genes_Chal_TvA.dn_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Temperature < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Temperature < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C6")]
+Genes_Chal_TvA.dn_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Primed < 0.05 &
+                                        DES_Chal_wide$L2FC_Primed < 0 & 
+                                          DES_Chal_wide$Timepoint=="C6")]
 
 ##Unique to Primed DEG relative to Naive DEG
-Genes_Chal_Temp_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
-                                          DE_Chal_vA_wide$Timepoint=="C1")]
+Genes_Chal_Temp_C1<-DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG == "Unique to Primed" & 
+                                          DES_Chal_wide$Timepoint=="C1")]
 
-Genes_Chal_Temp_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
-                                          DE_Chal_vA_wide$Timepoint=="C2")]
+Genes_Chal_Temp_C2<-DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG == "Unique to Primed" & 
+                                          DES_Chal_wide$Timepoint=="C2")]
 
-Genes_Chal_Temp_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
-                                          DE_Chal_vA_wide$Timepoint=="C3")]
+Genes_Chal_Temp_C3<-DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG == "Unique to Primed" & 
+                                          DES_Chal_wide$Timepoint=="C3")]
 
-Genes_Chal_Temp_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
-                                          DE_Chal_vA_wide$Timepoint=="C4")]
+Genes_Chal_Temp_C4<-DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG == "Unique to Primed" & 
+                                          DES_Chal_wide$Timepoint=="C4")]
 
-Genes_Chal_Temp_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
-                                          DE_Chal_vA_wide$Timepoint=="C5")]
+Genes_Chal_Temp_C5<-DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG == "Unique to Primed" & 
+                                          DES_Chal_wide$Timepoint=="C5")]
 
-Genes_Chal_Temp_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "SigDE in Primed" & 
-                                          DE_Chal_vA_wide$Timepoint=="C6")]
+Genes_Chal_Temp_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG == "Unique to Primed" & 
+                                          DES_Chal_wide$Timepoint=="C6")]
 
 ```
 
@@ -497,60 +544,61 @@ Genes_Chal_Temp_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$CompareDEG == "Si
 #### Naive
 ```{r}
 ##Up-regulated
-Genes_Chal_VvA.up_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C1")]
+Genes_Chal_VvA.up_C1<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive > 0 &
+                                          DES_Chal_wide$Timepoint=="C1")]
 
-Genes_Chal_VvA.up_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C2")]
+Genes_Chal_VvA.up_C2<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive > 0 &
+                                          DES_Chal_wide$Timepoint=="C2")]
 
-Genes_Chal_VvA.up_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C3")]
+Genes_Chal_VvA.up_C3<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive > 0 &
+                                          DES_Chal_wide$Timepoint=="C3")]
 
-Genes_Chal_VvA.up_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C4")]
+Genes_Chal_VvA.up_C4<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive > 0 &
+                                          DES_Chal_wide$Timepoint=="C4")]
 
-Genes_Chal_VvA.up_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C5")]
+Genes_Chal_VvA.up_C5<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive > 0 &
+                                          DES_Chal_wide$Timepoint=="C5")]
 
-Genes_Chal_VvA.up_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive > 0 &
-                                          DE_Chal_vA_wide$Timepoint=="C6")]
+Genes_Chal_VvA.up_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive > 0 &
+                                          DES_Chal_wide$Timepoint=="C6")]
 
 
 ##Down-regulated
-Genes_Chal_VvA.dn_C1<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C1")]
+Genes_Chal_VvA.dn_C1<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive < 0 & 
+                                          DES_Chal_wide$Timepoint=="C1")]
 
-Genes_Chal_VvA.dn_C2<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C2")]
+Genes_Chal_VvA.dn_C2<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive < 0 & 
+                                          DES_Chal_wide$Timepoint=="C2")]
 
-Genes_Chal_VvA.dn_C3<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C3")]
+Genes_Chal_VvA.dn_C3<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive < 0 & 
+                                          DES_Chal_wide$Timepoint=="C3")]
 
-Genes_Chal_VvA.dn_C4<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C4")]
+Genes_Chal_VvA.dn_C4<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive < 0 & 
+                                          DES_Chal_wide$Timepoint=="C4")]
 
-Genes_Chal_VvA.dn_C5<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C5")]
+Genes_Chal_VvA.dn_C5<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive < 0 & 
+                                          DES_Chal_wide$Timepoint=="C5")]
 
-Genes_Chal_VvA.dn_C6<-DE_Chal_vA_wide$gene[which(DE_Chal_vA_wide$padj_Naive < 0.05 &
-                                        DE_Chal_vA_wide$L2FC_Naive < 0 & 
-                                          DE_Chal_vA_wide$Timepoint=="C6")]
+Genes_Chal_VvA.dn_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
+                                        DES_Chal_wide$L2FC_Naive < 0 & 
+                                          DES_Chal_wide$Timepoint=="C6")]
 
 ```
 
 
 #### Primed vs Naive
+Update this
 ```{r}
 ##Subset Primed vs Naive
 DE_Chal_TvV<-subset(DE_Chal, Baseline=="Naive")

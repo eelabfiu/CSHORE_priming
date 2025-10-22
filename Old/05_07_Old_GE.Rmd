@@ -754,3 +754,50 @@ GO_C6_Shared.res<-data.frame(GO_C6_Shared)
 GO_C6_Shared.res$Timepoint<-"C6"
 GO_C6_Shared.res$Response<-"Shared Response"
 ```
+
+
+# 07 Challenge Timeseries
+
+```{r}
+##Subset comparisons vs Ambient
+DE_Chal_vA<-subset(DE_Chal, Baseline=="Ambient")
+
+DE_Chal_vA<-DE_Chal_vA %>% rename(L2FC=log2FoldChange)
+
+##Wide DF 
+DE_Chal_vA_wide<- DE_Chal_vA %>% 
+  select(gene, Treatment, Timepoint, L2FC, padj) %>%
+  pivot_wider(
+    names_from  = Treatment,
+    values_from = c(L2FC, padj), 
+     names_glue  = "{.value}_{Treatment}")
+
+
+##Add Compare column for Naive vs Temperature
+DE_Chal_vA_wide <- DE_Chal_vA_wide %>%
+  mutate(CompareDEG = case_when(
+    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
+      sign(L2FC_Temperature) == sign(L2FC_Naive) ~ "Shared SigDE Response", 
+    padj_Temperature < 0.05 & padj_Naive < 0.05 & 
+      sign(L2FC_Temperature) != sign(L2FC_Naive) ~ "Shared SigDE, Different Response", 
+     padj_Temperature < 0.05 & padj_Naive > 0.05 ~ "SigDE in Primed",
+    padj_Temperature > 0.05 & padj_Naive < 0.05 ~ "SigDE in Naive", 
+    padj_Temperature > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
+    is.na(padj_Temperature) | is.na(padj_Naive) ~ "NotDE"))
+
+
+##Check frequency of each Comparison case
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C1")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C2")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C3")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C4")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C5")]))
+table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C6")]))
+
+ DE_Chal_vA_wide %>%
+  dplyr::count(CompareDEG, Timepoint) %>%
+  pivot_wider( 
+    names_from   = c(Timepoint),
+    values_from  = n)
+```
+

@@ -269,13 +269,21 @@ Large transcriptomic responses to acute thermal stress in all Heated treatments 
 
 Save Differential Expression Results
 ```{r}
-save(DE_C6, file="Outputs/DE_C6.RData")
+save(all_res_C6, file="Outputs/DE_C6.RData")
 ```
 
 
 # Similarity of DEGs
 
 ### Organize DEG and LFC Data
+
+Load Differential Expression Results
+```{r}
+load(file = "Outputs/DE_C6.RData")
+
+```
+
+
 Creating a dataframe to compare the responses of each of the Primed treatments (Temperature , Nutrients, Combined) to the Naive treatment. Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
 "shared sigDE response", "shared sigDE, different response", "sigDE in Primed", "sigDE in Naive", "nonDE"
 
