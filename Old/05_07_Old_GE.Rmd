@@ -801,3 +801,60 @@ table((DE_Chal_vA_wide$CompareDEG[which(DE_Chal_vA_wide$Timepoint=="C6")]))
     values_from  = n)
 ```
 
+
+#### Primed vs Naive
+Update this
+```{r}
+##Subset Primed vs Naive
+DE_Chal_TvV<-subset(DE_Chal, Baseline=="Naive")
+DE_Chal_TvV<-DE_Chal_TvV %>% rename(L2FC=log2FoldChange)
+
+##All Unique Primed Genes
+Genes_Chal_TvV<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05)])
+
+##Up-regulated
+Genes_Chal_TvV.up<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0)])
+
+Genes_Chal_TvV.up_C1<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C1")])
+
+Genes_Chal_TvV.up_C2<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C2")])
+
+Genes_Chal_TvV.up_C3<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C3")])
+
+Genes_Chal_TvV.up_C4<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C4")])
+
+Genes_Chal_TvV.up_C5<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C5")])
+
+Genes_Chal_TvV.up_C6<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC > 0 & DE_Chal_TvV$Timepoint=="C6")])
+
+
+##Down-regulated
+Genes_Chal_TvV.dn<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0)])
+
+Genes_Chal_TvV.dn_C1<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C1")])
+
+Genes_Chal_TvV.dn_C2<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C2")])
+
+Genes_Chal_TvV.dn_C3<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C3")])
+
+Genes_Chal_TvV.dn_C4<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C4")])
+
+Genes_Chal_TvV.dn_C5<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C5")])
+
+Genes_Chal_TvV.dn_C6<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
+                                        DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C6")])
+
+```
