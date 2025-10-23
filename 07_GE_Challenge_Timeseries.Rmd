@@ -338,93 +338,75 @@ Creating a dataframe to compare the responses of each of the Heated treatments (
 "shared sigDE response", "shared sigDE, different response", "sigDE in Primed", "sigDE in Naive", "nonDE"
 
 ```{r}
-##Dataframe of DESeq Results of all Genes
-DES_Chal_res<- all_res_Chal %>%
-  separate(comparison, into = c("Timepoint", "contrast"), sep = ": ") %>%
-  dplyr::select(.,Timepoint, contrast, gene, log2FoldChange, lfcSE, lfc_shrunk, padj)
 
-##keep only Temp vs Ambient and Naive vs Ambient
-DES_Chal_res<-subset(DES_Chal_res, contrast %in% c("Temperature vs Ambient","Naive vs Ambient"))
+DES_Chal_res <- all_res_Chal %>%
+  mutate(comparison = as.character(comparison)) %>%
+  tidyr::separate(comparison, into = c("Timepoint","contrast"), sep = ": ", remove = FALSE) %>%
+  filter(Timepoint %in% paste0("C", 1:6)) %>%
+  select(Timepoint, contrast, gene, log2FoldChange, lfcSE, lfc_shrunk, padj)
 
-##Rename Columns
-DES_Chal_res$Treatment<-ifelse(DES_Chal_res$contrast=="Temperature vs Ambient", "Primed", ifelse(DES_Chal_res$contrast=="Naive vs Ambient", "Naive", NA))
-DES_Chal_res<-DES_Chal_res %>% dplyr::rename(L2FC=log2FoldChange)
-
-##Drop unnecessary contrast column
 DES_Chal_res <- DES_Chal_res %>%
-      dplyr::select(-contrast)
+  filter(contrast %in% c("Temperature vs Ambient","Naive vs Ambient")) %>%
+  mutate(Treatment = ifelse(contrast == "Temperature vs Ambient", "Temperature", "Naive")) %>%
+  select(Timepoint, gene, Treatment, log2FoldChange, lfcSE, lfc_shrunk, padj)
 
-##Wide DF 
-DES_Chal_wide<- DES_Chal_res %>% pivot_wider(
-    names_from  = Treatment,
-    values_from = c(L2FC, lfcSE, lfc_shrunk, padj))
+# 2) Wide table: one row per gene × timepoint
+DES_Chal_wide <- DES_Chal_res %>%
+  pivot_wider(
+    id_cols    = c(Timepoint, gene),
+    names_from = Treatment,
+    values_from = c(log2FoldChange, lfcSE, lfc_shrunk, padj)
+  ) %>%
+  arrange(Timepoint, gene)
 
-## Add stats to compare across contrasts by timepoint
-C1_res_delta <- results(DES_Chal, contrast=list(
-  c("Treatment_Naive_vs_Ambient"),
-  c("Treatment_Temperature_vs_Ambient")))
+# 3) Extract ??(Temperature ??? Naive) FDR directly from all_res_Chal
+padj_delta_tbl <- all_res_Chal %>%
+  filter(str_detect(comparison, "^C[1-6]:\\s*Temperature\\s*[-??????]\\s*Naive$")) %>%
+  transmute(
+    gene,
+    Timepoint = str_extract(comparison, "^C[1-6]"),
+    padj_delta = padj
+  )
 
-C2_res_delta <- results(DES_Chal, contrast=list(
-  c("TimepointC2.TreatmentNaive"),
-  c("TimepointC2.TreatmentTemperature")))
-
-C3_res_delta <- results(DES_Chal, contrast=list(
-  c("TimepointC3.TreatmentNaive"),
-  c("TimepointC3.TreatmentTemperature")))
-
-C4_res_delta <- results(DES_Chal, contrast=list(
-  c("TimepointC4.TreatmentNaive"),
-  c("TimepointC4.TreatmentTemperature")))
-
-C5_res_delta <- results(DES_Chal, contrast=list(
-  c("TimepointC5.TreatmentNaive"),
-  c("TimepointC5.TreatmentTemperature")))
-
-C6_res_delta <- results(DES_Chal, contrast=list(
-  c("TimepointC6.TreatmentNaive"),
-  c("TimepointC6.TreatmentTemperature")))
-
-
-##Add Compare column
-DES_Chal_wide$padj_delta <- c(C1_res_delta$padj, C2_res_delta$padj, C3_res_delta$padj, C4_res_delta$padj, C5_res_delta$padj, C6_res_delta$padj)
-
+# 4) Join ??-FDR and classify
 DES_Chal_wide <- DES_Chal_wide %>%
-  mutate(CompareDEG = case_when(
-    padj_Primed < 0.05 & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "Shared SigDE, Same Response", 
-    padj_Primed < 0.05 & padj_Naive < 0.05 & padj_delta < 0.05 ~ "Shared SigDE, Different Response", 
-    padj_Primed < 0.05 & padj_Naive > 0.05 & padj_delta < 0.05 ~ "SigDE in Primed, Different Response",
-    padj_Primed > 0.05 & padj_Naive < 0.05 & padj_delta < 0.05 ~ "SigDE in Naive, Different Response", 
-    padj_Primed < 0.05 & padj_Naive > 0.05 & padj_delta >= 0.05 ~ "SigDE in Primed, Same Response",
-    padj_Primed > 0.05 & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "SigDE in Naive, Same Response", 
-    padj_Primed > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Primed) | is.na(padj_Naive) ~ "NotDE"))
+  left_join(padj_delta_tbl, by = c("gene","Timepoint")) %>%
+  mutate(
+    CompareDEG = case_when(
+      padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "Shared SigDE, Same Response",
+      padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta < 0.05  ~ "Shared SigDE, Different Response",
+      padj_Temperature < 0.05 & (is.na(padj_Naive) | padj_Naive > 0.05) & padj_delta < 0.05 ~ "SigDE in Temperature, Different Response",
+      (is.na(padj_Temperature) | padj_Temperature > 0.05) & padj_Naive < 0.05 & padj_delta < 0.05 ~ "SigDE in Naive, Different Response",
+      padj_Temperature < 0.05 & (is.na(padj_Naive) | padj_Naive > 0.05) & padj_delta >= 0.05 ~ "SigDE in Temperature, Same Response",
+      (is.na(padj_Temperature) | padj_Temperature > 0.05) & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "SigDE in Naive, Same Response",
+      TRUE ~ "NotDE"
+    ),
+    CompareCases = case_when(
+      CompareDEG == "NotDE" ~ "NotDE",
+      CompareDEG %in% c("Shared SigDE, Same Response",
+                        "SigDE in Temperature, Same Response",
+                        "SigDE in Naive, Same Response") ~ "Shared Response",
+      CompareDEG == "SigDE in Temperature, Different Response" ~ "Unique to Temperature",
+      CompareDEG == "SigDE in Naive, Different Response"       ~ "Unique to Naive",
+      CompareDEG == "Shared SigDE, Different Response"         ~ "Different Response"
+    )
+  )
 
-##Check frequency of each Comparison case
 DES_Chal_wide %>%
   dplyr::count(CompareDEG, Timepoint) %>%
   pivot_wider( 
     names_from   = c(Timepoint),
     values_from  = n)
-
-##Summarize Compare Column
-DES_Chal_wide <- DES_Chal_wide %>%
-  mutate(CompareCases = case_when(CompareDEG == "NotDE" ~ "NotDE", 
-                        CompareDEG == "Shared SigDE, Same Response" ~ "Shared Response", 
-                        CompareDEG == "SigDE in Primed, Same Response" ~ "Shared Response",
-                        CompareDEG == "SigDE in Naive, Same Response" ~ "Shared Response",
-                        CompareDEG == "SigDE in Primed, Different Response" ~ "Unique to Primed",
-                        CompareDEG == "SigDE in Naive, Different Response" ~ "Unique to Naive",
-                        CompareDEG == "Shared SigDE, Different Response" ~ "Different Response"))
 ```
 
 
 ### Plot Temperature DEG vs Naive DEG
 ```{r}
 ##Colors by Comparison Case
-Cross_Chal_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF",  "Unique to Naive" = "#28BBECFF", "Unique to Primed"   = "#BA1E02FF", "Different Response" = "#7570B3")
+Cross_Chal_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF",  "Unique to Naive" = "#28BBECFF", "Unique to Temperature"   = "#BA1E02FF", "Different Response" = "#7570B3")
 
 
-DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = L2FC_Naive, y = L2FC_Primed, color = CompareCases))+
+DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = lfc_shrunk_Naive, y = lfc_shrunk_Temperature, color = CompareCases))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
