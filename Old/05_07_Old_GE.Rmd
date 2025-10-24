@@ -858,3 +858,211 @@ Genes_Chal_TvV.dn_C6<-unique(DE_Chal_TvV$gene[which(DE_Chal_TvV$padj < 0.05 &
                                         DE_Chal_TvV$L2FC < 0 & DE_Chal_TvV$Timepoint=="C6")])
 
 ```
+
+
+### Temperature vs Naive DEG
+Less informative, likely remove this section and focus on the comparisons of Primed DEGs with Naive DEGs for more straightforward interpretation. 
+#### Overall Response
+```{r}
+GO_TvV_Chal <- enricher(gene=Genes_Chal_TvV, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+#### C1
+
+Upregulated
+```{r}
+GO_TvV.up_C1 <- enricher(gene=Genes_Chal_TvV.up_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.up_C1, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.up_C1.res<-data.frame(GO_TvV.up_C1)
+GO_TvV.up_C1.res$Treatment<-"Temperature"
+GO_TvV.up_C1.res$Baseline<-"Naive"
+GO_TvV.up_C1.res$Regulation<-"Induced"
+GO_TvV.up_C1.res$Timepoint<-"C1"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C1 <- enricher(gene=Genes_Chal_TvV.dn_C1, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+#### C2
+
+Upregulated
+```{r}
+GO_TvV.up_C2 <- enricher(gene=Genes_Chal_TvV.up_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C2 <- enricher(gene=Genes_Chal_TvV.dn_C2, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.dn_C2, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.dn_C2.res<-data.frame(GO_TvV.dn_C2)
+GO_TvV.dn_C2.res$Treatment<-"Temperature"
+GO_TvV.dn_C2.res$Baseline<-"Naive"
+GO_TvV.dn_C2.res$Regulation<-"Repressed"
+GO_TvV.dn_C2.res$Timepoint<-"C2"
+
+```
+
+
+#### C3
+
+Upregulated
+```{r}
+GO_TvV.up_C3 <- enricher(gene=Genes_Chal_TvV.up_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C3 <- enricher(gene=Genes_Chal_TvV.dn_C3, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### C4
+
+Upregulated
+```{r}
+GO_TvV.up_C4 <- enricher(gene=Genes_Chal_TvV.up_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.up_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.up_C4.res<-data.frame(GO_TvV.up_C4)
+GO_TvV.up_C4.res$Treatment<-"Temperature"
+GO_TvV.up_C4.res$Baseline<-"Naive"
+GO_TvV.up_C4.res$Regulation<-"Induced"
+GO_TvV.up_C4.res$Timepoint<-"C4"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C4 <- enricher(gene=Genes_Chal_TvV.dn_C4, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.dn_C4, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.dn_C4.res<-data.frame(GO_TvV.dn_C4)
+GO_TvV.dn_C4.res$Treatment<-"Temperature"
+GO_TvV.dn_C4.res$Baseline<-"Naive"
+GO_TvV.dn_C4.res$Regulation<-"Repressed"
+GO_TvV.dn_C4.res$Timepoint<-"C4"
+
+```
+
+
+#### C5
+
+Upregulated
+```{r}
+GO_TvV.up_C5 <- enricher(gene=Genes_Chal_TvV.up_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.up_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.up_C5.res<-data.frame(GO_TvV.up_C5)
+GO_TvV.up_C5.res$Treatment<-"Temperature"
+GO_TvV.up_C5.res$Baseline<-"Naive"
+GO_TvV.up_C5.res$Regulation<-"Induced"
+GO_TvV.up_C5.res$Timepoint<-"C5"
+
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C5 <- enricher(gene=Genes_Chal_TvV.dn_C5, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_TvV.dn_C5, showCategory = 25, label_format = 50)
+
+##Save Results
+GO_TvV.dn_C5.res<-data.frame(GO_TvV.dn_C5)
+GO_TvV.dn_C5.res$Treatment<-"Temperature"
+GO_TvV.dn_C5.res$Baseline<-"Naive"
+GO_TvV.dn_C5.res$Regulation<-"Repressed"
+GO_TvV.dn_C5.res$Timepoint<-"C5"
+
+```
+
+
+#### C6
+
+Upregulated
+```{r}
+GO_TvV.up_C6 <- enricher(gene=Genes_Chal_TvV.up_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```
+
+
+Downregulated
+```{r}
+GO_TvV.dn_C6 <- enricher(gene=Genes_Chal_TvV.dn_C6, universe=Genes_Chal,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+```

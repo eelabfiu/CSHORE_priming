@@ -1183,7 +1183,7 @@ DEG_Cross_C6_fig<-plot_grid(DEG_Cross_C6_T.plot, DEG_Cross_C6_N.plot,
 
 
 ##Save File
-ggsave(filename="Figures/05_GeneExp/Fig4ABC_DEG_Challenge.png", plot=DEG_Cross_C6_fig, dpi=300, width=19, height=6, units="in")
+ggsave(filename="Figures/05_GeneExp/Fig4ABC_DEG_Challenge_C6.png", plot=DEG_Cross_C6_fig, dpi=300, width=19, height=6, units="in")
 ```
 
 
