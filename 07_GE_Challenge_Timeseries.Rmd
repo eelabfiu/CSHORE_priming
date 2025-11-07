@@ -338,13 +338,57 @@ DEG_Chal<-all_res_Chal %>% dplyr::group_by(comparison) %>%
   dplyr::select(-Baseline) %>%
   mutate(DEG_dn = -(DEG_dn))
 
+DEG_Chal.long<-DEG_Chal %>% pivot_longer(cols=c(DEG_sig, DEG_up, DEG_dn), names_to="Expression", values_to="DEG") %>%
+  mutate(Regulation = case_when(Expression == "DEG_sig" ~ "Total DEG",
+                                  Expression == "DEG_up" ~ "Upregulated", 
+                                  Expression == "DEG_dn" ~ "Downregulated", 
+                                  TRUE ~ NA)) %>%
+  mutate(Regulation = factor(Regulation, levels=c("Total DEG", "Upregulated", "Downregulated"), ordered=TRUE))
+
 ```
 
 
 ### Timepoint
 ```{r}
-ggplot(DEG_Chal, aes(x=Timepoint, group=Treatment))+
-  geom_ribbon(aes(ymin=DEG_dn, ymax=DEG_up, fill=Treatment), alpha=0.5)
+DEG_Chal_ribbon.plot<-ggplot(DEG_Chal, aes(x=Timepoint, group=Treatment))+
+  geom_ribbon(aes(ymin=DEG_dn, ymax=DEG_up, fill=Treatment, color=Treatment), 
+              alpha=0.5, linewidth=bar.sz)+ 
+  geom_point(aes(y=DEG_up, color=Treatment, fill=Treatment), size=point.sz-1, pch=24)+
+  geom_point(aes(y=DEG_dn, color=Treatment, fill=Treatment), size=point.sz-1, pch=25)+
+  scale_fill_manual(values=c(Treat.colors.o[2:3]))+
+  scale_color_manual(values=c(Treat.colors.o[2:3]))+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position="top")+
+  labs(y="Differentially Expressed Genes"); DEG_Chal_ribbon.plot
+```
+
+
+#### Panels by Expression
+```{r}
+DEG_Chal_panel.plot<-ggplot(DEG_Chal.long, aes(x=Timepoint, y=DEG, group=Treatment, color=Treatment, fill=Treatment))+
+  geom_point(size=point.sz, pch=21, alpha=.8)+
+  geom_line(linewidth=bar.sz)+
+  scale_color_manual(values=c(Treat.colors.o[2:3]))+
+  scale_fill_manual(values=c(Treat.colors.o[2:3]))+
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"), 
+        legend.position="top", 
+         strip.text=element_text(size=axis.txt.sz),
+        strip.background = element_rect(fill="white"))+
+  facet_wrap(~Regulation, scales="free_y"); DEG_Chal_panel.plot
 ```
 
 
@@ -382,7 +426,7 @@ DES_Chal_res <- DES_Chal_res %>%
   mutate(Treatment = ifelse(contrast == "Temperature vs Ambient", "Temperature", "Naive")) %>%
   select(Timepoint, gene, Treatment, L2FC, lfcSE, lfc_shrunk, padj)
 
-# 2) Wide table: one row per gene × timepoint
+# Wide table: one row per gene timepoint
 DES_Chal_wide <- DES_Chal_res %>%
   pivot_wider(
     id_cols    = c(Timepoint, gene),
@@ -391,7 +435,7 @@ DES_Chal_wide <- DES_Chal_res %>%
   ) %>%
   arrange(Timepoint, gene)
 
-# 3) Extract ??(Temperature ??? Naive) FDR directly from all_res_Chal
+# Extract Temperature vs Naive FDR directly from all_res_Chal
 padj_delta_tbl <- all_res_Chal %>%
   filter(str_detect(comparison, "^C[1-6]:\\s*Temperature\\s*[-??????]\\s*Naive$")) %>%
   transmute(
@@ -400,7 +444,7 @@ padj_delta_tbl <- all_res_Chal %>%
     padj_delta = padj
   )
 
-# 4) Join ??-FDR and classify
+# Join FDR and classify
 DES_Chal_wide <- DES_Chal_wide %>%
   left_join(padj_delta_tbl, by = c("gene","Timepoint")) %>%
   mutate(
@@ -1562,9 +1606,17 @@ GO_Chal_Compare.plot<-ggplot(data=GO_Terms_Chal, aes(x=Treatment, y=Description)
 
 # Figures
 
+### Figure SX DEG Options
+```{r}
+ggsave(filename="Figures/05_GeneExp/FigSX_DEG_Challenge_DEG.plot.png", plot=DEG_Chal_ribbon.plot, dpi=300, width=8, height=6, units="in")
+
+ggsave(filename="Figures/05_GeneExp/FigSX_DEG_Challenge_DEG_Regulation.plot.png", plot=DEG_Chal_panel.plot, dpi=300, width=12, height=4, units="in")
+```
+
+
 ### Figure S8 
 ```{r}
-ggsave(filename="Figures/05_GeneExp/FigS8_DEG_Challenge_Prime_Naive.plot.png", plot=DEG_Cross_Chal.plot, dpi=300, width=18, height=18, units="in")
+ggsave(filename="Figures/05_GeneExp/FigS8_DEG_Challenge_Prime_Naive.plot.png", plot=DEG_Cross_Chal.plot, dpi=300, width=12, height=8, units="in")
 ```
 
 
