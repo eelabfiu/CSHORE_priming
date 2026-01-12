@@ -1,0 +1,395 @@
+---
+title: "Weighted Gene Correlation Network Analysis (WGCNA) of Expression in Thermal Challenge"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "1/12/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+
+options(stringsAsFactors = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
+if (!require("enrichplot")) BiocManager::install("enrichplot")
+if (!require("impute")) BiocManager::install("impute")
+if (!require("preprocessCore")) BiocManager::install("preprocessCore")
+
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("WGCNA")) install.packages("WGCNA")
+if (!require("plotrix")) install.packages("plotrix")
+
+
+##Load Packages
+library(DESeq2) #Required for Differential Expression Analysis
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+library(WGCNA) #Required for WGCNA Analysis
+library(clusterProfiler) #Required for GO term enrichment
+library(enrichplot) #Required for dotplots of GO terms
+library(plotrix) #Required for std.error function
+
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+
+### DESeq Data and Annotation
+Note: DESeq Dataset and Annotation files were created in 05_GE_Priming.Rmd
+```{r}
+##DESeq Data Set
+load(file = "Outputs/DESeqDataSet.rda")
+
+##Annotation 
+load(file = "Outputs/Acer_GO_annot.rda")
+
+```
+
+### Subset Dataset
+Note: Same filtering steps as conducted in 07_GR_Challenge_Timeseries.Rmd
+
+#### Effects of Priming on Thermal Response
+Comparing response of temperature primed treatment versus naive (unprimed) throughout Thermal Challenge.
+
+```{r}
+##Subset TAGdds to retain all Challenge Timepoints
+DDS_Chal<-TAGdds[,(colData(TAGdds)$Phase=="Challenge")]
+
+##Focus on Temperature Primed vs Naive and Ambient
+DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
+
+##Drop unused Factor levels #Drops Nutrients and Combined
+colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
+
+```
+
+#### Filter Genes
+Filtering out Genes with less than 10 counts in Minimum number of Samples 
+Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Genotype)
+
+```{r}
+Chal_Genes_Keep <- rowSums(counts(DDS_Chal) > 10 ) >= 3
+table(Chal_Genes_Keep)
+
+##Filter CountsList by Keep
+DDS_Chal<-DDS_Chal[Chal_Genes_Keep,]
+```
+
+
+### Prepare Data for WGCNA
+
+#### Meta Data
+```{r}
+##Add Intuitive Treatment Group
+DDS_Chal$TreatGroup<-ifelse(DDS_Chal$Treatment=="Ambient", "Control",
+                            ifelse(DDS_Chal$Treatment=="Temperature", "Primed", 
+                            ifelse(DDS_Chal$Treatment=="Naive", "Naive", NA)))
+
+DDS_Chal$TreatGroup<- factor(DDS_Chal$TreatGroup, levels = c("Control","Naive","Primed"))
+
+##Update Design Formula
+design(DDS_Chal) <- formula(~ Genotype + TreatGroup*Timepoint)
+
+```
+
+
+#### Normalized Expression Data
+```{r}
+##Variance Stabilizing Transformation
+VSD_Chal<-vst(DDS_Chal, blind=FALSE)
+nExp_Chal<-assay(VSD_Chal)
+
+##Keep Variable Genes (top 70%)
+nExp_Chal_top<-nExp_Chal[(rowVars(nExp_Chal) > quantile(rowVars(nExp_Chal), .3)),]
+
+##Transpose for WGCNA
+nExp_WGCNA<-t(nExp_Chal_top)
+```
+
+
+#### Trait Matrix
+```{r}
+meta_WGCNA<-data.frame(colData(DDS_Chal)) %>%
+  dplyr::transmute(TreatGroup, Timepoint, Genotype, 
+            Challenged = ifelse(TreatGroup=="Control", 0, 1), 
+            Primed = ifelse(TreatGroup=="Primed", 1, 0), 
+            Naive = ifelse(TreatGroup=="Naive", 1, 0), 
+            Time = as.numeric(Timepoint))
+
+rownames(meta_WGCNA)<-rownames(colData(DDS_Chal))
+```
+
+
+# WGCNA
+
+### Threshold Value
+```{r}
+powers <- 1:24
+sft <- pickSoftThreshold(nExp_WGCNA, powerVector = powers,
+                         corFnc = "bicor", corOptions = "maxPOutliers=0.1",
+                         networkType = "signed", verbose = 5)
+```
+
+
+#### Plot Power Options
+```{r}
+plot(sft$fitIndices[, 1],
+     -sign(sft$fitIndices[, 3]) * sft$fitIndices[, 2],
+     xlab = "Soft Threshold (power)",
+     ylab = "Scale Free Topology Model Fit, signed R^2",
+     main = paste("Scale independence")
+)
+text(sft$fitIndices[, 1],
+     -sign(sft$fitIndices[, 3]) * sft$fitIndices[, 2],
+     labels = powers, cex = 0.9, col = "red"
+)
+abline(h = 0.90, col = "red")
+plot(sft$fitIndices[, 1],
+     sft$fitIndices[, 5],
+     xlab = "Soft Threshold (power)",
+     ylab = "Mean Connectivity",
+     type = "n",
+     main = paste("Mean connectivity")
+)
+text(sft$fitIndices[, 1],
+     sft$fitIndices[, 5],
+     labels = powers,
+     cex = 0.9, col = "red")
+
+softPower <- sft$powerEstimate
+softPower
+```
+
+
+
+### Network and Modules
+```{r}
+Chal_network <- blockwiseModules(
+  nExp_WGCNA,
+  power = softPower,
+  corType = "bicor",
+  networkType = "signed",
+  TOMType = "signed",
+  minModuleSize = 30,
+  reassignThreshold = 0,
+  mergeCutHeight = 0.25,
+  pamRespectsDendro = FALSE,
+  maxBlockSize = ncol(nExp_WGCNA),  
+  numericLabels = TRUE,
+  saveTOMs = FALSE,
+  verbose = 3
+)
+```
+
+
+#### Modules and Colors
+```{r}
+##Modules as Colors
+Chal_modules<-orderMEs(Chal_network$MEs)
+
+ME_colors<-labels2colors(names(Chal_modules))
+
+##Genes in Modules
+Gene_modules<-data.frame(
+  gene=names(Chal_network$colors),
+  ME=paste("ME", Chal_network$colors, sep=""))
+
+##Add Colors
+Gene_modules<-Gene_modules %>% left_join(
+  data.frame(ME=names(Chal_modules), ME_Color=ME_colors))
+
+##Genes per Module
+Gene_modules %>%
+  count(ME_Color)
+
+```
+
+
+#### Save WGCNA Network Data
+```{r}
+save(Chal_network, Chal_modules, Gene_modules, file = "Outputs/DE_Chal_WGCNA.rda")
+```
+
+
+### Modules and Traits
+```{r}
+##Correlations between Modules and Traits
+ME_trait_cor  <- cor(Chal_modules, meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time), use = "p")
+ME_trait_pval <- corPvalueStudent(ME_trait_cor, nrow(nExp_WGCNA))
+
+##Text for Correlation Plot
+ME_trait_mat = paste(signif(ME_trait_cor, 2), "\n(",
+signif(ME_trait_pval, 1), ")", sep = "")
+
+```
+
+
+#### Plot Module Trait Associations
+```{r}
+labeledHeatmap(Matrix = ME_trait_cor,
+xLabels = names(meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time)),
+yLabels = ME_colors,
+ySymbols = ME_colors,
+colorLabels = FALSE,
+colors = blueWhiteRed(50),
+textMatrix = ME_trait_mat,
+setStdMargins = FALSE,
+cex.text = 0.5,
+zlim = c(-1,1),
+main = "Module-trait relationships")
+
+png(filename="Figures/05_GeneExp/FigSX_Challenge_WGCNA_Traits.png",res=300, width=8, height=8, units="in")
+
+labeledHeatmap(Matrix = ME_trait_cor,
+xLabels = names(meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time)),
+yLabels = ME_colors,
+ySymbols = ME_colors,
+colorLabels = FALSE,
+colors = blueWhiteRed(50),
+textMatrix = ME_trait_mat,
+setStdMargins = FALSE,
+cex.text = 0.75,
+zlim = c(-1,1),
+main = "Module-trait relationships")
+
+dev.off()
+```
+
+Modules where Naive > Primed: 
+  up: lightcyan, tan, lightyellow
+  down: blue, salmon?
+
+Modules where Primed > Naive
+  down: greenyellow
+
+Modules where Naive /= Primed: pink
+
+Modules where Naive = Primed: black, (salmon?)
+
+
+# Module Patterns
+
+### Eigengene Data
+```{r}
+Chal_EigData<-Chal_modules %>%
+  mutate(RNA_N=row.names(.)) %>%
+  pivot_longer(-RNA_N) %>%
+  rename(ME=name, Eig=value) %>% 
+  left_join(data.frame(ME=names(Chal_modules), ME_Color=labels2colors(names(Chal_modules))))  %>%
+  left_join(data.frame(colData(DDS_Chal)[,c("RNA_N", "Genotype", "Timepoint", "TreatGroup")]))
+
+##Average for each Treatment Group
+Chal_EigData_avg<-Chal_EigData %>%
+  group_by(ME, ME_Color, Timepoint, TreatGroup) %>%
+  summarize(Eig_avg=mean(Eig, na.rm=TRUE), SE=std.error(Eig, na.rm=TRUE))
+```
+
+#### Normalized Expression Data
+```{r}
+nExpData<-data.frame(nExp_Chal_top) %>%
+  mutate(gene=row.names(.)) %>%
+  pivot_longer(-gene) %>%
+  rename(RNA_N=name, normExp=value) %>%
+  left_join(Gene_modules) %>% 
+  left_join(data.frame(colData(DDS_Chal)[,c("RNA_N", "Genotype", "Timepoint", "TreatGroup")]))
+
+##Average for each Gene
+nExpData_avg_gene<-nExpData %>%
+  group_by(gene, ME, ME_Color, Timepoint, TreatGroup) %>%
+  summarize(normExp_avg=mean(normExp, na.rm=TRUE))
+```
+
+
+### Plot by Module
+
+lightcyan (up Naive > Primed)
+```{r}
+ggplot(data=subset(nExpData_avg_gene, ME_Color=="lightcyan"), aes(x=as.numeric(Timepoint), y=normExp_avg, group=gene))+
+  geom_line(aes(colour=TreatGroup))+
+    facet_wrap(~TreatGroup)
+```
+
+
+```{r}
+ggplot(data=subset(Chal_EigData_avg, ME_Color=="lightcyan"), aes(x=as.numeric(Timepoint), y=Eig_avg, group=TreatGroup, colour=TreatGroup))+
+  geom_point()+
+  geom_line()
+```
+
+
+### Modules of Interest
+```{r}
+##Subset for Modules of Interest
+Chal_EigData_sub<-subset(Chal_EigData_avg, ME_Color %in% c("lightcyan", "tan", "lightyellow", 
+                                                       "blue", "greenyellow", "pink"))
+Chal_EigData_sub<-Chal_EigData_sub%>%
+  mutate(ME_Color=factor(ME_Color, levels=c("lightcyan", "tan", "lightyellow", 
+                                                       "blue", "greenyellow", "pink")))
+
+##Genes per Module
+ Gene_modules_sub<-
+  subset(Gene_modules, ME_Color %in% c("lightcyan", "tan", "lightyellow", 
+                                                       "blue", "greenyellow", "pink")) %>%
+  count(ME_Color) %>%
+  mutate(ME_Label=paste(paste(paste(ME_Color, "(n= ", sep=" "), n, sep=""), ")", sep="")) %>%
+   mutate(ME_Color=factor(ME_Color, levels=c("lightcyan", "tan", "lightyellow", 
+                                                       "blue", "greenyellow", "pink"))) %>%
+   arrange(ME_Color)
+
+##Module Labels
+ME_labels<- Gene_modules_sub$ME_Label
+names(ME_labels)<-Gene_modules_sub$ME_Color
+```
+
+
+#### Plot Module Eigengenes
+```{r}
+Chal_WGCNA_Mod_Eig<-ggplot(data=Chal_EigData_sub, aes(x=as.numeric(Timepoint), y=Eig_avg, group=TreatGroup, colour=TreatGroup))+
+  geom_point(size=point.sz-2)+
+  geom_errorbar(aes(ymin=Eig_avg-SE, ymax=Eig_avg+SE), linewidth=bar.sz-.5, width=cap.sz-.05)+
+  geom_line(size=bar.sz)+
+  scale_colour_manual(values=Prime.colors.o)+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"),
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"))+
+  labs(x="Challenge Timepoint", y="Module Eigengene", colour="Treatment")+
+  facet_wrap(~ME_Color,
+             labeller=labeller(ME_Color=ME_labels), ncol=3); Chal_WGCNA_Mod_Eig
+
+##Save File
+ggsave(filename="Figures/05_GeneExp/FigSX_Challenge_WGCNA_Modules.png", plot=Chal_WGCNA_Mod_Eig, dpi=300, width=12, height=8, units="in")
+```
+
+
+# Functional Enrichment
+
+### Gene Lists
