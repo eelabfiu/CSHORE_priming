@@ -393,3 +393,195 @@ ggsave(filename="Figures/05_GeneExp/FigSX_Challenge_WGCNA_Modules.png", plot=Cha
 # Functional Enrichment
 
 ### Gene Lists
+
+#### Gene Universes
+```{r}
+##List of all Genes
+Chal_WGCNA_genes<-unique(Gene_modules$gene)
+
+```
+
+
+#### By Module
+```{r}
+Chal_lightcyan_genes<-unique(Gene_modules$gene[which(Gene_modules$ME_Color=="lightcyan")])
+
+Chal_tan_genes<-unique(Gene_modules$gene[which(Gene_modules$ME_Color=="tan")])
+
+Chal_lightyellow_genes<-unique(Gene_modules$gene[which(Gene_modules$ME_Color=="lightyellow")])
+
+Chal_blue_genes<-unique(Gene_modules$gene[which(Gene_modules$ME_Color=="blue")])
+
+Chal_greenyellow_genes<-unique(Gene_modules$gene[which(Gene_modules$ME_Color=="greenyellow")])
+
+Chal_pink_genes<-unique(Gene_modules$gene[which(Gene_modules$ME_Color=="pink")])
+
+```
+
+
+#### By Pattern
+```{r}
+Chal_NoverP_up_genes<-unique(c(Chal_lightcyan_genes, Chal_tan_genes, Chal_lightyellow_genes))
+
+Chal_PoverN_genes<-unique(c(Chal_greenyellow_genes, Chal_pink_genes))
+```
+
+
+### Enrichment
+
+#### lightcyan
+```{r}
+GO_lightcyan <- enricher(gene=Chal_lightcyan_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_lightcyan, showCategory = 25, label_format = 50)
+
+```
+
+
+#### tan
+```{r}
+GO_tan <- enricher(gene=Chal_tan_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### lightyellow
+```{r}
+GO_lightyellow <- enricher(gene=Chal_lightyellow_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### blue
+```{r}
+GO_blue <- enricher(gene=Chal_blue_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_NoverP_down.plot<-dotplot(GO_blue, showCategory = 25, label_format = 50)
+GO_NoverP_down.plot
+
+##Save Results
+GO_NoverP_down.res<-data.frame(GO_blue)
+GO_NoverP_down.res$Timepoint<-"Challenge"
+GO_NoverP_down.res$Response<-"Downregulated"
+```
+
+
+#### greenyellow
+```{r}
+GO_greenyellow <- enricher(gene=Chal_greenyellow_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+dotplot(GO_greenyellow, showCategory = 25, label_format = 50)
+
+```
+
+
+#### pink
+```{r}
+GO_pink <- enricher(gene=Chal_pink_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+#### Naive > Primed Upregulated
+```{r}
+GO_NoverP <- enricher(gene=Chal_NoverP_up_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_NoverP_up.plot<-dotplot(GO_NoverP, showCategory = 25, label_format = 50)
+GO_NoverP_up.plot
+
+##Save Results
+GO_NoverP_up.res<-data.frame(GO_NoverP)
+GO_NoverP_up.res$Timepoint<-"Challenge"
+GO_NoverP_up.res$Response<-"Upregulated"
+```
+
+
+#### Primed > Naive
+```{r}
+GO_PoverN <- enricher(gene=Chal_PoverN_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+#No enriched terms
+
+```
+
+
+### Gene Functions for Interesting Modules
+List of genes and biological processes for two unique modules of interest: 
+greenyellow: stronger downregulation in Primed compared to Naive
+pink: upregulation in Primed but downregulation in Naive
+
+```{r}
+GO_BP_greenyellow<-subset(go.all, gene %in% Chal_greenyellow_genes & ontology=="BP")
+
+GO_BP_pink<-subset(go.all, gene %in% Chal_pink_genes & ontology=="BP")
+```
+
+
+# Figures
+
+### Figure 5BC
+```{r}
+##Create Panels
+GO_Chal_Resil_fig<-plot_grid(GO_NoverP_up.plot, GO_NoverP_down.plot, 
+                          rel_widths=c(1, .8), rel_heights=c(1, 1), 
+                          ncol=2, byrow=T, 
+                          labels = c('B', 'C'), 
+                          label_size=panel.lab.sz)
+
+
+##Save File
+ggsave(filename="Figures/05_GeneExp/Fig5BC_GO_Enrich_Challenge_Primed_Resil.png", plot=GO_Chal_Resil_fig, dpi=300, width=14, height=4, units="in")
+```
+
+
+# Tables
+
+### Table S8 GO Terms Challenge Primed Resilience
+```{r}
+##Merge results
+GO_Chal_Resil<-rbind(GO_NoverP_up.res, GO_NoverP_down.res)
+
+##Rename columns
+GO_Chal_Resil<-GO_Chal_Resil %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ratio" = BgRatio, p = pvalue,  "p Adj." = p.adjust, q = qvalue)
+  
+##Organize
+GO_Chal_Resil<-GO_Chal_Resil[,c("Timepoint", "Response" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
+
+##Decimals
+GO_Chal_Resil<-GO_Chal_Resil %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(GO_Chal_Resil, "Tables/TableS8_GO_Enrichment_Challenge_Primed_Resilience.csv", row.names=FALSE)
+
+```
+
