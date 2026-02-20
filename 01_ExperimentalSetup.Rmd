@@ -33,6 +33,7 @@ if (!require("mgcv")) install.packages("mgcv")
 if (!require("itsadug")) install.packages("itsadug")
 if (!require("plotrix")) install.packages("plotrix")
 if (!require("tidyr")) install.packages("tidyr")
+if (!require("dplyr")) install.packages("dplyr")
 
 ##Load Packages
 library(viridis) #Color-blind and grey-scale-friendly color palettes
@@ -47,6 +48,7 @@ library(mgcv) #Required to run GAMM models
 library(itsadug) #Required to plot GAMM models
 library(plotrix) #Required for Standard error function
 library(tidyr) #Required for separate_wider and data organization functions
+library(dplyr) #Required for data organization functions
 
 ```
 
@@ -135,7 +137,7 @@ Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-8]
 ### Plot Experimental Phases
 
 #### Full Timeline
-```{r}
+```{r Figure 1 Full Timeline}
 
 ##Plot Full Design
 Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
@@ -154,13 +156,13 @@ Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
              color="grey0", size=point.sz); Design.plot
 
 ##Save Figure
-ggsave(filename="Figures/01_Design/Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
+ggsave(filename="Figures/01_Design/Fig1_Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
 
 ```
 
 
 #### Challenge Timeline
-```{r}
+```{r Figure 1 Challenge}
 ##Subset Phase
 Challenge<-subset(Design, Phase == "Challenge")
 
@@ -186,86 +188,53 @@ Challenge.Design.plot<-ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=
   geom_text(data=Timepoints[-c(1:3),], aes(x=(Date.Time+c(0, -1200, 0, 0, 1200, 0)), y=Stress+0.25, label=Timepoint), color="grey0", size=sig.sz, fontface="bold"); Challenge.Design.plot
 
 ##Save Figure
-ggsave(filename="Figures/01_Design/Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
+ggsave(filename="Figures/01_Design/Fig1_Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
 
 ```
 
-
-```{r Figure 1A}
-####Plot Experimental Phases
-Priming_Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
-  annotate("rect", xmin=ymd_hm("2022-04-04 0:01"), xmax=ymd_hm("2022-04-08 16:00"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey80")+
-  annotate("rect", xmin=ymd_hm("2022-04-08 17:00"), xmax=ymd_hm("2022-04-16 23:59"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey100")+
-  annotate("rect", xmin=ymd_hm("2022-04-17 1:00"), xmax=ymd_hm("2022-04-24 23:59"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey80")+
-  annotate("rect", xmin=ymd_hm("2022-04-25 1:00"), xmax=ymd_hm("2022-04-27 23:00"), ymin=-Inf, ymax=Inf, alpha=0.3, fill="grey100")+
-  geom_line(linewidth=bar.sz+2)+
-  scale_color_manual(values = Prime.colors.o)+
-  theme_classic()+
-  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_blank(), 
-        legend.text=element_text(size=leg.title.sz), legend.title=element_text(size=leg.title.sz), 
-        legend.box.background = element_rect(color = "black"), axis.ticks.y=element_blank(), 
-        legend.position=c(0.5, 0.05), legend.direction = "horizontal")+
-  labs(x="Date", y="Stress Level", color="Priming Treatment Group")+
-  ylim(-1,7.5)+
-  annotate("text", x = ymd_hm("2022-04-06 12:00"), y = 7.5, label = "Acclimation", size=levels.sz)+
-  annotate("text", x = ymd_hm("2022-04-12 23:00"), y = 7.5, label = "Priming", size=levels.sz)+
-  annotate("text", x = ymd_hm("2022-04-20 23:00"), y = 7.5, label = "Recovery", size=levels.sz)+
-  annotate("text", x = ymd_hm("2022-04-26 12:00"), y = 7.5, label = "Challenge", size=levels.sz)+
-  geom_point(data=Timepoints, aes(x=Date.Time,y=c(0.3, 0.3, 0.3, 0.3)),
-             color="grey0", size=point.sz+1, shape=c(19, 19, 15, 19))+
-  annotate("text", x = ymd_hm("2022-04-16 15:00"), y = 0.3, label = "1", size=levels.sz, hjust=1)+
-  annotate("text", x = ymd_hm("2022-04-24 9:00"), y = 0.3, label = "2", size=levels.sz, hjust=1)+
-  annotate("text", x = ymd_hm("2022-04-26 14:00"), y = 0.3, label = "3", size=levels.sz, hjust=0)+
-  annotate("text", x = ymd_hm("2022-04-27 14:00"), y = 0.7, label = "4", size=levels.sz); Priming_Design.plot  
-
-##Save Figure
-ggsave(filename="Figures/01_Design/Experimental_Design.png", plot=Priming_Design.plot, dpi=300, width=12, height=6, units="in")
-
-```
 
 
 ### Plot Priming Treatments
-```{r Figure 1A inset}
+```{r}
 ##Create a dataframe with the maximum Temperature and Nutrient levels in Priming
-Treat.Levels<-data.frame(Temperature=c(26, 29), Nutrients=c(0, 6))
-
-####Plot four Priming Treatments
-Priming_Treat.plot<-ggplot(data=Treat.Levels, aes(x=Temperature, y=Nutrients))+
-  theme_classic()+
-  theme(axis.title.x = element_text(size = axis.title.sz+6), axis.title.y = element_text(size = axis.title.sz+6), 
-        axis.text.x=element_text(size=axis.txt.sz+6, colour="black"), axis.text.y=element_text(size=axis.txt.sz+6, colour="black"))+
-  annotate("rect", xmin=24.5, xmax=27.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[1])+
-  annotate("rect", xmin=27.5, xmax=30.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[3])+
-  annotate("rect", xmin=24.5, xmax=27.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[4])+
-  annotate("rect", xmin=27.5, xmax=30.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[5])+
-  scale_x_continuous(name="Maximum Priming Temperature", breaks=c(26, 29), labels=c("26 \u00B0C", "29 \u00B0C"), limits=c(24.5, 30.5))+
-  scale_y_continuous(name="Ammonium Above Ambient", breaks=c(0, 6), labels=c("+0 \u03BCM", "+6 \u03BCM"), limits=c(-3, 9))+
-  annotate("text", x = 26, y = 0, label = "Ambient", size=levels.sz+4, fontface="bold")+
-  annotate("text", x = 26, y = -1.5, label = "(and Naive)", size=levels.sz+4, fontface="italic")+
-  annotate("text", x = 29, y = 0, label = "Temperature", size=levels.sz+4, fontface="bold")+
-  annotate("text", x = 26, y = 6, label = "Nutrients", size=levels.sz+4, fontface="bold")+
-  annotate("text", x = 29, y = 6, label = "Combined", size=levels.sz+4, fontface="bold"); Priming_Treat.plot  
-
-##Save Figure  
-ggsave(filename="Figures/01_Design/Priming_Treatments.png", plot=Priming_Treat.plot, dpi=300, width=10, height=6, units="in")
+# Treat.Levels<-data.frame(Temperature=c(26, 29), Nutrients=c(0, 6))
+# 
+# ####Plot four Priming Treatments
+# Priming_Treat.plot<-ggplot(data=Treat.Levels, aes(x=Temperature, y=Nutrients))+
+#   theme_classic()+
+#   theme(axis.title.x = element_text(size = axis.title.sz+6), axis.title.y = element_text(size = axis.title.sz+6), 
+#         axis.text.x=element_text(size=axis.txt.sz+6, colour="black"), axis.text.y=element_text(size=axis.txt.sz+6, colour="black"))+
+#   annotate("rect", xmin=24.5, xmax=27.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[1])+
+#   annotate("rect", xmin=27.5, xmax=30.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[3])+
+#   annotate("rect", xmin=24.5, xmax=27.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[4])+
+#   annotate("rect", xmin=27.5, xmax=30.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[5])+
+#   scale_x_continuous(name="Maximum Priming Temperature", breaks=c(26, 29), labels=c("26 \u00B0C", "29 \u00B0C"), limits=c(24.5, 30.5))+
+#   scale_y_continuous(name="Ammonium Above Ambient", breaks=c(0, 6), labels=c("+0 \u03BCM", "+6 \u03BCM"), limits=c(-3, 9))+
+#   annotate("text", x = 26, y = 0, label = "Ambient", size=levels.sz+4, fontface="bold")+
+#   annotate("text", x = 26, y = -1.5, label = "(and Naive)", size=levels.sz+4, fontface="italic")+
+#   annotate("text", x = 29, y = 0, label = "Temperature", size=levels.sz+4, fontface="bold")+
+#   annotate("text", x = 26, y = 6, label = "Nutrients", size=levels.sz+4, fontface="bold")+
+#   annotate("text", x = 29, y = 6, label = "Combined", size=levels.sz+4, fontface="bold"); Priming_Treat.plot  
+# 
+# ##Save Figure  
+# ggsave(filename="Figures/01_Design/Priming_Treatments.png", plot=Priming_Treat.plot, dpi=300, width=10, height=6, units="in")
 
 ```
 
 
 ### Plot Experimental Phases and Treatments
-```{r Figure 1A with inset}
-##Read in Priming Treatment Plot
-Priming_Treat.png<-readPNG("Figures/01_Design/Priming_Treatments.png")
-
-####Plot Experimental Phases and Add Inset
-Fig1A_Experimental_Design.plot<-Priming_Design.plot + annotation_custom(rasterGrob(Priming_Treat.png), 
-                                        xmin=ymd_hm("2022-04-08 17:00"), xmax=ymd_hm("2022-04-16 23:59"), 
-                                        ymin=3.25, ymax=7.25); Fig1A_Experimental_Design.plot
-
-
-##Save Figure
-ggsave(filename="Figures/01_Design/Fig1A_Experimental_Design_Treatments.png", plot=Fig1A_Experimental_Design.plot, dpi=300, width=12, height=6, units="in")
+```{r}
+# ##Read in Priming Treatment Plot
+# Priming_Treat.png<-readPNG("Figures/01_Design/Priming_Treatments.png")
+# 
+# ####Plot Experimental Phases and Add Inset
+# Fig1A_Experimental_Design.plot<-Priming_Design.plot + annotation_custom(rasterGrob(Priming_Treat.png), 
+#                                         xmin=ymd_hm("2022-04-08 17:00"), xmax=ymd_hm("2022-04-16 23:59"), 
+#                                         ymin=3.25, ymax=7.25); Fig1A_Experimental_Design.plot
+# 
+# 
+# ##Save Figure
+# ggsave(filename="Figures/01_Design/Fig1A_Experimental_Design_Treatments.png", plot=Fig1A_Experimental_Design.plot, dpi=300, width=12, height=6, units="in")
 ```
 
 
@@ -409,7 +378,7 @@ summary(Temp10.gam)
 
 
 #### Plot GAM Smooths
-```{r Figure 1B}
+```{r Figure S2A}
 ##Plot Model Smooths
 Temp10.GAM.smooths<-plot_smooth(Temp10.gam, view="Date.Time.n", plot_all="Treatment", col=c(Treat.colors.o[c(1,3:5)]))
 
@@ -442,15 +411,125 @@ Temp10.GAM.plot<-ggplot()+
 
 
 ##Save smooths figure
-ggsave(filename="Figures/01_Design/Temp_10min_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
+ggsave(filename="Figures/01_Design/FigS2A_Temp_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
 
 ```
+
 
 ### Summary Statistics
 
+#### Ambient
 ```{r}
+##Average
+mean(PrimeTemp10$Temp_C[which(PrimeTemp10$Treatment=="Ambient" | PrimeTemp10$Treatment=="Nutrients")])
+
+##Standard Error
+std.error(PrimeTemp10$Temp_C[which(PrimeTemp10$Treatment=="Ambient" | PrimeTemp10$Treatment=="Nutrients")])
 
 ```
+
+
+#### Heated
+```{r}
+#### Add Stage of Enrichment by Date
+PrimeTemp10$Stage<-"Max"
+PrimeTemp10$Stage[which(PrimeTemp10$Date.Time<ymd_hm("2022-04-12 18:00", tz="US/Eastern"))]<-"RampUp"
+PrimeTemp10$Stage[which(PrimeTemp10$Date.Time>ymd_hm("2022-04-16 18:00", tz="US/Eastern"))]<-"RampDown"
+
+##Average
+mean(PrimeTemp10$Temp_C[which((PrimeTemp10$Treatment=="Temperature" & PrimeTemp10$Stage=="Max") | 
+                                (PrimeTemp10$Treatment=="Combined" & PrimeTemp10$Stage=="Max"))])
+
+##Standard Error
+std.error(PrimeTemp10$Temp_C[which((PrimeTemp10$Treatment=="Temperature" & PrimeTemp10$Stage=="Max")
+                                | (PrimeTemp10$Treatment=="Combined" & PrimeTemp10$Stage=="Max"))])
+
+```
+
+#### Ramp Up
+```{r}
+##Subset First Day of Max
+Temp.Up<-PrimeTemp10[which((PrimeTemp10$Treatment=="Temperature" & PrimeTemp10$Date.Time==ymd_hm("2022-04-12 18:00", tz="US/Eastern")) | 
+                        (PrimeTemp10$Treatment=="Combined" & PrimeTemp10$Date.Time==ymd_hm("2022-04-12 18:00", tz="US/Eastern"))),]
+
+##Ambient as Starting Value
+Temp.Up$Start<-mean(PrimeTemp10$Temp_C[which((PrimeTemp10$Treatment=="Ambient" &
+                    PrimeTemp10$Date.Time==ymd_hm("2022-04-09 18:00", tz="US/Eastern"))|
+                    (PrimeTemp10$Treatment=="Nutrients" &
+                    PrimeTemp10$Date.Time==ymd_hm("2022-04-09 18:00", tz="US/Eastern")))])
+
+##Rate of Increase
+Temp.Up$Rate<-(Temp.Up$Temp_C-Temp.Up$Start)/3
+
+##Average
+mean(Temp.Up$Rate)
+
+##Standard Error
+std.error(Temp.Up$Rate)
+
+```
+
+
+#### Ramp Down
+```{r}
+##Subset Last Day of Max
+Temp.Down<-PrimeTemp10[which((PrimeTemp10$Treatment=="Temperature" & PrimeTemp10$Date.Time==ymd_hm("2022-04-15 18:00", tz="US/Eastern")) | 
+                        (PrimeTemp10$Treatment=="Combined" & PrimeTemp10$Date.Time==ymd_hm("2022-04-15 18:00", tz="US/Eastern"))),]
+
+##Ambient as Ending Value
+Temp.Down$End<-mean(PrimeTemp10$Temp_C[which((PrimeTemp10$Treatment=="Ambient" &
+                    PrimeTemp10$Date.Time==ymd_hm("2022-04-16 18:00", tz="US/Eastern"))|
+                    (PrimeTemp10$Treatment=="Nutrients" &
+                    PrimeTemp10$Date.Time==ymd_hm("2022-04-16 18:00", tz="US/Eastern")))])
+
+##Rate of Increase
+Temp.Down$Rate<-(Temp.Down$Temp_C-Temp.Down$End)/1
+
+##Average
+mean(Temp.Down$Rate)
+
+##Standard Error
+std.error(Temp.Down$Rate)
+
+```
+
+
+#### Cumulative Exposure
+```{r}
+##Temperature Differential 
+PrimeTemp_H<-PrimeTemp[which(PrimeTemp$Treatment == "Temperature" | 
+                                      PrimeTemp$Treatment == "Combined"),]
+PrimeTemp_H$Temp_Diff<-PrimeTemp_H$Temp_C-26
+
+##Cumulative Degree Heating Minutes
+PrimeTemp_H<-PrimeTemp_H %>% 
+  group_by(Tank) %>%
+  mutate(Temp_DHM = cumsum(Temp_Diff))
+
+##Cumulative Degree Heating Hours
+PrimeTemp_H<-PrimeTemp_H %>% 
+  group_by(Tank) %>%
+  mutate(Temp_DHH = Temp_DHM/60)
+
+##Cumulative Degree Heating Days
+PrimeTemp_H<-PrimeTemp_H %>% 
+  group_by(Tank) %>%
+  mutate(Temp_DHD = Temp_DHH/24)
+
+##Average
+PrimeTemp_H %>% 
+  group_by(Tank) %>%
+  summarize(Max_DHD= max(Temp_DHD)) %>%
+  summarize(average = mean (Max_DHD))
+  
+
+##Standard Error
+PrimeTemp_H %>% 
+  group_by(Tank) %>%
+  summarize(Max_DHD= max(Temp_DHD)) %>%
+  summarize(se = std.error(Max_DHD))
+```
+
 
 
 # Nutrient Priming
@@ -525,7 +604,7 @@ The Difference smooth of Nutrients is significantly different than zero (p =  0.
 The Difference smooth of Combined is significantly different than zero (p =  6.26e-05). This indicates that the variation of NH4 over time was different in the Combined treatment compared to the variation over time within the Ambient treatment.
 
 #### Plot GAM Smooths
-```{r Figure 1C}
+```{r Figure S2B}
 ##Plot Model Smooths
 Amm.GAM.smooths<-plot_smooth(NH4.gam, view="Date.Time.n", plot_all="Treatment", col=c(Treat.colors.o[c(1,4,5)]))
 
@@ -559,7 +638,7 @@ Amm.GAM.plot<-ggplot()+
 
 
 ##Save smooths figure
-ggsave(filename="Figures/01_Design/Fig1C_NH4_GAM.png", plot=Amm.GAM.plot, dpi=300, width=6, height=4, units="in")
+ggsave(filename="Figures/01_Design/FigS2B_NH4_GAM.png", plot=Amm.GAM.plot, dpi=300, width=6, height=4, units="in")
 
 ```
 
@@ -629,6 +708,33 @@ mean(Amm.Down$Rate)
 ##Standard Error
 std.error(Amm.Down$Rate)
 
+```
+
+
+#### Cumulative Exposure
+```{r}
+##Nutrient Differential 
+Amm.o_P<-subset(Amm.o, Priming=="Primed")
+
+Amm.o_P$Amm_Diff<-Amm.o_P$NH4_uM-0
+
+##Cumulative uM Enrichment Days
+Amm.o_P<-Amm.o_P %>% 
+  group_by(Tank) %>%
+  mutate(Amm_uMED = cumsum(Amm_Diff))
+
+##Average
+Amm.o_P %>% 
+  group_by(Tank) %>%
+  summarize(Max_uMED= max(Amm_uMED)) %>%
+  summarize(average = mean (Max_uMED))
+  
+
+##Standard Error
+Amm.o_P %>% 
+  group_by(Tank) %>%
+  summarize(Max_uMED= max(Amm_uMED)) %>%
+  summarize(se = std.error(Max_uMED))
 ```
 
 
@@ -761,7 +867,7 @@ summary(Chal10.gam)
 
 
 #### Plot GAM Smooths
-```{r Figure 1D}
+```{r Figure S2C}
 ##Plot Model Smooths
 Chal10.GAM.smooths<-plot_smooth(Chal10.gam, view="Date.Time.n", plot_all="Challenge", col=c(Chal.colors.o))
 
@@ -793,13 +899,113 @@ Chal10.GAM.plot<-ggplot()+
 
 
 ##Save smooths figure
-ggsave(filename="Figures/01_Design/ChalTemp_10min_GAM.png", plot=Chal10.GAM.plot, dpi=300, width=6, height=4, units="in")
+ggsave(filename="Figures/01_Design/FigS2C_ChalTemp_GAM.png", plot=Chal10.GAM.plot, dpi=300, width=6, height=4, units="in")
 
 ```
 
 
 ### Summary Statistics
 
+#### Ambient
 ```{r}
+##Average
+mean(ChalTemp10$Temp_C[which(ChalTemp10$Challenge=="Control")])
+
+##Standard Error
+std.error(ChalTemp10$Temp_C[which(ChalTemp10$Challenge=="Control")])
 
 ```
+
+
+#### Heated
+```{r}
+#### Add Stage of Enrichment by Date
+ChalTemp10$Stage<-"Max"
+ChalTemp10$Stage[which(ChalTemp10$Date.Time<ymd_hm("2022-04-25 20:00", tz="US/Eastern"))]<-"RampUp"
+ChalTemp10$Stage[which(ChalTemp10$Date.Time>ymd_hm("2022-04-26 01:00", tz="US/Eastern"))]<-"RampDown"
+
+##Average
+mean(ChalTemp10$Temp_C[which(ChalTemp10$Challenge=="Heated" & ChalTemp10$Stage=="Max")])
+
+##Standard Error
+std.error(ChalTemp10$Temp_C[which(ChalTemp10$Challenge=="Heated" & ChalTemp10$Stage=="Max")])
+
+```
+
+#### Ramp Up
+```{r}
+##Subset First Hour of Max
+ChalTemp.Up<-ChalTemp10[which(ChalTemp10$Challenge=="Heated" & ChalTemp10$Date.Time==ymd_hm("2022-04-25 20:00", tz="US/Eastern")),]
+
+##Ambient as Starting Value
+ChalTemp.Up$Start<-mean(ChalTemp10$Temp_C[which(ChalTemp10$Challenge=="Control" &
+                    ChalTemp10$Date.Time==ymd_hm("2022-04-25 13:00", tz="US/Eastern"))])
+
+##Rate of Increase
+ChalTemp.Up$Rate<-(ChalTemp.Up$Temp_C-ChalTemp.Up$Start)/7
+
+##Average
+mean(ChalTemp.Up$Rate)
+
+##Standard Error
+std.error(ChalTemp.Up$Rate)
+
+```
+
+
+#### Ramp Down
+```{r}
+##Subset Last Hour of Max
+ChalTemp.Down<-ChalTemp10[which(ChalTemp10$Challenge=="Heated" & ChalTemp10$Date.Time==ymd_hm("2022-04-26 01:00", tz="US/Eastern")),]
+
+##Ambient as Ending Value
+ChalTemp.Down$End<-mean(ChalTemp10$Temp_C[which(ChalTemp10$Challenge=="Control" &
+                    ChalTemp10$Date.Time==ymd_hm("2022-04-26 06:00", tz="US/Eastern"))])
+
+##Rate of Increase
+ChalTemp.Down$Rate<-(ChalTemp.Down$Temp_C-ChalTemp.Down$End)/5
+
+##Average
+mean(ChalTemp.Down$Rate)
+
+##Standard Error
+std.error(ChalTemp.Down$Rate)
+
+```
+
+
+#### Cumulative Exposure
+```{r}
+##Temperature Differential 
+ChalTemp_H<-subset(ChalTemp, Challenge=="Heated")
+ChalTemp_H$Temp_Diff<-ChalTemp_H$Temp_C-26
+
+##Cumulative Degree Heating Minutes
+ChalTemp_H<-ChalTemp_H %>% 
+  group_by(Tank) %>%
+  mutate(Temp_DHM = cumsum(Temp_Diff))
+
+##Cumulative Degree Heating Hours
+ChalTemp_H<-ChalTemp_H %>% 
+  group_by(Tank) %>%
+  mutate(Temp_DHH = Temp_DHM/60)
+
+##Cumulative Degree Heating Days
+ChalTemp_H<-ChalTemp_H %>% 
+  group_by(Tank) %>%
+  mutate(Temp_DHD = Temp_DHH/24)
+
+##Average
+ChalTemp_H %>% 
+  group_by(Tank) %>%
+  summarize(Max_DHD= max(Temp_DHD)) %>%
+  summarize(average = mean (Max_DHD))
+  
+##Standard Error
+ChalTemp_H %>% 
+  group_by(Tank) %>%
+  summarize(Max_DHD= max(Temp_DHD)) %>%
+  summarize(se = std.error(Max_DHD))
+ 
+```
+
