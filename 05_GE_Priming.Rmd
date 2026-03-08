@@ -569,7 +569,7 @@ DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Com
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
         axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
+        legend.text=element_text(size=leg.title.sz),
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
@@ -580,8 +580,8 @@ DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Com
   xlim(-12, 6)+
   ylim(-10, 8)+
   guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
-  annotate(geom="text", x=1.5, y=8, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-1.5, y=-10, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1); DEG_Cross_Prime.plot
+  annotate(geom="text", x=1.5, y=8, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-10, label="Downregulated", fontface="italic", size=sig.sz, hjust=1); DEG_Cross_Prime.plot
 ```
 
 
@@ -624,7 +624,14 @@ GO_PP_Shared <- enricher(gene=Genes_PP_Shared, universe=Genes_PP,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_PP_Shared.plot<-dotplot(GO_PP_Shared, showCategory = 25, label_format = 50); GO_PP_Shared.plot
+GO_PP_Shared.plot<-dotplot(GO_PP_Shared, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Shared.plot
 
 ##Save Results
 GO_PP_Shared.res<-data.frame(GO_PP_Shared)
@@ -646,7 +653,14 @@ GO_PP_Shared_up <- enricher(gene=Genes_PP_Shared_up, universe=Genes_PP,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_PP_Shared_up.plot<-dotplot(GO_PP_Shared_up, showCategory = 25, label_format = 50); GO_PP_Shared_up.plot
+GO_PP_Shared_up.plot<-dotplot(GO_PP_Shared_up, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Shared_up.plot
 
 ##Save Results
 GO_PP_Shared_up.res<-data.frame(GO_PP_Shared_up)
@@ -669,7 +683,14 @@ GO_PP_Shared_down <- enricher(gene=Genes_PP_Shared_down, universe=Genes_PP,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_PP_Shared_down.plot<-dotplot(GO_PP_Shared_down, showCategory = 25, label_format = 50); GO_PP_Shared_down.plot
+GO_PP_Shared_down.plot<-dotplot(GO_PP_Shared_down, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Shared_down.plot
 
 ##Save Results
 GO_PP_Shared_down.res<-data.frame(GO_PP_Shared_down)
@@ -680,9 +701,9 @@ GO_PP_Shared_down.res$Response<-"Shared Downregulated"
 
 # Figures
 
-### Figure 2 DEF
+### Figure 1 DEF
 
-#### Figure 2DE
+#### Figure 1DE
 ```{r}
 ##Create Panels
 DEG_GOup_PP_fig<-plot_grid(DEG_Cross_Prime.plot, GO_PP_Shared_up.plot, 
@@ -693,20 +714,20 @@ DEG_GOup_PP_fig<-plot_grid(DEG_Cross_Prime.plot, GO_PP_Shared_up.plot,
 
 
 ##Save File
-ggsave(filename="Figures/05_GeneExp/Fig2DE_DEG_Enrich_Up_Priming.png", plot=DEG_GOup_PP_fig, dpi=300, width=8, height=10, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig1DE_DEG_Enrich_Up_Priming.png", plot=DEG_GOup_PP_fig, dpi=300, width=8, height=10, units="in")
 ```
 
 
-#### Figure 2F
+#### Figure 1F
 ```{r}
 ##Save File
-ggsave(filename="Figures/05_GeneExp/Fig2F_DEG_Enrich_Down_Priming.png", plot=GO_PP_Shared_down.plot, dpi=300, width=8, height=10, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig1F_DEG_Enrich_Down_Priming.png", plot=GO_PP_Shared_down.plot, dpi=300, width=8, height=10, units="in")
 ```
 
 
 # Tables
 
-### Table S5 GO Terms Post-Priming
+### Table S6 GO Terms Post-Priming
 ```{r}
 ##Merge results
 GO_Enrich_PP<-rbind(GO_PP_Shared_up.res, GO_PP_Shared_down.res)
@@ -721,7 +742,7 @@ GO_Enrich_PP<-GO_Enrich_PP[,c("Timepoint", "Response" , "ID", "Description", "Ge
 GO_Enrich_PP<-GO_Enrich_PP %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(GO_Enrich_PP, "Tables/TableS5_GO_Enrichment_Priming.csv", row.names=FALSE)
+write.csv(GO_Enrich_PP, "Tables/TableS6_GO_Enrichment_Priming.csv", row.names=FALSE)
 
 ```
 
