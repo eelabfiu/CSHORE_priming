@@ -1,0 +1,15 @@
+"Response","Predictor","DF","SS","F","Partial Omega2","p","p_Disp"
+"Variants","Genotype",2,0.01,40.691,0.524,0.001,0.015
+"Variants","Treatment",3,0,1.309,0.013,0.25,NA
+"Variants","Timepoint",1,0,4.204,0.043,0.028,0.697
+"Variants","Treatment:Timepoint",3,0,0.405,-0.025,0.854,NA
+"Variants","Genotype:Treatment",6,0,0.686,-0.027,0.71,NA
+"Variants","Residual",56,0.007,NA,NA,NA,NA
+"Variants","Total",71,0.018,NA,NA,NA,NA
+"Profiles","Genotype",2,0.083,0.955,-0.001,0.652,NA
+"Profiles","Treatment",3,0.153,1.167,0.007,0.471,NA
+"Profiles","Timepoint",1,0.014,0.318,-0.01,0.942,NA
+"Profiles","Treatment:Timepoint",3,0.042,0.318,-0.029,0.975,NA
+"Profiles","Genotype:Treatment",6,0.139,0.53,-0.041,0.921,NA
+"Profiles","Residual",56,2.445,NA,NA,NA,NA
+"Profiles","Total",71,2.875,NA,NA,NA,NA

@@ -451,16 +451,16 @@ SymCommunity_fig<-plot_grid(ITS2_VarAbund_PP.plot, ITS2_VarAbund_RE.plot,
                             label_size=panel.lab.sz, align="v")
 
 ##Save Figure
-ggsave(filename="Figures/04_ITS2/FigS5_SymbiontCommunity.png", plot=SymCommunity_fig, dpi=300, width=8, height=14, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS5_SymbiontCommunity.png", plot=SymCommunity_fig, dpi=300, width=8, height=14, units="in")
 
 ```
 
 
 # Tables
 
-### Table S4 Symbiont Community
+### Table S5 Symbiont Community
 
-#### Table S4A and C Symbiont Community PERMANOVA
+#### Table S5A and C Symbiont Community PERMANOVA
 ```{r}
 ##Combine Results
 ITS2_PERM<-rbind(ITS2Seq_trt.perm.res, ITS2Prof_trt.perm.res)
@@ -478,12 +478,12 @@ ITS2_PERM<-ITS2_PERM[,c("Response" , "Predictor", "DF", "SS", "F", "Partial Omeg
 ITS2_PERM<-ITS2_PERM %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(ITS2_PERM, "Tables/TableS4A_C_Symbiont_Community_PERM.csv", row.names=FALSE)
+write.csv(ITS2_PERM, "Tables/TableS5A_C_Symbiont_Community_PERM.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S4B Symbiont Community Pairwise by Genotype
+#### Table S5B Symbiont Community Pairwise by Genotype
 ```{r}
 ##Combine Results
 ITS2_PERM.Pair<-data.frame(rbind(ITS2Seq_geno.pair$AC032_vs_AC062,
@@ -507,6 +507,6 @@ ITS2_PERM.Pair<-ITS2_PERM.Pair[,c("Response" , "Predictor", "Contrast", "DF", "S
 ITS2_PERM.Pair<-ITS2_PERM.Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(ITS2_PERM.Pair, "Tables/TableS4B_Symbiont_Community_Pair.csv", row.names=FALSE)
+write.csv(ITS2_PERM.Pair, "Tables/TableS5B_Symbiont_Community_Pair.csv", row.names=FALSE)
 
 ```
