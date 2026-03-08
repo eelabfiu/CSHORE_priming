@@ -1,10 +1,10 @@
 "Timepoint","Response","Predictor","SS","MS","NumDF","DenDF","F","p","Partial Eta2"
+"PP","P:R","Treatment",25.515,8.505,3,64.128,3.783,0.015,0.15
 "PP","Photosynthesis","Treatment",10.183,3.394,3,63.221,0.558,0.645,0.026
 "PP","Respiration","Treatment",3.549,1.183,3,63.438,3.398,0.023,0.138
-"PP","P:R","Treatment",25.515,8.505,3,64.128,3.783,0.015,0.15
+"MR","P:R","Treatment",38.221,12.74,3,80,1.797,0.154,0.063
 "MR","Photosynthesis","Treatment",29.95,9.983,3,80,0.507,0.678,0.019
 "MR","Respiration","Treatment",3.93,1.31,3,78.426,3.917,0.012,0.13
-"MR","P:R","Treatment",38.221,12.74,3,80,1.797,0.154,0.063
+"RE","P:R","Treatment",12.167,4.056,3,24.673,1.431,0.258,0.148
 "RE","Photosynthesis","Treatment",23.008,7.669,3,24.191,1.079,0.377,0.118
 "RE","Respiration","Treatment",0.526,0.175,3,24.144,0.416,0.743,0.049
-"RE","P:R","Treatment",12.167,4.056,3,24.673,1.431,0.258,0.148

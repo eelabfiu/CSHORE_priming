@@ -696,27 +696,31 @@ RE_P_Treat.plot<-ggplot(RE_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour
 
 # Figures
 
-### Figure 2 Metabolism Post-Priming
+### Figure 1ABC Metabolism Post-Priming
 ```{r}
 ##Prepare for Panel
+PP_PR_Treat.plot<- PP_PR_Treat.plot + theme(legend.position="none")
 PP_P_Treat.plot<- PP_P_Treat.plot + theme(legend.position="none")
-PP_R_Treat.plot<- PP_R_Treat.plot + theme(legend.position="none")
 
 ##Create Panels
-Resp_PP_fig<-plot_grid(PP_P_Treat.plot, PP_R_Treat.plot, 
-                               PP_PR_Treat.plot,
+Resp_PP_fig<-plot_grid(PP_PR_Treat.plot, PP_P_Treat.plot, PP_R_Treat.plot, 
                                rel_widths=c(.78, .78, 1), rel_heights=c(1, 1, 1), 
                                ncol=3, nrow=1, byrow=T, labels = c('A', 'B', 'C'), 
                                label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/03_Metabolism/Fig2_Metabolism_Priming.png", plot=Resp_PP_fig, dpi=300, width=16, height=5, units="in")
+ggsave(filename="Figures/02_Symbiosis/Fig1ABC_Metabolism_Priming.png", plot=Resp_PP_fig, dpi=300, width=16, height=5, units="in")
 ```
 
 
 ### Figure S4 Metabolism Mid and End Recovery
+Note: Chlorophyll and Symbiont plots created in 02_Bleaching.Rmd
 ```{r}
 ##Prepare for Panel
+PP_Chl_Treat.plot<- PP_Chl_Treat.plot + theme(legend.position="none")
+RE_Chl_Treat.plot<- RE_Chl_Treat.plot + theme(legend.position="none")
+PP_Sym_Treat.plot<- PP_Sym_Treat.plot + theme(legend.position="none")
+
 MR_P_Treat.plot<- MR_P_Treat.plot + theme(legend.position="none")
 MR_R_Treat.plot<- MR_R_Treat.plot + theme(legend.position="none")
 MR_PR_Treat.plot<- MR_PR_Treat.plot + theme(legend.position="none")
@@ -726,28 +730,29 @@ RE_R_Treat.plot<- RE_R_Treat.plot + theme(legend.position="none")
 RE_PR_Treat.plot<- RE_PR_Treat.plot + theme(legend.position="none")
 
 ##Create Panels
-Resp_MR_RE_fig<-plot_grid(MR_P_Treat.plot, MR_R_Treat.plot, MR_PR_Treat.plot, 
-                          RE_P_Treat.plot, RE_R_Treat.plot, RE_PR_Treat.plot,
+Symb_Resp_PP_MR_RE_fig<-plot_grid(PP_Chl_Treat.plot, RE_Chl_Treat.plot, PP_Sym_Treat.plot, 
+                          MR_PR_Treat.plot, MR_P_Treat.plot, MR_R_Treat.plot, 
+                          RE_PR_Treat.plot, RE_P_Treat.plot, RE_R_Treat.plot,
                           rel_widths=c(1, 1, 1), rel_heights=c(1, 1, 1), 
-                          ncol=3, nrow=2, byrow=T, 
-                          labels = c('A', 'B', 'C', 'D', 'E', 'F'), 
+                          ncol=3, nrow=3, byrow=T, 
+                          labels = c('A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'), 
                           label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/03_Metabolism/FigS4_Metabolism_Recovery.png", plot=Resp_MR_RE_fig, dpi=300, width=14, height=10, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS4_Symbiosis_Metabolism_Priming_Recovery.png", plot=Symb_Resp_PP_MR_RE_fig, dpi=300, width=14, height=15, units="in")
 ```
 
 
 # Tables
 
-### Table S3 Metabolism Post-Priming and Recovery
+### Table S4 Metabolism Post-Priming and Recovery
 
-#### Table S3A AOV Results
+#### Table S4A AOV Results
 ```{r}
 ##Merge results
-Metabolism_AOV<-rbind(PP_P_res.trt, PP_R_res.trt, PP_PR_res.trt,
-                      MR_P_res.trt, MR_R_res.trt, MR_PR_res.trt,
-                      RE_P_res.trt, RE_R_res.trt, RE_PR_res.trt)
+Metabolism_AOV<-rbind(PP_PR_res.trt, PP_P_res.trt, PP_R_res.trt, 
+                      MR_PR_res.trt, MR_P_res.trt, MR_R_res.trt, 
+                      RE_PR_res.trt, RE_P_res.trt, RE_R_res.trt)
 
 ##Rename columns
 Metabolism_AOV<-Metabolism_AOV %>% dplyr::rename(SS= Sum.Sq, MS = Mean.Sq , F = F.value, p = "Pr..F.", "Partial Eta2" = "Eta2_partial")
@@ -759,17 +764,17 @@ Metabolism_AOV<-Metabolism_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "
 Metabolism_AOV<-Metabolism_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Metabolism_AOV, "Tables/TableS3A_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
+write.csv(Metabolism_AOV, "Tables/TableS4A_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S3B-D LME Results
+#### Table S4B-D LME Results
 ```{r}
 ##Merge results
-Metabolism_LME<-rbind(PP_P_res, PP_R_res, PP_PR_res,
-                      MR_P_res, MR_R_res, MR_PR_res,
-                      RE_P_res, RE_R_res, RE_PR_res)
+Metabolism_LME<-rbind(PP_PR_res, PP_P_res, PP_R_res, 
+                      MR_PR_res, MR_P_res, MR_R_res, 
+                      RE_PR_res, RE_P_res, RE_R_res)
 
 ##Rename columns
 Metabolism_LME<-Metabolism_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
@@ -781,7 +786,7 @@ Metabolism_LME<-Metabolism_LME[,c("Timepoint", "Response" , "Predictor", "Estima
 Metabolism_LME<-Metabolism_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Metabolism_LME, "Tables/TableS3BCD_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
+write.csv(Metabolism_LME, "Tables/TableS4BCD_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
 
 ```
 
