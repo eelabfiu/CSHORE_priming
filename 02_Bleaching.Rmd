@@ -848,7 +848,7 @@ Live_res.pair$Phase<-"Challenge"
 
 
 ### Plot Tissue Retention Over Time
-```{r Figure S3A}
+```{r Plot Tissue Retention}
 ##Summary statistics by Treatment and Hour
 Tissue_Treat.Hour<-summarySE(Tissue, measurevar="Live", groupvars=c("Treatment", "TreatCode", "Chal_hr"), na.rm=TRUE)
 
@@ -992,7 +992,7 @@ Relative to the Ambient (control) Treatment, the Naive and Nutrient Treatments w
 
 
 ### Plot Survival Curves
-```{r Figure 3B}
+```{r Plot Tissue Loss}
 ##Plot Survival Curves by Treatment
 Onset_cox.plot<-ggadjustedcurves(Onset_cox, variable="Treatment", data=TL_Onset,  
            xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o), 
@@ -1076,7 +1076,7 @@ Treatments primed with Temperature and Combined are more likely to Survive acute
 
 
 ### Plot Survival Curves
-```{r Figure 3C}
+```{r Plot Mortality}
 ##Plot Survival Curves by Treatment
 Onset_cox.20.plot<-ggadjustedcurves(Onset_cox.20, variable="Treatment", data=TL_Onset.20,  
            xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o[-1]), 
@@ -1097,7 +1097,7 @@ Significance levels are based on emmeans pairwise comparisons between each Treat
 
 # Figures
 
-### Figure 3AB Retention of symbionts and chlorophyll
+### Figure 2AB Retention of symbionts and chlorophyll
 ```{r}
 ##Prepare for Panel
 Tol_Sym_Treat.plot<-Tol_Sym_Treat.plot + theme(legend.position="none")
@@ -1110,12 +1110,12 @@ Tolerance_TC_fig<-plot_grid(Tol_Sym_Treat.plot, Tol_Chl_Treat.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/Fig3AB_Retention_Challenge.png", plot=Tolerance_TC_fig, dpi=300, width=10, height=5, units="in")
+ggsave(filename="Figures/02_Symbiosis/Fig2AB_Retention_Challenge.png", plot=Tolerance_TC_fig, dpi=300, width=10, height=5, units="in")
 
 ```
 
 
-### Figure 3CD Tissue Retention and Survival
+### Figure 2CD Tissue Retention and Survival
 ```{r}
 ##Create Panels
 Survival_TC_fig<-plot_grid(Tissue_Treat_Hour.plot, Onset_cox.20.plot,
@@ -1124,29 +1124,15 @@ Survival_TC_fig<-plot_grid(Tissue_Treat_Hour.plot, Onset_cox.20.plot,
                             label_size=panel.lab.sz, align="v")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/Fig3CD_Survival_Challenge.png", plot=Survival_TC_fig, dpi=300, width=10, height=10, units="in")
+ggsave(filename="Figures/02_Symbiosis/Fig2CD_Survival_Challenge.png", plot=Survival_TC_fig, dpi=300, width=10, height=10, units="in")
 ```
 
 
-### Figure S3 Bleaching Metrics Post-Priming and Recovery
-```{r}
-##Prepare for Panel
-PP_Sym_Treat.plot<- PP_Sym_Treat.plot + theme(legend.position="none")
-PP_Chl_Treat.plot<- PP_Chl_Treat.plot + theme(legend.position="none")
-
-##Create Panels
-Bleaching_RR_RE_fig<-plot_grid(PP_Sym_Treat.plot, PP_Chl_Treat.plot, 
-                               RE_Chl_Treat.plot,
-                               rel_widths=c(.78, .78, 1), rel_heights=c(1, 1, 1), 
-                               ncol=3, nrow=1, byrow=T, labels = c('A', 'B', 'C'), 
-                               label_size=panel.lab.sz, align="h")
-
-##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS3_Bleaching_Priming_Recovery.png", plot=Bleaching_RR_RE_fig, dpi=300, width=18, height=6, units="in")
-```
+### Figure S4ABC Bleaching Metrics Post-Priming and Recovery
+Will be combined with post-recovery metabolism figures in 03_Metabolism.Rmd
 
 
-### Figure S7AB Bleaching Metrics Thermal Challenge 
+### Figure S6AB Bleaching Metrics Thermal Challenge 
 ```{r}
 ##Prepare for Panel
 TC_Sym_Treat.plot<- TC_Sym_Treat.plot + theme(legend.position="none")
@@ -1159,26 +1145,26 @@ Bleaching_TC_fig<-plot_grid(TC_Sym_Treat.plot, TC_Chl_Treat.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS7AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=12, height=5, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS6AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=12, height=5, units="in")
 
 ```
 
 
-### Figure S7C Tissue Loss Onset
+### Figure S6C Tissue Loss Onset
 ```{r}
 ##Save Figure
-ggsave(filename="Figures/02_Bleaching/FigS7C_TissueLoss_Challenge.png", plot=Onset_cox.plot, dpi=300, width=12, height=5, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS6C_TissueLoss_Challenge.png", plot=Onset_cox.plot, dpi=300, width=12, height=5, units="in")
 ```
 
 
 # Tables
 
-### Table S2 Bleaching Post-Priming and Recovery
+### Table S3 Bleaching Post-Priming and Recovery
 
-#### Table S2A AOV Results
+#### Table S3A AOV Results
 ```{r}
 ##Merge results
-Bleaching_AOV<-rbind(PP_Sym_res.trt, PP_Chl_res.trt, RE_Chl_res.trt)
+Bleaching_AOV<-rbind(PP_Chl_res.trt, RE_Chl_res.trt, PP_Sym_res.trt)
 
 ##Rename columns
 Bleaching_AOV<-Bleaching_AOV %>% dplyr::rename(SS= Sum.Sq, MS = Mean.Sq , F = F.value, p = "Pr..F.", "Partial Eta2" = "Eta2_partial")
@@ -1190,15 +1176,15 @@ Bleaching_AOV<-Bleaching_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "MS
 Bleaching_AOV<-Bleaching_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Bleaching_AOV, "Tables/TableS2A_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
+write.csv(Bleaching_AOV, "Tables/TableS3A_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S2B-D GLM Results
+#### Table S3B-D GLM Results
 ```{r}
 ##Merge results
-Bleaching_LME<-rbind(PP_Sym_res, PP_Chl_res, RE_Chl_res)
+Bleaching_LME<-rbind(PP_Chl_res, RE_Chl_res, PP_Sym_res)
 
 ##Rename columns
 Bleaching_LME<-Bleaching_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
@@ -1210,14 +1196,14 @@ Bleaching_LME<-Bleaching_LME[,c("Timepoint", "Response" , "Predictor", "Estimate
 Bleaching_LME<-Bleaching_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Bleaching_LME, "Tables/TableS2BCD_Bleaching_PP_RE_LME.csv", row.names=FALSE)
+write.csv(Bleaching_LME, "Tables/TableS3BCD_Bleaching_PP_RE_LME.csv", row.names=FALSE)
 
 ```
 
 
-### Table S6 Bleaching Challenge
+### Table S7 Bleaching Challenge
 
-#### Table S6A, c, E GLM Results
+#### Table S7A, c, E GLM Results
 ```{r}
 ##Merge results
 Tolerance_GLM<-rbind(Tol_Sym_res, Tol_Chl_res, Heat_Live_res)
@@ -1232,33 +1218,33 @@ Tolerance_GLM<-Tolerance_GLM[,c("Phase", "Response" , "Predictor", "Estimate", "
 Tolerance_GLM<-Tolerance_GLM %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_GLM, "Tables/TableS6ACE_Bleaching_Challenge_GLM.csv", row.names=FALSE)
+write.csv(Tolerance_GLM, "Tables/TableS7ACE_Bleaching_Challenge_GLM.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S6F Pariwise
+#### Table S7F Pariwise
 ```{r}
 ##Save results
-TableS6F<-Heat_Live_res.pair
+Tolerance_Pair<-Heat_Live_res.pair
 
 ##Rename columns
-TableS6F<-TableS6F %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
+Tolerance_Pair<-Tolerance_Pair %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
   
 ##Organize
-TableS6F<-TableS6F[,c("Phase", "Response" , "Contrast", "Estimate", "SE", "z Ratio", "p")]
+Tolerance_Pair<-Tolerance_Pair[,c("Phase", "Response" , "Contrast", "Estimate", "SE", "z Ratio", "p")]
 
 ##Decimals
-TableS6F<-TableS6F %>% mutate(across(where(is.numeric), ~round(.,3)))
+Tolerance_Pair<-Tolerance_Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(TableS6F, "Tables/TableS6F_Tissue_Challenge_Pair.csv", row.names=FALSE)
+write.csv(Tolerance_Pair, "Tables/TableS7F_Tissue_Challenge_Pair.csv", row.names=FALSE)
 
 ```
 
 
 
-#### Table S6BD Odds Results
+#### Table S7BD Odds Results
 ```{r}
 ##Merge results
 Tolerance_Odds<-rbind(Tol_Sym_res.odds, Tol_Chl_res.odds)
@@ -1273,7 +1259,7 @@ Tolerance_Odds<-Tolerance_Odds[,c("Phase", "Response" , "Predictor", "Estimate",
 Tolerance_Odds<-Tolerance_Odds %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_Odds, "Tables/TableS6BD_Bleaching_Challenge_Odds.csv", row.names=FALSE)
+write.csv(Tolerance_Odds, "Tables/TableS7BD_Bleaching_Challenge_Odds.csv", row.names=FALSE)
 
 ```
 

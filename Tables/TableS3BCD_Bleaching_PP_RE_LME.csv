@@ -1,8 +1,4 @@
 "Timepoint","Response","Predictor","Estimate","SE","DF","t","p"
-"PP","Symbionts","(Intercept)",1.603,0.141,9.505,11.336,0
-"PP","Symbionts","TreatmentTemperature",-0.048,0.167,40.093,-0.286,0.776
-"PP","Symbionts","TreatmentNutrients",-0.041,0.167,40.093,-0.242,0.81
-"PP","Symbionts","TreatmentCombined",0.151,0.171,40.214,0.884,0.382
 "PP","Chlorophyll","(Intercept)",4.184,0.369,3.447,11.328,0.001
 "PP","Chlorophyll","TreatmentTemperature",-0.933,0.287,40.014,-3.247,0.002
 "PP","Chlorophyll","TreatmentNutrients",-0.458,0.287,40.014,-1.594,0.119
@@ -11,3 +7,7 @@
 "RE","Chlorophyll","TreatmentTemperature",-0.905,0.28,42,-3.236,0.002
 "RE","Chlorophyll","TreatmentNutrients",-0.852,0.28,42,-3.046,0.004
 "RE","Chlorophyll","TreatmentCombined",-0.676,0.28,42,-2.415,0.02
+"PP","Symbionts","(Intercept)",1.603,0.141,9.505,11.336,0
+"PP","Symbionts","TreatmentTemperature",-0.048,0.167,40.093,-0.286,0.776
+"PP","Symbionts","TreatmentNutrients",-0.041,0.167,40.093,-0.242,0.81
+"PP","Symbionts","TreatmentCombined",0.151,0.171,40.214,0.884,0.382
