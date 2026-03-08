@@ -137,7 +137,7 @@ Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-8]
 ### Plot Experimental Phases
 
 #### Full Timeline
-```{r Figure 1 Full Timeline}
+```{r Figure S1 Full Timeline}
 
 ##Plot Full Design
 Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
@@ -155,14 +155,11 @@ Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
   geom_point(data=Timepoints, aes(x=Date.Time, y=Stress),
              color="grey0", size=point.sz); Design.plot
 
-##Save Figure
-ggsave(filename="Figures/01_Design/Fig1_Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
-
 ```
 
 
 #### Challenge Timeline
-```{r Figure 1 Challenge}
+```{r Figure S1 Challenge}
 ##Subset Phase
 Challenge<-subset(Design, Phase == "Challenge")
 
@@ -187,8 +184,6 @@ Challenge.Design.plot<-ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=
   xlim(as.POSIXct("2022-04-25 12:00:00 EDT"), as.POSIXct("2022-04-26 6:00:00 EDT"))+
   geom_text(data=Timepoints[-c(1:3),], aes(x=(Date.Time+c(0, -1200, 0, 0, 1200, 0)), y=Stress+0.25, label=Timepoint), color="grey0", size=sig.sz, fontface="bold"); Challenge.Design.plot
 
-##Save Figure
-ggsave(filename="Figures/01_Design/Fig1_Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
 
 ```
 
@@ -378,7 +373,7 @@ summary(Temp10.gam)
 
 
 #### Plot GAM Smooths
-```{r Figure S2A}
+```{r Figure S3A}
 ##Plot Model Smooths
 Temp10.GAM.smooths<-plot_smooth(Temp10.gam, view="Date.Time.n", plot_all="Treatment", col=c(Treat.colors.o[c(1,3:5)]))
 
@@ -409,9 +404,6 @@ Temp10.GAM.plot<-ggplot()+
   annotate("text", x=ymd_hm("2022-04-09 15:00"), y=24.3, label = "Ambient v. Temperature ***", size=sig.sz, fontface="bold.italic", hjust=0)+
   annotate("text", x=ymd_hm("2022-04-09 15:00"), y=23.8, label = "Ambient v. Combined ***", size=sig.sz, fontface="bold.italic", hjust=0); Temp10.GAM.plot
 
-
-##Save smooths figure
-ggsave(filename="Figures/01_Design/FigS2A_Temp_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
 
 ```
 
@@ -604,7 +596,7 @@ The Difference smooth of Nutrients is significantly different than zero (p =  0.
 The Difference smooth of Combined is significantly different than zero (p =  6.26e-05). This indicates that the variation of NH4 over time was different in the Combined treatment compared to the variation over time within the Ambient treatment.
 
 #### Plot GAM Smooths
-```{r Figure S2B}
+```{r Figure S3B}
 ##Plot Model Smooths
 Amm.GAM.smooths<-plot_smooth(NH4.gam, view="Date.Time.n", plot_all="Treatment", col=c(Treat.colors.o[c(1,4,5)]))
 
@@ -636,9 +628,6 @@ Amm.GAM.plot<-ggplot()+
   annotate("text", x=ymd_hm("2022-04-09 19:00"), y=-0.5, label = "Ambient v. Nutrients **", size=sig.sz, fontface="bold.italic", hjust=0)+
   annotate("text", x=ymd_hm("2022-04-09 19:00"), y=-1, label = "Ambient v. Combined ***", size=sig.sz, fontface="bold.italic", hjust=0); Amm.GAM.plot
 
-
-##Save smooths figure
-ggsave(filename="Figures/01_Design/FigS2B_NH4_GAM.png", plot=Amm.GAM.plot, dpi=300, width=6, height=4, units="in")
 
 ```
 
@@ -867,7 +856,7 @@ summary(Chal10.gam)
 
 
 #### Plot GAM Smooths
-```{r Figure S2C}
+```{r Figure S3C}
 ##Plot Model Smooths
 Chal10.GAM.smooths<-plot_smooth(Chal10.gam, view="Date.Time.n", plot_all="Challenge", col=c(Chal.colors.o))
 
@@ -896,10 +885,6 @@ Chal10.GAM.plot<-ggplot()+
   labs(x="Date", y="Temperature (\u00B0C)")+
  ylim(24.7, 33.9)+
   annotate("text", x=ymd_hm("2022-04-25 18:00"), y=24.7, label = "Control v. Heated ***", size=sig.sz, fontface="bold.italic", hjust=0); Chal10.GAM.plot
-
-
-##Save smooths figure
-ggsave(filename="Figures/01_Design/FigS2C_ChalTemp_GAM.png", plot=Chal10.GAM.plot, dpi=300, width=6, height=4, units="in")
 
 ```
 
@@ -1007,5 +992,47 @@ ChalTemp_H %>%
   summarize(Max_DHD= max(Temp_DHD)) %>%
   summarize(se = std.error(Max_DHD))
  
+```
+
+
+# Figures
+
+### Figure S1
+
+#### Full Design
+```{r}
+##Save Figure
+ggsave(filename="Figures/01_Design/FigS1_Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
+```
+
+
+#### Challenge
+```{r}
+##Save Figure
+ggsave(filename="Figures/01_Design/FigS1_Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
+```
+
+
+### Figure S3
+
+#### Figure S3A Priming Temperature
+```{r}
+##Save smooths figure
+ggsave(filename="Figures/01_Design/FigS3A_Temp_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
+```
+
+#### Figure S3B-C NH4 and Challenge
+```{r}
+
+##Create Panel
+Exp_NH4_ChalTemp_fig<-plot_grid(Amm.GAM.plot, Chal10.GAM.plot,
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=1, byrow=T, labels = c('B', 'C'), 
+                            label_size=panel.lab.sz-3, align="h")
+
+
+##Save smooths figure
+ggsave(filename="Figures/01_Design/FigS3BC_NH4_ChalTemp_GAM.png", plot=Exp_NH4_ChalTemp_fig, dpi=300, width=12, height=4, units="in")
+
 ```
 
