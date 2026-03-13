@@ -368,7 +368,7 @@ DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naiv
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
         axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
+        legend.text=element_text(size=leg.title.sz),
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
@@ -379,8 +379,8 @@ DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naiv
   xlim(-11, 11)+
   ylim(-11, 11)+
   guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
-  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1);DEG_Cross_C6_T.plot
+  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz, hjust=1);DEG_Cross_C6_T.plot
 ```
 
 
@@ -454,7 +454,7 @@ DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, 
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
         axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
+        legend.text=element_text(size=leg.title.sz),
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
@@ -465,8 +465,8 @@ DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, 
   xlim(-11, 11)+
   ylim(-11, 11)+
   guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
-  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1);DEG_Cross_C6_C.plot
+  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz, hjust=1);DEG_Cross_C6_C.plot
 ```
 
 
@@ -540,7 +540,7 @@ DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive,
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
         axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
+        legend.text=element_text(size=leg.title.sz),
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top")+
@@ -551,8 +551,8 @@ DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive,
   xlim(-11, 11)+
   ylim(-11, 11)+
   guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
-  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz-1, hjust=0)+
-  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz-1, hjust=1);DEG_Cross_C6_N.plot
+  annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
+  annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz, hjust=1);DEG_Cross_C6_N.plot
 ```
 
 
@@ -1167,11 +1167,110 @@ GO_C6_Compare_Terms2.plot<-ggplot(data=GO_Terms_C6_Group2, aes(x=Treatment, y=De
 ```
 
 
+#### Subset Functions that Differ in Primed
+```{r}
+GO_Terms_C6_Naive<-GO_Terms_C6$Description[which(GO_Terms_C6$Treatment=="Naive")]
+GO_Terms_C6_Primed<-unique(GO_Terms_C6$Description[which(GO_Terms_C6$Treatment!="Naive")])
+GO_Terms_C6_Temp<-GO_Terms_C6$Description[which(GO_Terms_C6$Treatment=="Temperature")]
+GO_Terms_C6_Nutr<-GO_Terms_C6$Description[which(GO_Terms_C6$Treatment=="Nutrients")]
+GO_Terms_C6_Comb<-GO_Terms_C6$Description[which(GO_Terms_C6$Treatment=="Combined")]
+
+GO_Terms_C6_AllShared<-intersect(GO_Terms_C6_Naive, GO_Terms_C6_Primed)
+```
+
+
+#### Comparison Plot Without Fully Shared
+```{r}
+##Subset
+GO_Terms_C6_Diff<-subset(GO_Terms_C6, !(Description %in% GO_Terms_C6_AllShared))
+
+GO_Terms_C6_Group_Sizes_Diff<- GO_Terms_C6_Diff %>%
+  group_by(Group) %>%
+  summarize(count = n_distinct(Description))
+
+
+GO_C6_Compare_Diff.plot<-ggplot(data=GO_Terms_C6_Diff, aes(x=Treatment, y=Description))+
+  geom_point(aes(shape=Regulation, size=Gene_Ratio, alpha=p.adjust, fill=Regulation))+
+  scale_shape_manual(values=c(24, 25))+
+  scale_fill_manual(values=c("#970E01FF", "#4155AAFF"))+
+  scale_alpha_continuous(range = c(0.8, 0.2))+
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle = 45, hjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz-2, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz+2),
+        legend.title=element_text(size=leg.title.sz),
+        legend.box.background = element_rect(color = "black"),
+        strip.text=element_text(size=axis.txt.sz-3),
+        strip.background = element_rect(fill="white"))+
+  labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+  guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
+  facet_wrap(~Group, strip.position = "top", scales="free_y", nrow=8)+
+  force_panelsizes(rows=unit(c(GO_Terms_C6_Group_Sizes_Diff$count*.5), "cm"));GO_C6_Compare_Diff.plot
+```
+
+
+Group 1 Terms
+```{r}
+##Subset
+GO_Terms_C6_Diff_Group1<-subset(GO_Terms_C6_Diff, GroupColumns==1)
+
+GO_C6_Compare_Diff_Terms1.plot<-ggplot(data=GO_Terms_C6_Diff_Group1, aes(x=Treatment, y=Description))+
+  geom_point(aes(shape=Regulation, size=Gene_Ratio, alpha=p.adjust, fill=Regulation))+
+  scale_shape_manual(values=c(24, 25))+
+  scale_fill_manual(values=c("#970E01FF", "#4155AAFF"))+
+  scale_alpha_continuous(range = c(0.8, 0.2))+
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle = 45, hjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz+2),
+        legend.title=element_text(size=leg.title.sz),
+        strip.text=element_text(size=axis.txt.sz),
+        strip.background = element_rect(fill="white"))+
+  labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+    guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
+  facet_wrap(~Group, strip.position = "top", scales="free_y", nrow=4)+
+  force_panelsizes(rows=unit(c(GO_Terms_C6_Group_Sizes_Diff$count[c(1:4)]*.6), "cm"));GO_C6_Compare_Diff_Terms1.plot
+```
+
+
+Group 2 Terms
+```{r}
+##Subset
+GO_Terms_C6_Diff_Group2<-subset(GO_Terms_C6_Diff, GroupColumns==2)
+
+GO_C6_Compare_Diff_Terms2.plot<-ggplot(data=GO_Terms_C6_Diff_Group2, aes(x=Treatment, y=Description))+
+  geom_point(aes(shape=Regulation, size=Gene_Ratio, alpha=p.adjust, fill=Regulation))+
+  scale_shape_manual(values=c(24, 25))+
+  scale_fill_manual(values=c("#970E01FF", "#4155AAFF"))+
+  scale_alpha_continuous(range = c(0.8, 0.2))+
+  theme_bw() +
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz), 
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle = 45, hjust = 1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz+2),
+        legend.title=element_text(size=leg.title.sz),
+        strip.text=element_text(size=axis.txt.sz),
+        strip.background = element_rect(fill="white"))+
+  labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
+    guides(shape = guide_legend(override.aes = list(size=c(5))), 
+         alpha = guide_legend(override.aes = list(size=c(5))))+
+  facet_wrap(~Group, strip.position = "top", scales="free_y", nrow=4)+
+  force_panelsizes(rows=unit(c(GO_Terms_C6_Group_Sizes_Diff$count[c(5:8)]*.6), "cm"));GO_C6_Compare_Diff_Terms2.plot
+```
+
+
 # Figures
 
-### Figure 4
+### Figure 3
 
-#### Figure 4A-C
+#### Figure 3A-C
 ```{r}
 
 ##Create Panels
@@ -1183,11 +1282,28 @@ DEG_Cross_C6_fig<-plot_grid(DEG_Cross_C6_T.plot, DEG_Cross_C6_N.plot,
 
 
 ##Save File
-ggsave(filename="Figures/05_GeneExp/Fig4ABC_DEG_Challenge_C6.png", plot=DEG_Cross_C6_fig, dpi=300, width=19, height=6, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig3ABC_DEG_Challenge_C6.png", plot=DEG_Cross_C6_fig, dpi=300, width=22, height=7, units="in")
 ```
 
 
-#### Figure 4DE
+#### Figure 3DE
+```{r}
+##Prepare for Panel
+GO_C6_Compare_Diff_Terms1.plot<- GO_C6_Compare_Diff_Terms1.plot + theme(legend.position="none")
+GO_C6_Compare_Diff_Terms2.plot<- GO_C6_Compare_Diff_Terms2.plot + labs(y=NULL)
+
+##Create Panels
+DEG_Enrich_Diff_C6_fig<-plot_grid(GO_C6_Compare_Diff_Terms1.plot, GO_C6_Compare_Diff_Terms2.plot, 
+                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
+                            ncol=2, nrow=1, byrow=T, labels = c('D', 'E'), 
+                            label_size=panel.lab.sz, align="j")
+
+##Save File
+ggsave(filename="Figures/03_GeneExp/Fig3DE_Diff_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_Diff_C6_fig, dpi=300, width=20, height=6, units="in", bg="white")
+```
+
+
+### Figure S7
 ```{r}
 ##Prepare for Panel
 GO_C6_Compare_Terms1.plot<- GO_C6_Compare_Terms1.plot + theme(legend.position="none")
@@ -1196,17 +1312,17 @@ GO_C6_Compare_Terms2.plot<- GO_C6_Compare_Terms2.plot + labs(y=NULL)
 ##Create Panels
 DEG_Enrich_C6_fig<-plot_grid(GO_C6_Compare_Terms1.plot, GO_C6_Compare_Terms2.plot, 
                             rel_widths=c(1, 1), rel_heights=c(1, 1), 
-                            ncol=2, nrow=1, byrow=T, labels = c('D', 'E'), 
+                            ncol=2, nrow=1, byrow=T, labels = c('A', 'B'), 
                             label_size=panel.lab.sz, align="j")
 
 ##Save File
-ggsave(filename="Figures/05_GeneExp/Fig4DE_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_C6_fig, dpi=300, width=19, height=10, units="in", bg="white")
+ggsave(filename="Figures/03_GeneExp/FigS7_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_C6_fig, dpi=300, width=19, height=10, units="in", bg="white")
 ```
 
 
 # Tables
 
-### Table S7 GO Terms Challenge
+### Table S8 GO Terms Challenge C6
 ```{r}
 ##Merge results
 GO_Enrich_C6<-rbind(GO_C6_V.up.res, GO_C6_V.dn.res, GO_C6_T.up.res, GO_C6_T.dn.res,
@@ -1222,7 +1338,7 @@ GO_Enrich_C6<-GO_Enrich_C6[,c("Timepoint", "Response" , "ID", "Description", "Ge
 GO_Enrich_C6<-GO_Enrich_C6 %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(GO_Enrich_C6, "Tables/TableS7_GO_Enrichment_Challenge.csv", row.names=FALSE)
+write.csv(GO_Enrich_C6, "Tables/TableS8_GO_Enrichment_Challenge_C6.csv", row.names=FALSE)
 
 ```
 
