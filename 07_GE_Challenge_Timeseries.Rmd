@@ -494,11 +494,11 @@ DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = L2FC_Naive, y = L2FC_Temperat
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
         axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz),
+        legend.text=element_text(size=leg.title.sz),
         legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"), 
         legend.position="top", 
-         strip.text=element_text(size=axis.txt.sz),
+         strip.text=element_text(size=axis.title.sz),
         strip.background = element_rect(fill="white"))+
   ylim(-25, 25)+
   xlim(-25, 25)+
@@ -1590,10 +1590,10 @@ GO_Chal_Compare.plot<-ggplot(data=GO_Terms_Chal, aes(x=Treatment, y=Description)
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
         axis.text.x=element_text(size=axis.txt.sz, colour="black", angle = 45, hjust = 1),
-        axis.text.y=element_text(size=axis.txt.sz-4, colour="black"), 
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
         legend.text=element_text(size=leg.txt.sz+2),
         legend.title=element_text(size=leg.title.sz),
-        strip.text=element_text(size=axis.txt.sz-3),
+        strip.text=element_text(size=axis.txt.sz-1),
         strip.background = element_rect(fill="white"))+
   labs(x = "Treatment", y = "Biological Process", fill= "Regulation", alpha="p Adjusted", size="Gene Ratio")+
   guides(shape = guide_legend(override.aes = list(size=c(5))), 
@@ -1606,23 +1606,41 @@ GO_Chal_Compare.plot<-ggplot(data=GO_Terms_Chal, aes(x=Treatment, y=Description)
 
 # Figures
 
-### Figure SX DEG Options
-```{r}
-ggsave(filename="Figures/05_GeneExp/FigSX_DEG_Challenge_DEG.plot.png", plot=DEG_Chal_ribbon.plot, dpi=300, width=8, height=6, units="in")
-
-ggsave(filename="Figures/05_GeneExp/FigSX_DEG_Challenge_DEG_Regulation.plot.png", plot=DEG_Chal_panel.plot, dpi=300, width=12, height=4, units="in")
-```
-
 
 ### Figure S8 
 ```{r}
-ggsave(filename="Figures/05_GeneExp/FigS8_DEG_Challenge_Prime_Naive.plot.png", plot=DEG_Cross_Chal.plot, dpi=300, width=12, height=8, units="in")
+ggsave(filename="Figures/03_GeneExp/FigS8_DEG_Challenge_Prime_Naive.plot.png", plot=DEG_Cross_Chal.plot, dpi=300, width=12, height=8, units="in")
 ```
 
 
 ### Figure S9 
 ```{r}
-ggsave(filename="Figures/05_GeneExp/FigS9_GO_Enrich_Challenge_Prime_Naive.plot.png", plot=GO_Chal_Compare.plot, dpi=300, width=18, height=18, units="in")
+ggsave(filename="Figures/03_GeneExp/FigS9_GO_Enrich_Challenge_Prime_Naive.plot.png", plot=GO_Chal_Compare.plot, dpi=300, width=16, height=18, units="in")
 ```
 
 # Tables
+
+### Table S9 GO Terms Throughout Challenge
+```{r}
+##Merge results
+GO_Enrich_Chal<-rbind(GO_TvA.up_C1.res, GO_TvA.dn_C1.res, GO_TvA.up_C2.res,  
+                    GO_TvA.up_C3.res,  GO_TvA.up_C4.res, GO_TvA.dn_C4.res,
+                    GO_TvA.up_C5.res, GO_TvA.dn_C5.res, GO_TvA.up_C6.res, GO_TvA.dn_C6.res,
+                     GO_VvA.dn_C1.res, GO_VvA.up_C2.res, 
+                    GO_VvA.up_C3.res, GO_VvA.up_C4.res, GO_VvA.dn_C4.res,
+                    GO_VvA.up_C5.res, GO_VvA.dn_C5.res, GO_VvA.up_C6.res, GO_VvA.dn_C6.res)
+
+##Rename columns
+GO_Enrich_Chal<-GO_Enrich_Chal %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ratio" = BgRatio, p = pvalue,  "p Adj." = p.adjust, q = qvalue)
+  
+##Organize
+GO_Enrich_Chal<-GO_Enrich_Chal[,c("Timepoint", "Treatment", "Regulation" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
+
+##Decimals
+GO_Enrich_Chal<-GO_Enrich_Chal %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(GO_Enrich_Chal, "Tables/TableS9_GO_Enrichment_Challenge_Timeseries.csv", row.names=FALSE)
+
+```
+
