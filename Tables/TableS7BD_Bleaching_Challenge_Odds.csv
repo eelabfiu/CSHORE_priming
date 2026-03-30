@@ -1,9 +1,0 @@
-"Phase","Response","Predictor","Estimate","SE","z","p"
-"Challenge","Symbiont Retention","(Intercept)",0.464,0.696,-1.103,0.27
-"Challenge","Symbiont Retention","TreatmentTemperature",4.342,0.871,1.686,0.092
-"Challenge","Symbiont Retention","TreatmentNutrients",2.944,0.816,1.323,0.186
-"Challenge","Symbiont Retention","TreatmentCombined",6.565,0.856,2.199,0.028
-"Challenge","Chlorophyll Retention","(Intercept)",0.328,0.734,-1.519,0.129
-"Challenge","Chlorophyll Retention","TreatmentTemperature",4.161,0.877,1.625,0.104
-"Challenge","Chlorophyll Retention","TreatmentNutrients",4.2,0.848,1.693,0.091
-"Challenge","Chlorophyll Retention","TreatmentCombined",6.613,0.858,2.202,0.028

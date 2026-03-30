@@ -672,11 +672,13 @@ Tol_Sym_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Tr
 ##Save results
 Tol_Sym_res<-data.frame(summary(Tol_Sym_glmr)$coefficients)
 Tol_Sym_res$Predictor<-rownames(Tol_Sym_res)
+Tol_Sym_res$Reference<-"Naive"
 Tol_Sym_res$Response<-"Symbiont Retention"
 Tol_Sym_res$Phase<-"Challenge"
 
 Tol_Sym_res.odds<-data.frame(summ(Tol_Sym_glmr, exp = T)$coeftable)
 Tol_Sym_res.odds$Predictor<-rownames(Tol_Sym_res.odds)
+Tol_Sym_res.odds$Reference<-"Naive"
 Tol_Sym_res.odds$Response<-"Symbiont Retention"
 Tol_Sym_res.odds$Phase<-"Challenge"
 
@@ -737,11 +739,13 @@ Tol_Chl_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Tr
 ##Save results
 Tol_Chl_res<-data.frame(summary(Tol_Chl_glmr)$coefficients)
 Tol_Chl_res$Predictor<-rownames(Tol_Chl_res)
+Tol_Chl_res$Reference<-"Naive"
 Tol_Chl_res$Response<-"Chlorophyll Retention"
 Tol_Chl_res$Phase<-"Challenge"
 
 Tol_Chl_res.odds<-data.frame(summ(Tol_Chl_glmr, exp = T)$coeftable)
 Tol_Chl_res.odds$Predictor<-rownames(Tol_Chl_res.odds)
+Tol_Chl_res.odds$Reference<-"Naive"
 Tol_Chl_res.odds$Response<-"Chlorophyll Retention"
 Tol_Chl_res.odds$Phase<-"Challenge"
 ```
@@ -813,8 +817,7 @@ hist(Tissue$Live)
 shapiro.test(Tissue$Live)
 #Not normal
 
-##Model as a function of Pooled Priming Treatment, with Genotype as a Random effect
-#Pooled Priming Treatment: Ambient, Naive, Primed
+##Model as a function of Priming Treatment, with Genotype as a Random effect
 Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype), data=Tissue, family=binomial(link = "logit"))
 
 ##Check residuals
@@ -832,17 +835,20 @@ lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")
 ##Save results
 Live_res<-data.frame(summary(Live_glmr)$coefficients)
 Live_res$Predictor<-rownames(Live_res)
+Live_res$Reference<-"Ambient"
 Live_res$Response<-"Live Tissue"
 Live_res$Phase<-"Challenge"
 
 Live_res.trt<-data.frame(Anova(Live_glmr))
 Live_res.trt$Predictor<-rownames(Live_res.trt)
+Live_res.trt$Reference<-"Ambient"
 Live_res.trt$Response<-"Live Tissue"
 Live_res.trt$Phase<-"Challenge"
 
 Live_res.pair<-data.frame(lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
 Live_res.pair$Response<-"Live Tissue"
 Live_res.pair$Phase<-"Challenge"
+Live_res.pair$Subset<-"All"
 
 ```
 
@@ -896,8 +902,7 @@ hist(Tissue_Heat$Live.p)
 shapiro.test(Tissue_Heat$Live.p)
 #Not normal
 
-##Model as a function of Pooled Priming Treatment, with Genotype as a Random effect
-#Pooled Priming Treatment: Ambient, Naive, Primed
+##Model as a function of Priming Treatment, with Genotype as a Random effect
 Heat_Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype/ID), data=Tissue_Heat, family=binomial(link = "logit"))
 
 ##Check residuals
@@ -915,17 +920,20 @@ lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")
 ##Save results
 Heat_Live_res<-data.frame(summary(Heat_Live_glmr)$coefficients)
 Heat_Live_res$Predictor<-rownames(Heat_Live_res)
+Heat_Live_res$Reference<-"Naive"
 Heat_Live_res$Response<-"Live Tissue"
 Heat_Live_res$Phase<-"Challenge"
 
 Heat_Live_res.trt<-data.frame(Anova(Heat_Live_glmr))
 Heat_Live_res.trt$Predictor<-rownames(Heat_Live_res.trt)
+Heat_Live_res.trt$Reference<-"Naive"
 Heat_Live_res.trt$Response<-"Live Tissue"
 Heat_Live_res.trt$Phase<-"Challenge"
 
 Heat_Live_res.pair<-data.frame(lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
 Heat_Live_res.pair$Response<-"Live Tissue"
 Heat_Live_res.pair$Phase<-"Challenge"
+Heat_Live_res.pair$Subset<-"Heated"
 
 ```
 Within the treatments Heated during the Thermal Challenge, Percent Live Tissue changed over Time (Type II Wald chisquare Chal_hr p=1.225e-06) and this slope of change in Live Tissue over Time varied between Priming Treatments (Type II Wald chisquare Chal_hr p=0.007698). The slope of each Primed Treatment was different (p<0.05) than the slope of the Naive (glmm Fixed Effects, relative to Naive). The slope did not differ between Primed Treatments (lstrends pairwise comparisons).
@@ -978,6 +986,7 @@ emmeans(Onset_cox, pairwise~Treatment)
 ##Save results
 Loss_0_res<-data.frame(summary(Onset_cox)$coefficients)
 Loss_0_res$Predictor<-rownames(Loss_0_res)
+Loss_0_res$Reference<-"Ambient"
 Loss_0_res$Response<-"Tissue Loss"
 Loss_0_res$Phase<-"Challenge"
 Loss_0_res$Threshold<-"0%"
@@ -1062,6 +1071,7 @@ emmeans(Onset_cox.20, pairwise~Treatment)
 ##Save results
 Loss_20_res<-data.frame(summary(Onset_cox.20)$coefficients)
 Loss_20_res$Predictor<-rownames(Loss_20_res)
+Loss_20_res$Reference<-"Naive"
 Loss_20_res$Response<-"Tissue Loss"
 Loss_20_res$Phase<-"Challenge"
 Loss_20_res$Threshold<-"20%"
@@ -1203,63 +1213,83 @@ write.csv(Bleaching_LME, "Tables/TableS3BCD_Bleaching_PP_RE_LME.csv", row.names=
 
 ### Table S7 Bleaching Challenge
 
-#### Table S7A, c, E GLM Results
+#### Table S7 ABCD GLM Results
 ```{r}
 ##Merge results
-Tolerance_GLM<-rbind(Tol_Sym_res, Tol_Chl_res, Heat_Live_res)
+Tolerance_GLM<-rbind(Tol_Sym_res, Tol_Chl_res, Live_res, Heat_Live_res)
 
 ##Rename columns
 Tolerance_GLM<-Tolerance_GLM %>% dplyr::rename(SE= "Std..Error",  z = z.value, p = "Pr...z..")
   
 ##Organize
-Tolerance_GLM<-Tolerance_GLM[,c("Phase", "Response" , "Predictor", "Estimate", "SE", "z", "p")]
+Tolerance_GLM<-Tolerance_GLM[,c("Phase", "Response" , "Predictor", "Reference", "Estimate", "SE", "z", "p")]
 
 ##Decimals
 Tolerance_GLM<-Tolerance_GLM %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_GLM, "Tables/TableS7ACE_Bleaching_Challenge_GLM.csv", row.names=FALSE)
+write.csv(Tolerance_GLM, "Tables/TableS7ABCD_Bleaching_Challenge_GLM.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S7F Pariwise
+#### Table S7EF Hazards
+
 ```{r}
-##Save results
-Tolerance_Pair<-Heat_Live_res.pair
+##Merge results
+TissueLoss_CoxPH<-rbind(Loss_0_res, Loss_20_res)
 
 ##Rename columns
-Tolerance_Pair<-Tolerance_Pair %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
+TissueLoss_CoxPH<-TissueLoss_CoxPH %>% dplyr::rename(Estimate = "coef", HazardRatio = "exp.coef.",  SE= "se.coef.",  p = "Pr...z..")
   
 ##Organize
-Tolerance_Pair<-Tolerance_Pair[,c("Phase", "Response" , "Contrast", "Estimate", "SE", "z Ratio", "p")]
+TissueLoss_CoxPH<-TissueLoss_CoxPH %>% mutate(Response = paste(Response, Threshold, sep=" - "))
+TissueLoss_CoxPH<-TissueLoss_CoxPH[,c("Phase", "Response" , "Predictor", "Reference", "Estimate", "HazardRatio", "SE", "z", "p")]
 
 ##Decimals
-Tolerance_Pair<-Tolerance_Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
+TissueLoss_CoxPH<-TissueLoss_CoxPH %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_Pair, "Tables/TableS7F_Tissue_Challenge_Pair.csv", row.names=FALSE)
+write.csv(TissueLoss_CoxPH, "Tables/TableS7EF_TissueLoss_Challenge_CoxPH.csv", row.names=FALSE)
 
 ```
 
 
-
-#### Table S7BD Odds Results
+#### Table S7AB Odds Results
 ```{r}
 ##Merge results
 Tolerance_Odds<-rbind(Tol_Sym_res.odds, Tol_Chl_res.odds)
 
 ##Rename columns
-Tolerance_Odds<-Tolerance_Odds %>% dplyr::rename(Estimate ="exp.Est..", SE= S.E., z = z.val.)
+Tolerance_Odds<-Tolerance_Odds %>% dplyr::rename(OddsRatio ="exp.Est..", SE= S.E., z = z.val.)
   
 ##Organize
-Tolerance_Odds<-Tolerance_Odds[,c("Phase", "Response" , "Predictor", "Estimate", "SE", "z", "p")]
+Tolerance_Odds<-Tolerance_Odds[,c("Phase", "Response" , "Predictor", "Reference", "OddsRatio", "SE", "z", "p")]
 
 ##Decimals
 Tolerance_Odds<-Tolerance_Odds %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_Odds, "Tables/TableS7BD_Bleaching_Challenge_Odds.csv", row.names=FALSE)
+write.csv(Tolerance_Odds, "Tables/TableS7AB_Bleaching_Challenge_Odds.csv", row.names=FALSE)
 
 ```
 
+
+#### Table S7CD Pariwise
+```{r}
+##Save results
+Tolerance_Pair<-rbind(Live_res.pair, Heat_Live_res.pair)
+
+##Rename columns
+Tolerance_Pair<-Tolerance_Pair %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
+  
+##Organize
+Tolerance_Pair<-Tolerance_Pair[,c("Phase", "Subset", "Response", "Contrast", "Estimate", "SE", "z Ratio", "p")]
+
+##Decimals
+Tolerance_Pair<-Tolerance_Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Tolerance_Pair, "Tables/TableS7CD_Tissue_Challenge_Pair.csv", row.names=FALSE)
+
+```
