@@ -1,3 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.0271335211559788,8,229,3,0.0131004366812227,0.375,regulation of innate immune response,GO_BP,,22530,1573,
-2,query_1,TRUE,0.0105861912710367,649,238,19,0.0798319327731092,0.0292758089368259,calcium ion binding,GO_MF,,23105,76,

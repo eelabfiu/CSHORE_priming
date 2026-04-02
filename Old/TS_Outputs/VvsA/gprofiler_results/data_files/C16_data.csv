@@ -1,4 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.0443873936195413,656,51,7,0.137254901960784,0.0106707317073171,extracellular space,GO_CC,,22429,38,
-2,query_1,TRUE,0.0064738497020684,5,50,2,0.04,0.4,NADPH:quinone reductase activity,GO_MF,,23105,433,
-3,query_1,TRUE,0.00969732983454639,6,50,2,0.04,0.333333333333333,NADPH binding,GO_MF,,23105,434,

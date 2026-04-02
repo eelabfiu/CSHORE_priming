@@ -1,6 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.016869848168405,43,100,4,0.04,0.0930232558139535,tumor necrosis factor-mediated signaling pathway,GO_BP,,22530,774,
-2,query_1,TRUE,0.0184938320327945,44,100,4,0.04,0.0909090909090909,protein K63-linked ubiquitination,GO_BP,,22530,775,
-3,query_1,TRUE,0.0497216174780005,4,100,2,0.02,0.5,positive regulation of JNK cascade,GO_BP,,22530,776,
-4,query_1,TRUE,0.0497216174780005,4,100,2,0.02,0.5,regulation of peptide secretion,GO_BP,,22530,1296,
-5,query_1,TRUE,0.0167196507376434,18,107,3,0.0280373831775701,0.166666666666667,cytokine receptor activity,GO_MF,,23105,437,

@@ -1,2 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.0415466044273592,21,41,2,0.048780487804878,0.0952380952380952,cytoplasmic side of plasma membrane,GO_CC,,22429,250,

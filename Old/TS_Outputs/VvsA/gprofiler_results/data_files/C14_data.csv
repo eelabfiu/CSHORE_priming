@@ -1,4 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.000195060834927198,4110,158,54,0.341772151898734,0.0131386861313869,membrane,GO_CC,,22429,10,
-2,query_1,TRUE,0.0187857021418059,701,158,15,0.0949367088607595,0.021398002853067,extracellular region,GO_CC,,22429,12,
-3,query_1,TRUE,0.00312077698819315,137,177,8,0.0451977401129944,0.0583941605839416,glycosyltransferase activity,GO_MF,,23105,94,

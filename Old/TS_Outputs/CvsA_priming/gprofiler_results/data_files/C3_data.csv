@@ -1,6 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.00212233198294524,6,148,3,0.0202702702702703,0.5,amine metabolic process,GO_BP,,22530,2263,
-2,query_1,TRUE,1.54761420804885e-05,656,167,20,0.119760479041916,0.0304878048780488,extracellular space,GO_CC,,22429,38,
-3,query_1,TRUE,4.4634408544067e-05,701,167,20,0.119760479041916,0.0285306704707561,extracellular region,GO_CC,,22429,12,
-4,query_1,TRUE,0.00795699174448697,129,167,7,0.0419161676646707,0.0542635658914729,extracellular matrix,GO_CC,,22429,90,
-5,query_1,TRUE,0.0024579759238306,63,176,6,0.0340909090909091,0.0952380952380952,extracellular matrix structural constituent,GO_MF,,23105,82,

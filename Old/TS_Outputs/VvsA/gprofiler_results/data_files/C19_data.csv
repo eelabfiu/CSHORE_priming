@@ -1,5 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.0180502859970964,8,52,2,0.0384615384615385,0.25,myosin heavy chain binding,GO_MF,,23105,1061,
-2,query_1,TRUE,0.0186799093272522,45,52,3,0.0576923076923077,0.0666666666666667,phosphoric diester hydrolase activity,GO_MF,,23105,518,
-3,query_1,TRUE,0.0289258189156818,10,52,2,0.0384615384615385,0.2,long-chain fatty acid-CoA ligase activity,GO_MF,,23105,442,
-4,query_1,TRUE,0.0499216684653715,13,52,2,0.0384615384615385,0.153846153846154,hydrolase activity, acting on carbon-nitrogen (but not peptide) bonds,GO_MF,,23105,367,

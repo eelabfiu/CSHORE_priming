@@ -1,9 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,0.00181863816499464,6,127,3,0.0236220472440945,0.5,amine metabolic process,GO_BP,,22530,2263,
-2,query_1,TRUE,1.36699530860163e-06,656,147,20,0.136054421768707,0.0304878048780488,extracellular space,GO_CC,,22429,38,
-3,query_1,TRUE,9.72313857102061e-05,701,147,18,0.122448979591837,0.0256776034236805,extracellular region,GO_CC,,22429,12,
-4,query_1,TRUE,0.000260206424267459,129,147,8,0.054421768707483,0.062015503875969,extracellular matrix,GO_CC,,22429,90,
-5,query_1,TRUE,0.0123045850377594,71,147,5,0.0340136054421769,0.0704225352112676,collagen-containing extracellular matrix,GO_CC,,22429,78,
-6,query_1,TRUE,3.34663727940302e-05,63,149,7,0.0469798657718121,0.111111111111111,extracellular matrix structural constituent,GO_MF,,23105,82,
-7,query_1,TRUE,0.00150939028042818,20,149,4,0.0268456375838926,0.2,extracellular matrix structural constituent conferring tensile strength,GO_MF,,23105,316,
-8,query_1,TRUE,0.0145712666865216,13,149,3,0.0201342281879195,0.230769230769231,hydrolase activity, acting on carbon-nitrogen (but not peptide) bonds,GO_MF,,23105,367,

@@ -1,7 +1,0 @@
-,query,significant,p_value,term_size,query_size,intersection_size,precision,recall,term_id,source,term_name,effective_domain_size,source_order,parents
-1,query_1,TRUE,4.52451732015859e-05,4,74,3,0.0405405405405405,0.75,entrainment of circadian clock by photoperiod,GO_BP,,22530,1145,
-2,query_1,TRUE,0.00133822543055377,10,74,3,0.0405405405405405,0.3,circadian regulation of gene expression,GO_BP,,22530,1144,
-3,query_1,TRUE,0.00354756383071774,2,74,2,0.027027027027027,1,negative regulation of myeloid cell differentiation,GO_BP,,22530,2891,
-4,query_1,TRUE,0.00354756383071774,2,74,2,0.027027027027027,1,response to xenobiotic stimulus,GO_BP,,22530,2914,
-5,query_1,TRUE,0.00129620130375347,2,66,2,0.0303030303030303,1,protein phosphorylated amino acid binding,GO_MF,,23105,1549,
-6,query_1,TRUE,0.026027049524211,37,66,3,0.0454545454545455,0.0810810810810811,FAD binding,GO_MF,,23105,23,
