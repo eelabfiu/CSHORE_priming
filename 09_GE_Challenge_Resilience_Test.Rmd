@@ -1,0 +1,253 @@
+---
+title: "Formal Test of Transcriptional Resilience (Rate of Return to Baseline) for WGCNA Modules"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+---
+
+# Purpose
+
+This notebook addresses Reviewer Comment 3 (transcriptional "resilience"). It adds a
+formal statistical test of the rate of return of module eigengenes toward the
+unchallenged Control level during the declining-temperature phase of the thermal
+challenge, for the WGCNA modules previously interpreted as showing resilience.
+
+Two complementary, statistically self-contained analyses are provided:
+
+  (A) **Eigengene late-phase interaction / slope contrast.** Tests whether the
+      Primed eigengene trajectory returns toward the Control level faster than the
+      Naive trajectory over the late challenge window (declining temperature).
+
+  (B) **Displacement-from-Control at C6.** A direct, interpretable endpoint test:
+      is the absolute distance between each heated group's eigengene and the
+      Control eigengene smaller in Primed than in Naive at the final timepoint?
+
+Both use the SAME module eigengenes, treatment coding, and timepoint structure
+already produced in `08_GE_Challenge_WGCNA.Rmd`. No new normalization or module
+detection is performed, so module definitions are unchanged.
+
+> IMPORTANT — verify before reporting:
+> 1. Confirm which timepoints constitute the *declining-temperature* phase. Per the
+>    Methods, temperature was held at the 33 C maximum then decreased to 26 C over
+>    5 h; align the C-timepoints (C1-C6) to the temperature profile and set
+>    `late_window` below accordingly. The default C4:C6 is a placeholder.
+> 2. Confirm that the "Control" group is present at every timepoint used. The
+>    displacement-from-Control test (B) is only well-posed if Control eigengenes
+>    exist at those timepoints.
+> 3. Confirm the final module set the manuscript calls "resilient" (the notes in
+>    08_..Rmd list more modules than the four claimed). Edit `resilient_modules`.
+
+
+# Setup
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+```{r packages}
+library(WGCNA)     # eigengene objects (loaded from saved network)
+library(DESeq2)    # DDS_Chal / colData
+library(tidyverse)
+library(lme4)      # mixed model with random effect of genotype
+library(lmerTest)  # p-values for fixed effects
+library(emmeans)   # estimated slopes / contrasts (as used elsewhere in pipeline)
+```
+
+# Load WGCNA objects
+
+These were saved at the end of `08_GE_Challenge_WGCNA.Rmd`.
+
+```{r load}
+load(file = "Outputs/DE_Chal_WGCNA.rda")   # Chal_network, Chal_modules, Gene_modules
+load(file = "Outputs/DESeqDataSet.rda")    # TAGdds (for colData / Genotype)
+```
+
+# Rebuild per-sample eigengene table with metadata
+
+This reproduces `Chal_EigData` from `08_..Rmd` but keeps it at the per-sample
+(not averaged) level so we can fit models with the genotype random effect and
+retain replication for inference.
+
+```{r eig-long}
+## Reconstruct the challenge colData used for WGCNA (Control/Naive/Primed subset)
+DDS_Chal <- TAGdds[, colData(TAGdds)$Phase == "Challenge"]
+DDS_Chal <- DDS_Chal[, colData(DDS_Chal)$PrimeNutr == "Control"]
+colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
+
+DDS_Chal$TreatGroup <- factor(
+  ifelse(DDS_Chal$Treatment == "Ambient", "Control",
+  ifelse(DDS_Chal$Treatment == "Temperature", "Primed",
+  ifelse(DDS_Chal$Treatment == "Naive", "Naive", NA))),
+  levels = c("Control", "Naive", "Primed"))
+
+meta <- data.frame(colData(DDS_Chal)[, c("RNA_N", "Genotype", "Timepoint", "TreatGroup")])
+
+## Per-sample eigengenes (module eigengene = column per module)
+Eig_long <- Chal_modules %>%
+  mutate(RNA_N = rownames(.)) %>%
+  pivot_longer(-RNA_N, names_to = "ME", values_to = "Eig") %>%
+  left_join(data.frame(ME = names(Chal_modules),
+                       ME_Color = labels2colors(names(Chal_modules))),
+            by = "ME") %>%
+  left_join(meta, by = "RNA_N") %>%
+  mutate(Time = as.numeric(Timepoint))
+```
+
+# Define the resilient modules and the late (declining-temperature) window
+
+```{r config}
+## EDIT to match the modules the manuscript reports as resilient (Fig 4A).
+## Per 08_..Rmd notes, candidate "Naive > Primed" modules:
+##   up:  lightcyan, tan, lightyellow ;  down: blue
+resilient_modules <- c("lightcyan", "tan", "lightyellow", "blue")
+
+## EDIT to the timepoints in the declining-temperature phase (verify vs temp profile)
+late_window <- c(4, 5, 6)
+
+## Eigengene sign note: WGCNA eigengenes have arbitrary sign. "Return to baseline"
+## is defined relative to the Control eigengene, so we work with DISTANCE to Control,
+## which is sign-safe. See test (B). For the slope test (A) we model the raw
+## eigengene but interpret the Primed-vs-Naive late-phase slope contrast, which is
+## also invariant to a global module sign flip.
+```
+
+# (A) Late-phase slope contrast: does Primed return faster than Naive?
+
+Model each module's eigengene over the late window as a function of
+`TreatGroup * Time` with a random effect of `Genotype`. The hypothesis of faster
+return predicts that, over the declining phase, the Primed trajectory moves toward
+the Control level more steeply than the Naive trajectory — i.e. a significant
+difference in the Primed vs Naive *slope*.
+
+```{r slope-test}
+fit_slope_one <- function(df_mod) {
+  df <- df_mod %>% filter(Time %in% late_window)
+  ## Need Control reference present for interpretation, but the Primed-vs-Naive
+  ## slope contrast itself only requires Primed and Naive.
+  df$TreatGroup <- droplevels(df$TreatGroup)
+
+  ## Mixed model: random intercept for genotype (matches genotype-as-covariate
+  ## philosophy used throughout the DE pipeline)
+  m <- lmer(Eig ~ TreatGroup * Time + (1 | Genotype), data = df,
+            REML = TRUE,
+            control = lmerControl(check.conv.singular = .makeCC("ignore", tol = 1e-4)))
+
+  ## Estimated slope (trend in Time) within each TreatGroup
+  trends <- emmeans::emtrends(m, ~ TreatGroup, var = "Time")
+
+  ## Primed vs Naive slope contrast (the resilience test)
+  ctr <- summary(pairs(trends, adjust = "none"))
+  ctr_PvN <- ctr %>%
+    filter(grepl("Primed", contrast) & grepl("Naive", contrast))
+
+  tibble(
+    estimate_slope_diff = ctr_PvN$estimate,
+    SE = ctr_PvN$SE,
+    df = ctr_PvN$df,
+    t = ctr_PvN$t.ratio,
+    p = ctr_PvN$p.value
+  )
+}
+
+slope_res <- Eig_long %>%
+  filter(ME_Color %in% resilient_modules) %>%
+  group_by(ME_Color) %>%
+  group_modify(~ fit_slope_one(.x)) %>%
+  ungroup() %>%
+  mutate(p_adj = p.adjust(p, method = "BH"))
+
+slope_res
+```
+
+# (B) Displacement-from-Control at C6: is Primed closer to baseline than Naive?
+
+This is the most direct operationalization of "return to baseline." For each
+module and replicate group, compute the absolute distance between the heated-group
+eigengene and the Control eigengene at the final timepoint (C6). Test whether that
+distance is smaller for Primed than Naive.
+
+Because eigengenes are per-sample, we summarize the Control level as the mean
+Control eigengene at C6, then test per-sample |Eig - Control_mean| for the heated
+groups with a genotype random effect.
+
+```{r disp-test}
+C6_time <- max(Eig_long$Time, na.rm = TRUE)  # confirm C6 == max timepoint
+
+disp_one <- function(df_mod) {
+  df6 <- df_mod %>% filter(Time == C6_time)
+  ctrl_mean <- df6 %>% filter(TreatGroup == "Control") %>% pull(Eig) %>% mean(na.rm = TRUE)
+
+  heated <- df6 %>%
+    filter(TreatGroup %in% c("Naive", "Primed")) %>%
+    mutate(dist_to_ctrl = abs(Eig - ctrl_mean),
+           TreatGroup = droplevels(TreatGroup))
+
+  ## Mixed model on distance-to-control; smaller = closer to baseline = more resilient
+  m <- lmer(dist_to_ctrl ~ TreatGroup + (1 | Genotype), data = heated, REML = TRUE,
+            control = lmerControl(check.conv.singular = .makeCC("ignore", tol = 1e-4)))
+  em <- emmeans(m, ~ TreatGroup)
+  ctr <- summary(pairs(em, adjust = "none"))
+
+  means <- as.data.frame(em)
+  tibble(
+    dist_Naive  = means$emmean[means$TreatGroup == "Naive"],
+    dist_Primed = means$emmean[means$TreatGroup == "Primed"],
+    diff_Primed_minus_Naive = ctr$estimate[1] * ifelse(grepl("Naive - Primed", ctr$contrast[1]), -1, 1),
+    SE = ctr$SE[1],
+    p = ctr$p.value[1]
+  )
+}
+
+disp_res <- Eig_long %>%
+  filter(ME_Color %in% resilient_modules) %>%
+  group_by(ME_Color) %>%
+  group_modify(~ disp_one(.x)) %>%
+  ungroup() %>%
+  mutate(p_adj = p.adjust(p, method = "BH"))
+
+disp_res
+```
+
+# Summary table for the response letter
+
+```{r summary}
+resilience_summary <- slope_res %>%
+  dplyr::select(ME_Color,
+                slope_diff = estimate_slope_diff, slope_p = p, slope_p_adj = p_adj) %>%
+  left_join(
+    disp_res %>% dplyr::select(ME_Color, dist_Naive, dist_Primed,
+                               disp_p = p, disp_p_adj = p_adj),
+    by = "ME_Color")
+
+resilience_summary
+write.csv(resilience_summary, "Tables/TableSX_Resilience_Tests.csv", row.names = FALSE)
+```
+
+# Interpretation guide
+
+- **Test (A) significant, slope sign toward Control:** supports the resilience
+  claim quantitatively — Primed returns toward baseline faster than Naive over the
+  declining phase. Report slope difference, t, df, BH-adjusted p per module.
+
+- **Test (B) significant with `dist_Primed < dist_Naive`:** Primed eigengenes sit
+  closer to the Control level at C6 — a direct endpoint statement of partial return
+  to baseline.
+
+- **Neither significant:** the pattern in Fig 4A is descriptive only. In that case,
+  qualify the manuscript language to "weaker late-challenge displacement in Primed
+  relative to Naive, consistent with but not establishing faster recovery," and
+  drop "showed evidence of transcriptional resilience."
+
+> Statistical notes (for Methods):
+> - Genotype is modeled as a random intercept, consistent with its treatment as a
+>   covariate/blocking factor elsewhere in the pipeline.
+> - The Primed-vs-Naive slope contrast and the distance-to-Control metric are both
+>   invariant to the arbitrary global sign of a WGCNA eigengene.
+> - Per-module BH correction across the tested modules controls FDR for this family
+>   of tests. Report both raw and adjusted p.
+> - With three genotypes the random-effect variance is estimated from few levels;
+>   if singular fits occur, report the fixed-effect contrast from an equivalent
+>   model with genotype as a fixed covariate as a sensitivity check, and say so.
