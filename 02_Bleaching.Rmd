@@ -34,6 +34,9 @@ if (!require("car")) install.packages("car")
 if (!require("DHARMa")) install.packages("DHARMa")
 if (!require("lmerTest")) install.packages("lmerTest")
 if (!require("effectsize")) install.packages("effectsize")
+if (!require("forcats")) install.packages("forcats")
+if (!require("plotrix")) install.packages("plotrix")
+if (!require("coxme")) install.packages("coxme")
 
 ##Load Packages
 library(ggplot2) #Required for ggplots
@@ -50,6 +53,9 @@ library(car) #Required for Anova on glm
 library(DHARMa) #Required to check residuals of mixed effects models
 library(lmerTest) #Required for p values for lmer models
 library(effectsize) #Required for eta_squared effect sizes
+library(forcats) #Required for factor releveling
+library(plotrix) #Required for standard error
+library(coxme) #Required for mixed effects cox proportional hazards models
 ```
 
 
@@ -194,7 +200,7 @@ names(Sym.a)<-c("RandN", "ID", "Symb10.6_cm2")
 
 ```
 
-Need to check Recovery Symboiont Density values.
+Ignore Recovery Symboiont Density values, technical issues with sample processing.
 
 ### Chlorophyll
 ```{r}
@@ -348,8 +354,8 @@ hist(Bleach_PP$Symb10.6_cm2)
 shapiro.test(Bleach_PP$Symb10.6_cm2)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-PP_Sym_lme<-lmer(Symb10.6_cm2~Treatment+(1|Genotype), data=Bleach_PP)
+##Model as a function of Priming Treatment, with Genotype and Priming Tank as a Random effect
+PP_Sym_lme<-lmer(Symb10.6_cm2~Treatment+(1|Genotype) + (1|Tank_Pr), data=Bleach_PP)
 
 ##Check residuals
 PP_Sym_lme_res <- simulateResiduals(fittedModel = PP_Sym_lme, plot = F)
@@ -403,8 +409,8 @@ hist(Bleach_PP$Chl_ug.cm2)
 shapiro.test(Bleach_PP$Chl_ug.cm2)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-PP_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype), data=Bleach_PP)
+##Model as a function of Priming Treatment, with Genotype and Priming Tank as a Random effect
+PP_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype)+ (1|Tank_Pr), data=Bleach_PP)
 
 ##Check residuals
 PP_Chl_lme_res <- simulateResiduals(fittedModel = PP_Chl_lme, plot = F)
@@ -474,22 +480,6 @@ str(Bleach_RE)
 ```
 
 
-### Symbionts RE
-```{r}
-##Check normality
-hist(Bleach_RE$Symb10.6_cm2)
-shapiro.test(Bleach_RE$Symb10.6_cm2)
-#Not Normal
-
-##Try log+1 Transformation
-hist(log(Bleach_RE$Symb10.6_cm2+1))
-shapiro.test(log(Bleach_RE$Symb10.6_cm2+1))
-#Still Not Normal
-
-```
-Need to check this data.
-
-
 ### Chlorophyll RE
 Ambient (control) treatment is the reference group of Treatment.
 ```{r}
@@ -498,8 +488,8 @@ hist(Bleach_RE$Chl_ug.cm2)
 shapiro.test(Bleach_RE$Chl_ug.cm2)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-RE_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype), data=Bleach_RE)
+##Model as a function of Priming Treatment, with Genotype and Recovery Tank as a Random effect
+RE_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype) + (1|Tank_Rc), data=Bleach_RE)
 
 ##Check residuals
 RE_Chl_lme_res <- simulateResiduals(fittedModel = RE_Chl_lme, plot = F)
@@ -527,6 +517,7 @@ RE_Chl_res.trt$Timepoint<-"RE"
 
 ```
 Significant difference in Chlorophyll Concentration between Priming Treatments following Recovery Phase (Type III Anova Treatment p=0.008406). Priming Treatment accounted for 24% of the variance in Chlorophyll Concentration. All Primed Treatments were different (p<0.05) from the Ambient (control) Treatment (lme Fixed Effects, relative to Ambient).
+
 
 ```{r Plot Chlorophyll RE}
 ##Summary statistics by Treatment
@@ -570,6 +561,45 @@ str(Bleach_C7)
 ```
 
 ### Symbionts TC
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Bleach_C7$Symb10.6_cm2)
+shapiro.test(Bleach_C7$Symb10.6_cm2)
+#Not Normal
+
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+C7_Sym_lme<-lmer(Symb10.6_cm2~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7)
+
+##Check residuals
+C7_Sym_lme_res <- simulateResiduals(fittedModel = C7_Sym_lme, plot = F)
+plot(C7_Sym_lme_res)
+
+##Model results
+summary(C7_Sym_lme)
+anova(C7_Sym_lme)
+eta_squared(C7_Sym_lme)
+
+##Save p-values
+C7_Sym_lme.p<-data.frame(group1=c(rep("Ambient", 4)), group2=levels(Bleach_C7$Treatment)[-1], p=round(summary(C7_Sym_lme)$coefficients[22:25], 3))
+C7_Sym_lme.p<-C7_Sym_lme.p %>% mutate(p.char=as.character(p)) %>% mutate(p.char=dplyr::if_else(p<0.001, "< 0.001", p.char))
+
+##Save results
+C7_Sym_res<-data.frame(summary(C7_Sym_lme)$coefficients)
+C7_Sym_res$Predictor<-rownames(C7_Sym_res)
+C7_Sym_res$Reference<-"Ambient"
+C7_Sym_res$Response<-"Symbionts"
+C7_Sym_res$Timepoint<-"C7"
+
+C7_Sym_res.trt<-data.frame(anova(C7_Sym_lme))
+C7_Sym_res.trt$Eta2_partial<-eta_squared(C7_Sym_lme)$Eta2_partial
+C7_Sym_res.trt$Predictor<-rownames(C7_Sym_res.trt)
+C7_Sym_res.trt$Reference<-"Ambient"
+C7_Sym_res.trt$Response<-"Symbionts"
+C7_Sym_res.trt$Timepoint<-"C7"
+```
+
+
 ```{r Plot Symbionts TC}
 ##Summary statistics by Treatment
 TC_Sym_Treat<-summarySE(Bleach_C7, measurevar="Symb10.6_cm2", groupvars=c("Treatment"), na.rm=TRUE)
@@ -585,11 +615,51 @@ TC_Sym_Treat.plot<-ggplot(TC_Sym_Treat, aes(x=Treatment, y=Symb10.6_cm2, colour=
         legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment", y=expression(paste('Symbiont Density (cells cm'^-2*") ")))+
-  ylim(0, 2.5); TC_Sym_Treat.plot
+  ylim(0, 3.5)+
+  stat_pvalue_manual(data=C7_Sym_lme.p,  y.position=2.6, step.increase=0.13,  label="p.char"); TC_Sym_Treat.plot
 ```
 
 
 ### Chlorophyll TC
+Ambient (control) treatment is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Bleach_C7$Chl_ug.cm2)
+shapiro.test(Bleach_C7$Chl_ug.cm2)
+#Not Normal
+
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+C7_Chl_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7)
+
+##Check residuals
+C7_Sym_lme_res <- simulateResiduals(fittedModel = C7_Chl_lme, plot = F)
+plot(C7_Sym_lme_res)
+
+##Model results
+summary(C7_Chl_lme)
+anova(C7_Chl_lme)
+eta_squared(C7_Chl_lme)
+
+##Save p-values
+C7_Chl_lme.p<-data.frame(group1=c(rep("Ambient", 4)), group2=levels(Bleach_C7$Treatment)[-1], p=round(summary(C7_Chl_lme)$coefficients[22:25], 3))
+C7_Chl_lme.p<-C7_Chl_lme.p %>% mutate(p.char=as.character(p)) %>% mutate(p.char=dplyr::if_else(p<0.001, "< 0.001", p.char))
+
+##Save results
+C7_Chl_res<-data.frame(summary(C7_Chl_lme)$coefficients)
+C7_Chl_res$Predictor<-rownames(C7_Chl_res)
+C7_Chl_res$Reference<-"Ambient"
+C7_Chl_res$Response<-"Chlorophyll"
+C7_Chl_res$Timepoint<-"C7"
+
+C7_Chl_res.trt<-data.frame(anova(C7_Chl_lme))
+C7_Chl_res.trt$Eta2_partial<-eta_squared(C7_Chl_lme)$Eta2_partial
+C7_Chl_res.trt$Predictor<-rownames(C7_Chl_res.trt)
+C7_Chl_res.trt$Reference<-"Ambient"
+C7_Chl_res.trt$Response<-"Chlorophyll"
+C7_Chl_res.trt$Timepoint<-"C7"
+```
+
+
 ```{r Plot Chlorophyll TC}
 ##Summary statistics by Treatment
 TC_Chl_Treat<-summarySE(Bleach_C7, measurevar="Chl_ug.cm2", groupvars=c("Treatment"), na.rm=TRUE)
@@ -605,15 +675,29 @@ TC_Chl_Treat.plot<-ggplot(TC_Chl_Treat, aes(x=Treatment, y=Chl_ug.cm2, colour=Tr
          legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment", y=expression(paste('Total Chlorophyll (\u03BCg cm'^-2*")")))+
-  ylim(0, 6); TC_Chl_Treat.plot
+  ylim(0, 6.2)+
+  stat_pvalue_manual(data=C7_Chl_lme.p,  y.position=4.7, step.increase=0.13,  label="p.char"); TC_Chl_Treat.plot
 
 ```
 
 
 # Thermal Tolerance
 
-### Calculate Percent Retention
-Calculating retention as proportion remaining relative to corresponding ambient levels (0-1) for each genotype.
+### Heated Treatments Primed vs Naive
+
+#### Subset Heated
+```{r}
+##Subset and relevel
+Bleach_C7.H<-Bleach_C7 %>%
+  dplyr::filter(Treatment !="Ambient") %>%
+  mutate(Treatment = fct_drop(Treatment)) %>%
+  mutate(Treatment = fct_relevel(Treatment, "Naive"))
+  
+```
+
+
+#### Proportion Retained
+Calculating retention as proportion remaining relative to corresponding ambient levels for each genotype.
 ```{r}
 ##Calculate averages for Ambient Treatment for each Genotype 
 names(Bleach_C7)
@@ -624,35 +708,119 @@ names(C7_Ambient)[2:3]<-paste(names(C7_Ambient)[2:3], "A", sep="_")
 
 ##Merge Ambient Averages with Bleaching Data
 #Merges by Genotype
-Bleach_C7<-merge(Bleach_C7, C7_Ambient, all.x=TRUE )
+Bleach_C7.H<-merge(Bleach_C7.H, C7_Ambient, all.x=TRUE )
 
 ##Calculate Proportion Retained for each Bleaching Metric relative to Ambient
-Bleach_C7$Sym.prop<-round((Bleach_C7$Symb10.6_cm2/Bleach_C7$Symb10.6_cm2_A), 4)
-Bleach_C7$Chl.prop<-round((Bleach_C7$Chl_ug.cm2/Bleach_C7$Chl_ug.cm2_A), 4)
+Bleach_C7.H$Sym.prop<-round((Bleach_C7.H$Symb10.6_cm2/Bleach_C7.H$Symb10.6_cm2_A), 4)
+Bleach_C7.H$Chl.prop<-round((Bleach_C7.H$Chl_ug.cm2/Bleach_C7.H$Chl_ug.cm2_A), 4)
 
 ##Set values >1 to 1
-Bleach_C7$Sym.prop[which(Bleach_C7$Sym.prop>1)]<-1.0000
-Bleach_C7$Chl.prop[which(Bleach_C7$Chl.prop>1)]<-1.0000
+Bleach_C7.H$Sym.prop[which(Bleach_C7.H$Sym.prop>1)]<-1.0000
+Bleach_C7.H$Chl.prop[which(Bleach_C7.H$Chl.prop>1)]<-1.0000
 
-##New dataframe without Ambient for Analysis of Retention 
-Tolerance<-Bleach_C7[-c(which(Bleach_C7$TreatCode=="A")),]
+```
 
-##Set factor variables
-Tolerance$Treatment<-factor(Tolerance$Treatment, levels=c("Naive", "Temperature", "Nutrients", "Combined"))
-Tolerance$TreatCode<-factor(Tolerance$TreatCode, ordered=TRUE, levels=c("V", "T", "N", "C"))
 
+Also calculating retention of chlorophyll using the post-recovery average per genotype as the reference. Naive uses the Ambient treatment as reference 
+```{r}
+##Calculate averages for each Treatment for each Genotype 
+Bleach_RE_base<-Bleach_RE %>%
+  dplyr::group_by(Genotype, Treatment) %>%
+  dplyr::summarize(Chl_ug.cm2_RE=mean(Chl_ug.cm2, na.rm=TRUE)) %>%
+  mutate(Treatment=dplyr::if_else(Treatment == "Ambient", "Naive", Treatment))
+
+##Merge Recovery Averages with Bleaching Data
+#Merges by Genotype and Treatment
+Bleach_C7.H<-merge(Bleach_C7.H, Bleach_RE_base, all.x=TRUE )
+
+##Calculate Proportion Chlorophyll Retained relative to Recovery
+Bleach_C7.H$Chl.prop_RE<-round((Bleach_C7.H$Chl_ug.cm2/Bleach_C7.H$Chl_ug.cm2_RE), 4)
+
+##Set values >1 to 1
+Bleach_C7.H$Chl.prop_RE[which(Bleach_C7.H$Chl.prop_RE>1)]<-1.0000
+
+```
+
+
+Lastly, calculating retention in Primed relative to Naive at C7
+```{r}
+##Calculate averages for Naive Treatment for each Genotype 
+names(Bleach_C7)
+Bleach_C7.V<-subset(Bleach_C7, TreatCode=="V")
+C7_Naive<-aggregate(Bleach_C7.V[,c(17:18)], list(Bleach_C7.V$Genotype), mean)
+names(C7_Naive)[1]<-"Genotype"
+names(C7_Naive)[2:3]<-paste(names(C7_Naive)[2:3], "V", sep="_")
+
+##Merge Naive Averages with Bleaching Data
+#Merges by Genotype
+Bleach_C7.H<-merge(Bleach_C7.H, C7_Naive, all.x=TRUE )
+
+##Calculate Proportion Retained for each Bleaching Metric relative to Naive
+Bleach_C7.H$Sym.prop_V<-round((Bleach_C7.H$Symb10.6_cm2/Bleach_C7.H$Symb10.6_cm2_V), 4)
+Bleach_C7.H$Chl.prop_V<-round((Bleach_C7.H$Chl_ug.cm2/Bleach_C7.H$Chl_ug.cm2_V), 4)
+
+```
+
+
+#### Retention Averages
+Mean and standard error by Treatment for all retention values of bleaching metrics after heating.
+```{r}
+Bleach_C7.H_Avg<-Bleach_C7.H %>%
+   dplyr::group_by(Treatment) %>%
+  dplyr::summarise(dplyr::across(
+    .cols=c(Sym.prop, Chl.prop, Chl.prop_RE, Sym.prop_V, Chl.prop_V),
+    .fns=list(mean=mean, SE=std.error),
+    .names="{.col}_{.fn}")) %>%
+  mutate(dplyr::across(where(is.numeric), round, digits = 4))
+```
+
+
+
+### Symbionts TC Heated
+Within heated treatments, Naive is the reference group of Treatment.
+```{r}
+##Check normality
+hist(Bleach_C7.H$Symb10.6_cm2)
+shapiro.test(Bleach_C7.H$Symb10.6_cm2)
+#Not Normal
+
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+C7_Sym_H_lme<-lmer(Symb10.6_cm2~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7.H)
+
+##Check residuals
+C7_Sym_H_lme_res <- simulateResiduals(fittedModel = C7_Sym_H_lme, plot = F)
+plot(C7_Sym_H_lme_res)
+
+##Model results
+summary(C7_Sym_H_lme)
+anova(C7_Sym_H_lme)
+eta_squared(C7_Sym_H_lme)
+
+##Save results
+C7_Sym_H_res<-data.frame(summary(C7_Sym_H_lme)$coefficients)
+C7_Sym_H_res$Predictor<-rownames(C7_Sym_H_res)
+C7_Sym_H_res$Reference<-"Naive"
+C7_Sym_H_res$Response<-"Symbionts"
+C7_Sym_H_res$Timepoint<-"C7"
+
+C7_Sym_H_res.trt<-data.frame(anova(C7_Sym_H_lme))
+C7_Sym_H_res.trt$Eta2_partial<-eta_squared(C7_Sym_H_lme)$Eta2_partial
+C7_Sym_H_res.trt$Predictor<-rownames(C7_Sym_H_res.trt)
+C7_Sym_H_res.trt$Reference<-"Naive"
+C7_Sym_H_res.trt$Response<-"Symbionts"
+C7_Sym_H_res.trt$Timepoint<-"C7"
 ```
 
 
 ### Symbiont Retention
 ```{r}
 ##Check normality
-hist(Tolerance$Sym.prop)
-shapiro.test(Tolerance$Sym.prop)
+hist(Bleach_C7.H$Sym.prop)
+shapiro.test(Bleach_C7.H$Sym.prop)
 #Not Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-Tol_Sym_glmr<-glmer(Sym.prop~Treatment+(1|Genotype), data=Tolerance, family=binomial(link = "logit"))
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+Tol_Sym_glmr<-glmer(Sym.prop~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7.H, family=binomial(link = "logit"))
 
 ##Check residuals
 Tol_Sym_glmr_res <- simulateResiduals(fittedModel = Tol_Sym_glmr, plot = F)
@@ -664,10 +832,6 @@ summary(Tol_Sym_glmr)
 
 ##Odds Ratio
 summ(Tol_Sym_glmr, exp = T)
-
-##Save p-values
-Tol_Sym_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Treatment)[-1], p=round(summary(Tol_Sym_glmr)$coefficients[14:16], 3))
-
 
 ##Save results
 Tol_Sym_res<-data.frame(summary(Tol_Sym_glmr)$coefficients)
@@ -690,37 +854,53 @@ Following the Thermal Challenge, the Proportion of Symbionts retained by the Com
 In the proportion data, 1: Full Retention and 0: Full Bleaching. The Odds Ratio = exp(Coefficient Estimate) due to logit link in the model. The Odds of the Primed Treatments retaining Symbionts are 2.94-6.56 times greater (Nutrients < Temperature < Combined) than the Odds of the Naive Treatment retaining Symbionts.
 
 
-```{r Plot Symbiont Retention}
-##Summary statistics by Treatment
-Tol_Sym_Treat<-summarySE(Tolerance, measurevar="Sym.prop", groupvars=c("Treatment"), na.rm=TRUE)
-
-##Plot Average Retention across Treatments
-Tol_Sym_Treat.plot<-ggplot(Tol_Sym_Treat, aes(x=Treatment, y=Sym.prop, colour=Treatment)) + 
-  scale_colour_manual(values=Treat.colors.o[-1])+
-  geom_errorbar(aes(ymin=Sym.prop-se, ymax=Sym.prop+se), width=cap.sz, linewidth=bar.sz) +
-  geom_point(size=point.sz)+
-  theme_classic()+
-  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
-        legend.box.background = element_rect(color = "black"))+
-  labs(x="Priming Treatment", y="Symbiont Retention")+
-  ylim(0, 1)+
-  stat_pvalue_manual(data=Tol_Sym_glmr.p,  y.position=0.8, step.increase=0.15,  label="p"); Tol_Sym_Treat.plot
-
-```
-Bracket p-values are based on comparisons of Primed treatments to Naive as reference. 
-
-
-### Chlorophyll Retention
+### Chlorophyll TC Heated
+Within heated treatments, Naive is the reference group of Treatment.
 ```{r}
 ##Check normality
-hist(Tolerance$Chl.prop)
-shapiro.test(Tolerance$Chl.prop)
+hist(Bleach_C7.H$Chl_ug.cm2)
+shapiro.test(Bleach_C7.H$Chl_ug.cm2)
 #Not Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-Tol_Chl_glmr<-glmer(Chl.prop~Treatment+(1|Genotype), data=Tolerance, family=binomial(link = "logit"))
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+C7_Chl_H_lme<-lmer(Chl_ug.cm2~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7.H)
+
+##Check residuals
+C7_Chl_H_lme_res <- simulateResiduals(fittedModel = C7_Chl_H_lme, plot = F)
+plot(C7_Chl_H_lme_res)
+
+##Model results
+summary(C7_Chl_H_lme)
+anova(C7_Chl_H_lme)
+eta_squared(C7_Chl_H_lme)
+
+##Save results
+C7_Chl_H_res<-data.frame(summary(C7_Chl_H_lme)$coefficients)
+C7_Chl_H_res$Predictor<-rownames(C7_Chl_H_res)
+C7_Chl_H_res$Reference<-"Naive"
+C7_Chl_H_res$Response<-"Chlorophyll"
+C7_Chl_H_res$Timepoint<-"C7"
+
+C7_Chl_H_res.trt<-data.frame(anova(C7_Chl_H_lme))
+C7_Chl_H_res.trt$Eta2_partial<-eta_squared(C7_Chl_H_lme)$Eta2_partial
+C7_Chl_H_res.trt$Predictor<-rownames(C7_Chl_H_res.trt)
+C7_Chl_H_res.trt$Reference<-"Naive"
+C7_Chl_H_res.trt$Response<-"Chlorophyll"
+C7_Chl_H_res.trt$Timepoint<-"C7"
+```
+
+
+### Chlorophyll Retention 
+
+#### Relative to Ambient C7
+```{r}
+##Check normality
+hist(Bleach_C7.H$Chl.prop)
+shapiro.test(Bleach_C7.H$Chl.prop)
+#Not Normal
+
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+Tol_Chl_glmr<-glmer(Chl.prop~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7.H, family=binomial(link = "logit"))
 
 ##Check residuals
 Tol_Chl_glmr_res <- simulateResiduals(fittedModel = Tol_Chl_glmr, plot = F)
@@ -733,22 +913,22 @@ summary(Tol_Chl_glmr)
 ##Odds
 summ(Tol_Chl_glmr, exp = T)
 
-##Save p-values
-Tol_Chl_glmr.p<-data.frame(group1=c(rep("Naive", 3)), group2=levels(Tolerance$Treatment)[-1], p=round(summary(Tol_Chl_glmr)$coefficients[14:16], 3))
-
 ##Save results
 Tol_Chl_res<-data.frame(summary(Tol_Chl_glmr)$coefficients)
 Tol_Chl_res$Predictor<-rownames(Tol_Chl_res)
 Tol_Chl_res$Reference<-"Naive"
 Tol_Chl_res$Response<-"Chlorophyll Retention"
+Tol_Chl_res$PropTo<-"Prop to Ambient"
 Tol_Chl_res$Phase<-"Challenge"
 
 Tol_Chl_res.odds<-data.frame(summ(Tol_Chl_glmr, exp = T)$coeftable)
 Tol_Chl_res.odds$Predictor<-rownames(Tol_Chl_res.odds)
 Tol_Chl_res.odds$Reference<-"Naive"
 Tol_Chl_res.odds$Response<-"Chlorophyll Retention"
+Tol_Chl_res.odds$PropTo<-"Prop to Ambient"
 Tol_Chl_res.odds$Phase<-"Challenge"
 ```
+
 Evidence of model overdispersion, yet this is likely less meaningful for binomial distributions. [DHARMa package information](https://cran.r-project.org/web/packages/DHARMa/vignettes/DHARMa.html#proportional-data)
 
 Following the Thermal Challenge, the Proportion of Chlorophyll retained by the Combined Treatment was significantly different from the Naive Treatment (glmm Fixed Effects, relative to Naive). The Nutrient  Treatment was marginally significantly different (p<0.1) and the Temperature Treatment was not different (glmm Fixed Effects, relative to Naive).
@@ -756,26 +936,46 @@ Following the Thermal Challenge, the Proportion of Chlorophyll retained by the C
 In the proportion data, 1: Full Retention and 0: Full Bleaching. The Odds Ratio = exp(Coefficient Estimate) due to logit link in the model. The Odds of the Primed Treatments retaining Chlorophyll are 4.16-6.61 times greater (Temperature < Nutrients < Combined) than the Odds of the Naive Treatment retaining Chlorophyll.
 
 
-```{r Plot Chlorophyll Retention}
-##Summary statistics by Treatment
-Tol_Chl_Treat<-summarySE(Tolerance, measurevar="Chl.prop", groupvars=c("Treatment"), na.rm=TRUE)
+#### Relative to Treatment-Specific Post-Recovery
+```{r}
+##Check normality
+hist(Bleach_C7.H$Chl.prop_RE)
+shapiro.test(Bleach_C7.H$Chl.prop_RE)
+#Not Normal
 
-##Plot Average Retention across Treatments
-Tol_Chl_Treat.plot<-ggplot(Tol_Chl_Treat, aes(x=Treatment, y=Chl.prop, colour=Treatment)) + 
-  scale_colour_manual(values=Treat.colors.o[-1])+
-  geom_errorbar(aes(ymin=Chl.prop-se, ymax=Chl.prop+se), width=cap.sz, linewidth=bar.sz) +
-  geom_point(size=point.sz)+
-  theme_classic()+
-  theme(axis.title.x = element_text(size = axis.title.sz), axis.title.y = element_text(size = axis.title.sz), 
-        axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
-        legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
-        legend.box.background = element_rect(color = "black"))+
-  labs(x="Priming Treatment", y="Chlorophyll Retention")+
-  ylim(0, 1)+
-  stat_pvalue_manual(data=Tol_Chl_glmr.p,  y.position=0.8, step.increase=0.15,  label="p"); Tol_Chl_Treat.plot
+##Model as a function of Priming Treatment, with Genotype and Challange Tank as a Random effect
+Tol_Chl.re_glmr<-glmer(Chl.prop_RE~Treatment+(1|Genotype) + (1|Tank_Ch), data=Bleach_C7.H, family=binomial(link = "logit"))
 
+##Check residuals
+Tol_Chl.re_glmr_res <- simulateResiduals(fittedModel = Tol_Chl.re_glmr, plot = F)
+plot(Tol_Chl.re_glmr_res)
+
+##Model results
+summary(Tol_Chl.re_glmr)
+#Note: Naive is the reference level of Treatment
+
+##Odds
+summ(Tol_Chl.re_glmr, exp = T)
+
+##Save results
+Tol_Chl.re_res<-data.frame(summary(Tol_Chl.re_glmr)$coefficients)
+Tol_Chl.re_res$Predictor<-rownames(Tol_Chl.re_res)
+Tol_Chl.re_res$Reference<-"Naive"
+Tol_Chl.re_res$Response<-"Chlorophyll Retention"
+Tol_Chl.re_res$PropTo<-"Prop to Recovery"
+Tol_Chl.re_res$Phase<-"Challenge"
+
+Tol_Chl.re_res.odds<-data.frame(summ(Tol_Chl.re_glmr, exp = T)$coeftable)
+Tol_Chl.re_res.odds$Predictor<-rownames(Tol_Chl.re_res.odds)
+Tol_Chl.re_res.odds$Reference<-"Naive"
+Tol_Chl.re_res.odds$Response<-"Chlorophyll Retention"
+Tol_Chl.re_res.odds$PropTo<-"Prop to Recovery"
+Tol_Chl.re_res.odds$Phase<-"Challenge"
 ```
-Bracket p-values are based on comparisons of Primed treatments to Naive as reference. 
+
+If using treatment-specific post-recovery values as baselines, retention of chlorophyll in primed treatments relative to naive treatment is even higher. 
+
+The Odds of the Primed Treatments retaining Chlorophyll are 5.75-9.29 times greater (Nutrients <Temperature < Combined) than the Odds of the Naive Treatment retaining Chlorophyll.
 
 
 # Tissue Retention Over Time
@@ -810,47 +1010,59 @@ str(Tissue)
 ```
 
 
-### Percent Live Tissue over Time
+
+### Percent Live Tissue over Time Heated 
+Focusing on treatments Heated during the Thermal Challenge to compare slopes.
+
+Naive treatment is the reference group of Treatment.
 ```{r}
+
+##Subset and relevel
+Tissue_Heat<-Tissue %>%
+  dplyr::filter(Treatment !="Ambient") %>%
+  mutate(Treatment = fct_drop(Treatment)) %>%
+  mutate(Treatment = fct_relevel(Treatment, "Naive"))
+
 ##Check normality
-hist(Tissue$Live)
-shapiro.test(Tissue$Live)
+hist(Tissue_Heat$Live.p)
+shapiro.test(Tissue_Heat$Live.p)
 #Not normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype), data=Tissue, family=binomial(link = "logit"))
+##Model as a function of Priming Treatment, with Genotype and Challenge Tank as a Random effect
+Heat_Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype/ID) + (1|Tank_Ch), data=Tissue_Heat, family=binomial(link = "logit"))
 
 ##Check residuals
-Live_glmr_res <- simulateResiduals(fittedModel = Live_glmr, plot = F)
+Heat_Live_glmr_res <- simulateResiduals(fittedModel = Heat_Live_glmr, plot = F)
 plot(Live_glmr_res)
 
 ##Model results
-summary(Live_glmr)
+summary(Heat_Live_glmr)
 
-Anova(Live_glmr)
+Anova(Heat_Live_glmr)
 
 ##Pairwise comparison of Slopes
-lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")
+lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")
 
 ##Save results
-Live_res<-data.frame(summary(Live_glmr)$coefficients)
-Live_res$Predictor<-rownames(Live_res)
-Live_res$Reference<-"Ambient"
-Live_res$Response<-"Live Tissue"
-Live_res$Phase<-"Challenge"
+Heat_Live_res<-data.frame(summary(Heat_Live_glmr)$coefficients)
+Heat_Live_res$Predictor<-rownames(Heat_Live_res)
+Heat_Live_res$Reference<-"Naive"
+Heat_Live_res$Response<-"Live Tissue"
+Heat_Live_res$Phase<-"Challenge"
 
-Live_res.trt<-data.frame(Anova(Live_glmr))
-Live_res.trt$Predictor<-rownames(Live_res.trt)
-Live_res.trt$Reference<-"Ambient"
-Live_res.trt$Response<-"Live Tissue"
-Live_res.trt$Phase<-"Challenge"
+Heat_Live_res.trt<-data.frame(Anova(Heat_Live_glmr))
+Heat_Live_res.trt$Predictor<-rownames(Heat_Live_res.trt)
+Heat_Live_res.trt$Reference<-"Naive"
+Heat_Live_res.trt$Response<-"Live Tissue"
+Heat_Live_res.trt$Phase<-"Challenge"
 
-Live_res.pair<-data.frame(lstrends(Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
-Live_res.pair$Response<-"Live Tissue"
-Live_res.pair$Phase<-"Challenge"
-Live_res.pair$Subset<-"All"
+Heat_Live_res.pair<-data.frame(lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
+Heat_Live_res.pair$Response<-"Live Tissue"
+Heat_Live_res.pair$Phase<-"Challenge"
+Heat_Live_res.pair$Subset<-"Heated"
 
 ```
+Within the treatments Heated during the Thermal Challenge, Percent Live Tissue changed over Time (Type II Wald chisquare Chal_hr p=1.21e-06) and this slope of change in Live Tissue over Time varied between Priming Treatments (Type II Wald chisquare Chal_hr p=0.007699). The slope of each Primed Treatment was different (p<0.05) than the slope of the Naive (glmm Fixed Effects, relative to Naive). The slope did not differ between Primed Treatments (lstrends pairwise comparisons).
 
 
 ### Plot Tissue Retention Over Time
@@ -889,56 +1101,6 @@ Tissue_Treat_Hour.plot<-ggplot(Tissue_Treat.Hour,
 ```
 
 
-### Percent Live Tissue over Time Heated 
-Focusing on treatments Heated during the Thermal Challenge to compare slopes.
-
-Naive treatment is the reference group of Treatment.
-```{r}
-##Subset to remove Ambient Controls
-Tissue_Heat<-Tissue[-c(which(Tissue$Treatment=="Ambient")),]
-
-##Check normality
-hist(Tissue_Heat$Live.p)
-shapiro.test(Tissue_Heat$Live.p)
-#Not normal
-
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-Heat_Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype/ID), data=Tissue_Heat, family=binomial(link = "logit"))
-
-##Check residuals
-Heat_Live_glmr_res <- simulateResiduals(fittedModel = Heat_Live_glmr, plot = F)
-plot(Live_glmr_res)
-
-##Model results
-summary(Heat_Live_glmr)
-
-Anova(Heat_Live_glmr)
-
-##Pairwise comparison of Slopes
-lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")
-
-##Save results
-Heat_Live_res<-data.frame(summary(Heat_Live_glmr)$coefficients)
-Heat_Live_res$Predictor<-rownames(Heat_Live_res)
-Heat_Live_res$Reference<-"Naive"
-Heat_Live_res$Response<-"Live Tissue"
-Heat_Live_res$Phase<-"Challenge"
-
-Heat_Live_res.trt<-data.frame(Anova(Heat_Live_glmr))
-Heat_Live_res.trt$Predictor<-rownames(Heat_Live_res.trt)
-Heat_Live_res.trt$Reference<-"Naive"
-Heat_Live_res.trt$Response<-"Live Tissue"
-Heat_Live_res.trt$Phase<-"Challenge"
-
-Heat_Live_res.pair<-data.frame(lstrends(Heat_Live_glmr, pairwise~Treatment, var="Chal_hr")$contrasts)
-Heat_Live_res.pair$Response<-"Live Tissue"
-Heat_Live_res.pair$Phase<-"Challenge"
-Heat_Live_res.pair$Subset<-"Heated"
-
-```
-Within the treatments Heated during the Thermal Challenge, Percent Live Tissue changed over Time (Type II Wald chisquare Chal_hr p=1.225e-06) and this slope of change in Live Tissue over Time varied between Priming Treatments (Type II Wald chisquare Chal_hr p=0.007698). The slope of each Primed Treatment was different (p<0.05) than the slope of the Naive (glmm Fixed Effects, relative to Naive). The slope did not differ between Primed Treatments (lstrends pairwise comparisons).
-
-
 # Survival Analysis Onset
 
 ### Identify Hour of Onset 
@@ -974,24 +1136,24 @@ str(TL_Onset)
 ### Survivorship Curves
 Ambient (control) treatment is the reference group of Treatment.
 ```{r}
-##Run Cox Proportional Hazards Model 
-Onset_cox <- coxph(Surv(Chal_hr, TL) ~ Treatment + cluster(Genotype) , data = TL_Onset, x=TRUE)
-
+##Run Cox Proportional Hazards Model with Genotype and Challenge Tank as random effects
+Onset_coxme<-coxme(Surv(Chal_hr, TL) ~ Treatment + (1|Genotype) + (1|Tank_Ch) , data = TL_Onset)
+        
 ##Model results
-summary(Onset_cox)
+summary(Onset_coxme)
 
 ##Pairwise comparisons
-emmeans(Onset_cox, pairwise~Treatment)
+emmeans(Onset_coxme, pairwise~Treatment)
 
 ##Save results
-Loss_0_res<-data.frame(summary(Onset_cox)$coefficients)
+Loss_0_res<-data.frame(summary(Onset_coxme)$coefficients)
 Loss_0_res$Predictor<-rownames(Loss_0_res)
 Loss_0_res$Reference<-"Ambient"
 Loss_0_res$Response<-"Tissue Loss"
 Loss_0_res$Phase<-"Challenge"
 Loss_0_res$Threshold<-"0%"
 
-Loss_0_res.pair<-data.frame(emmeans(Onset_cox, pairwise~Treatment)$contrasts)
+Loss_0_res.pair<-data.frame(emmeans(Onset_coxme, pairwise~Treatment)$contrasts)
 Loss_0_res.pair$Response<-"Tissue Loss"
 Loss_0_res.pair$Phase<-"Challenge"
 Loss_0_res.pair$Threshold<-"0%"
@@ -1000,10 +1162,49 @@ Loss_0_res.pair$Threshold<-"0%"
 Relative to the Ambient (control) Treatment, the Naive and Nutrient Treatments were more likely to experience Tissue Loss during the Thermal Challenge (Cox proportional hazards, relative to Ambient Treatment). The probability of the Temperature and Combined treatments experiencing Tissue Loss was not different from the Ambient (Cox proportional hazards, relative to Ambient Treatment). The probability of Tissue Loss in the Nutrient Treatment was not different from that of the other Primed Treatments, yet it was also not different from that of the Naive Treatment (emmeans pairwise comparisons).
 
 
+### Tissue Loss Onset Heated 
+Focusing on treatments Heated during the Thermal Challenge to compare curves.
+Naive is reference Treatment.
+
+```{r}
+
+##Subset and relevel
+TL_Onset_Heat<-TL_Onset %>%
+  dplyr::filter(Treatment !="Ambient") %>%
+  mutate(Treatment = fct_drop(Treatment)) %>%
+  mutate(Treatment = fct_relevel(Treatment, "Naive"))
+
+
+##Run Cox Proportional Hazards Model with Genotype and Challenge Tank as random effects
+Onset.H_coxme<-coxme(Surv(Chal_hr, TL) ~ Treatment + (1|Genotype) + (1|Tank_Ch) , data = TL_Onset_Heat)
+        
+##Model results
+summary(Onset.H_coxme)
+
+##Pairwise comparisons
+emmeans(Onset.H_coxme, pairwise~Treatment)
+
+##Save results
+Loss.H_0_res<-data.frame(summary(Onset.H_coxme)$coefficients)
+Loss.H_0_res$Predictor<-rownames(Loss.H_0_res)
+Loss.H_0_res$Reference<-"Naive"
+Loss.H_0_res$Response<-"Tissue Loss"
+Loss.H_0_res$Phase<-"Challenge"
+Loss.H_0_res$Threshold<-"0%"
+
+Loss.H_0_res.pair<-data.frame(emmeans(Onset.H_coxme, pairwise~Treatment)$contrasts)
+Loss.H_0_res.pair$Response<-"Tissue Loss"
+Loss.H_0_res.pair$Phase<-"Challenge"
+Loss.H_0_res.pair$Threshold<-"0%"
+
+```
+
+**Update plots with coxme models
+
 ### Plot Survival Curves
 ```{r Plot Tissue Loss}
 ##Plot Survival Curves by Treatment
-Onset_cox.plot<-ggadjustedcurves(Onset_cox, variable="Treatment", data=TL_Onset,  
+Onset_cox.plot<-ggadjustedcurves(Onset_coxme, variable="Treatment", data=TL_Onset,  
            xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o), 
            legend.labs=c(levels(TL_Onset$Treatment)), 
            break.time.by=2, xlab="Hour During Challenge", 
@@ -1057,26 +1258,27 @@ str(TL_Onset.20)
 
 
 ### Survivorship Curves
-Ambient (control) treatment is the reference group of Treatment.
+Naive treatment is the reference group of Treatment.
 ```{r}
-##Run Cox Proportional Hazards Model 
-Onset_cox.20 <- coxph(Surv(Chal_hr, TL.20) ~ Treatment + cluster(Genotype) , data = TL_Onset.20, x=TRUE)
 
+##Run Cox Proportional Hazards Model with Genotype and Challenge Tank as random effects
+Onset_coxme.20<-coxme(Surv(Chal_hr, TL.20) ~ Treatment + (1|Genotype) + (1|Tank_Ch) , data = TL_Onset.20)
+ 
 ##Model results
-summary(Onset_cox.20)
+summary(Onset_coxme.20)
 
 ##Pairwise comparisons
-emmeans(Onset_cox.20, pairwise~Treatment)
+emmeans(Onset_coxme.20, pairwise~Treatment)
 
 ##Save results
-Loss_20_res<-data.frame(summary(Onset_cox.20)$coefficients)
+Loss_20_res<-data.frame(summary(Onset_coxme.20)$coefficients)
 Loss_20_res$Predictor<-rownames(Loss_20_res)
 Loss_20_res$Reference<-"Naive"
 Loss_20_res$Response<-"Tissue Loss"
 Loss_20_res$Phase<-"Challenge"
 Loss_20_res$Threshold<-"20%"
 
-Loss_20_res.pair<-data.frame(emmeans(Onset_cox.20, pairwise~Treatment)$contrasts)
+Loss_20_res.pair<-data.frame(emmeans(Onset_coxme.20, pairwise~Treatment)$contrasts)
 Loss_20_res.pair$Response<-"Tissue Loss"
 Loss_20_res.pair$Phase<-"Challenge"
 Loss_20_res.pair$Threshold<-"20%"
@@ -1103,6 +1305,8 @@ Onset_cox.20.plot<-ggadjustedcurves(Onset_cox.20, variable="Treatment", data=TL_
 
 ```
 Significance levels are based on emmeans pairwise comparisons between each Treatment. 
+
+
 
 
 # Figures
@@ -1168,6 +1372,19 @@ ggsave(filename="Figures/02_Symbiosis/FigS6C_TissueLoss_Challenge.png", plot=Ons
 
 
 # Tables
+
+### 
+
+#### Table 1A Bleaching Proportions
+```{r}
+Bleach_C7.H_Avg
+```
+
+#### Table 1B Hazards Ratios
+```{r}
+
+```
+
 
 ### Table S3 Bleaching Post-Priming and Recovery
 
