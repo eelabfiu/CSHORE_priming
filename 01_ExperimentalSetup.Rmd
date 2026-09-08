@@ -124,12 +124,13 @@ Timepoints$Date<-as.Date(Timepoints$Date, format='%m/%d/%Y')
 Timepoints$Date.Time<-ymd_hm(c(paste(as.character(Timepoints$Date), as.character(Timepoints$Time))), tz="US/Eastern")
 
 ##Offset Stress Levels for Plotting Visibility
-Design$Stress[which(Design$Priming=="Ambient")]<-Design$Stress[which(Design$Priming=="Ambient")]-.2
-Design$Stress[which(Design$Priming=="Naive")]<-Design$Stress[which(Design$Priming=="Naive")]-.1
+DesignP<-Design
+DesignP$Stress[which(DesignP$Priming=="Ambient")]<-DesignP$Stress[which(DesignP$Priming=="Ambient")]-.3
+DesignP$Stress[which(DesignP$Priming=="Naive")]<-DesignP$Stress[which(DesignP$Priming=="Naive")]-.2
 
 ##Offset Timing for Plotting Visibility
-Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-8]<-
-  Design$Date.Time[which(Design$Priming=="Naive"& Design$Phase=="Challenge")][-8]+(2*60*60)
+DesignP$Date.Time[which(DesignP$Priming=="Naive" & DesignP$Phase=="Challenge")][-8]<-
+  DesignP$Date.Time[which(DesignP$Priming=="Naive"& DesignP$Phase=="Challenge")][-8]+(4.5*60*60)
 
 ```
 
@@ -140,7 +141,7 @@ Design$Date.Time[which(Design$Priming=="Naive" & Design$Phase=="Challenge")][-8]
 ```{r Figure S1 Full Timeline}
 
 ##Plot Full Design
-Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
+Design.plot<-ggplot(data=DesignP, aes(color=Priming, x=Date.Time, y=Stress)) +
   geom_line(linewidth=bar.sz+2)+
   scale_color_manual(values = c("darkorchid4", "dodgerblue3", "indianred3"))+
   theme_classic()+
@@ -151,6 +152,7 @@ Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
         axis.ticks.y=element_blank(), 
         legend.position="none")+
   labs(x="Date", y="Stress Level")+
+    scale_x_datetime(timezone = "America/New_York")+
   ylim(-.5,7.5)+
   geom_point(data=Timepoints, aes(x=Date.Time, y=Stress),
              color="grey0", size=point.sz); Design.plot
@@ -163,11 +165,15 @@ Design.plot<-ggplot(data=Design, aes(color=Priming, x=Date.Time, y=Stress)) +
 ##Subset Phase
 Challenge<-subset(Design, Phase == "Challenge")
 
-##Offset Timing for Plotting Visibility
-Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]<-
-  Challenge$Date.Time[which(Challenge$Priming=="Naive")][-8]-(1.75 *60*60)
+##Focus on Molecular Timepoints
+Challenge$Date.Time[which(Challenge$Date.Time==as.POSIXct("2022-04-26 12:00:00 EDT", tz = "America/New_York"))]<-as.POSIXct("2022-04-26 6:00:00 EDT", tz = "America/New_York")
 
-Challenge$Date.Time[which(Challenge$Date.Time==as.POSIXct("2022-04-26 12:00:00 EDT"))]<-as.POSIXct("2022-04-26 6:00:00 EDT")
+##Offset Stress for Plotting Visibility
+Challenge$Stress[which(Challenge$Priming=="Naive")]<-
+  Challenge$Stress[which(Challenge$Priming=="Naive")]-.25
+
+Challenge$Stress[which(Challenge$Priming=="Ambient")]<-
+  Challenge$Stress[which(Challenge$Priming=="Ambient")]-.3
 
 ##Plot
 Challenge.Design.plot<-ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=Stress)) +
@@ -181,56 +187,14 @@ Challenge.Design.plot<-ggplot(data=Challenge, aes(color=Priming, x=Date.Time, y=
         legend.position="none")+
   labs(x="Date and Time", y="Degrees (\u00B0C) Above Ambient")+
   ylim(-0.5,7.5)+
-  xlim(as.POSIXct("2022-04-25 12:00:00 EDT"), as.POSIXct("2022-04-26 6:00:00 EDT"))+
-  geom_text(data=Timepoints[-c(1:3),], aes(x=(Date.Time+c(0, -1200, 0, 0, 1200, 0)), y=Stress+0.25, label=Timepoint), color="grey0", size=sig.sz, fontface="bold"); Challenge.Design.plot
+  xlim(as.POSIXct("2022-04-25 12:00:00 EDT", tz = "America/New_York"), 
+       as.POSIXct("2022-04-26 6:00:00 EDT", tz = "America/New_York"))+
+  geom_point(data=Timepoints[-c(1:3, 10),], aes(x=Date.Time, y=Stress),  color="grey0", size=point.sz)+
+  geom_text(data=Timepoints[-c(1:3, 10),], aes(x=(Date.Time+c(0, -1200, 0, 0, 1200, 0)), y=Stress+0.45, label=Timepoint), color="grey0", size=sig.sz, fontface="bold"); Challenge.Design.plot
 
 
 ```
 
-
-
-### Plot Priming Treatments
-```{r}
-##Create a dataframe with the maximum Temperature and Nutrient levels in Priming
-# Treat.Levels<-data.frame(Temperature=c(26, 29), Nutrients=c(0, 6))
-# 
-# ####Plot four Priming Treatments
-# Priming_Treat.plot<-ggplot(data=Treat.Levels, aes(x=Temperature, y=Nutrients))+
-#   theme_classic()+
-#   theme(axis.title.x = element_text(size = axis.title.sz+6), axis.title.y = element_text(size = axis.title.sz+6), 
-#         axis.text.x=element_text(size=axis.txt.sz+6, colour="black"), axis.text.y=element_text(size=axis.txt.sz+6, colour="black"))+
-#   annotate("rect", xmin=24.5, xmax=27.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[1])+
-#   annotate("rect", xmin=27.5, xmax=30.5, ymin=-3, ymax=3, alpha=0.8, fill=Treat.colors.o[3])+
-#   annotate("rect", xmin=24.5, xmax=27.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[4])+
-#   annotate("rect", xmin=27.5, xmax=30.5, ymin=3, ymax=9, alpha=0.8, fill=Treat.colors.o[5])+
-#   scale_x_continuous(name="Maximum Priming Temperature", breaks=c(26, 29), labels=c("26 \u00B0C", "29 \u00B0C"), limits=c(24.5, 30.5))+
-#   scale_y_continuous(name="Ammonium Above Ambient", breaks=c(0, 6), labels=c("+0 \u03BCM", "+6 \u03BCM"), limits=c(-3, 9))+
-#   annotate("text", x = 26, y = 0, label = "Ambient", size=levels.sz+4, fontface="bold")+
-#   annotate("text", x = 26, y = -1.5, label = "(and Naive)", size=levels.sz+4, fontface="italic")+
-#   annotate("text", x = 29, y = 0, label = "Temperature", size=levels.sz+4, fontface="bold")+
-#   annotate("text", x = 26, y = 6, label = "Nutrients", size=levels.sz+4, fontface="bold")+
-#   annotate("text", x = 29, y = 6, label = "Combined", size=levels.sz+4, fontface="bold"); Priming_Treat.plot  
-# 
-# ##Save Figure  
-# ggsave(filename="Figures/01_Design/Priming_Treatments.png", plot=Priming_Treat.plot, dpi=300, width=10, height=6, units="in")
-
-```
-
-
-### Plot Experimental Phases and Treatments
-```{r}
-# ##Read in Priming Treatment Plot
-# Priming_Treat.png<-readPNG("Figures/01_Design/Priming_Treatments.png")
-# 
-# ####Plot Experimental Phases and Add Inset
-# Fig1A_Experimental_Design.plot<-Priming_Design.plot + annotation_custom(rasterGrob(Priming_Treat.png), 
-#                                         xmin=ymd_hm("2022-04-08 17:00"), xmax=ymd_hm("2022-04-16 23:59"), 
-#                                         ymin=3.25, ymax=7.25); Fig1A_Experimental_Design.plot
-# 
-# 
-# ##Save Figure
-# ggsave(filename="Figures/01_Design/Fig1A_Experimental_Design_Treatments.png", plot=Fig1A_Experimental_Design.plot, dpi=300, width=12, height=6, units="in")
-```
 
 
 # Temperature Priming
@@ -995,33 +959,72 @@ ChalTemp_H %>%
 ```
 
 
+#### Chal Timepoints
+Thermal Challenge includes Timepoints C1-C6 C1: 2:30pm 4/25/2022 (2:17-2:50pm) 28C C2: 4:45pm 4/25/2022 (4:00-5:30pm) 31C C3: 7:45pm 4/25/2022 (7:30-8:00pm) 32C C4: 12:05am 4/26/2022 (11:30pm-12:40am) 33C C5: 2:30am 4/26/2022 (2:10am-2:47am) 29C C6: 4:30am 4/26/2022 (3:30am-4:50am) 26C
+
+
+```{r}
+#### Add Stage of Enrichment by Date
+ChalTemp10$TimeP<-"Chal"
+
+ChalTemp10$TimeP[which(ChalTemp10$Date.Time>ymd_hm("2022-04-25 14:16", tz="US/Eastern") & 
+                         ChalTemp10$Date.Time<ymd_hm("2022-04-25 14:51", tz="US/Eastern"))]<-"C1"
+
+ChalTemp10$TimeP[which(ChalTemp10$Date.Time>ymd_hm("2022-04-25 15:59", tz="US/Eastern") & 
+                         ChalTemp10$Date.Time<ymd_hm("2022-04-25 17:31", tz="US/Eastern"))]<-"C2"
+
+ChalTemp10$TimeP[which(ChalTemp10$Date.Time>ymd_hm("2022-04-25 19:29", tz="US/Eastern") & 
+                         ChalTemp10$Date.Time<ymd_hm("2022-04-25 20:01", tz="US/Eastern"))]<-"C3"
+
+ChalTemp10$TimeP[which(ChalTemp10$Date.Time>ymd_hm("2022-04-25 23:29", tz="US/Eastern") & 
+                         ChalTemp10$Date.Time<ymd_hm("2022-04-26 0:41", tz="US/Eastern"))]<-"C4"
+
+ChalTemp10$TimeP[which(ChalTemp10$Date.Time>ymd_hm("2022-04-26 2:09", tz="US/Eastern") & 
+                         ChalTemp10$Date.Time<ymd_hm("2022-04-26 2:48", tz="US/Eastern"))]<-"C5"
+
+ChalTemp10$TimeP[which(ChalTemp10$Date.Time>ymd_hm("2022-04-26 3:29", tz="US/Eastern") & 
+                         ChalTemp10$Date.Time<ymd_hm("2022-04-26 4:51", tz="US/Eastern"))]<-"C6"
+
+
+
+##Average Heated Temps by Timepoint
+ChalTemp10_H<-ChalTemp10 %>%
+  filter(Challenge=="Heated") %>%
+  group_by(TimeP)%>%
+  summarize(AvgTemp = mean (Temp_C), se = std.error(Temp_C))
+  
+ChalTemp10_H
+```
+
+
+
 # Figures
 
-### Figure S1
+### Figure 1
 
 #### Full Design
 ```{r}
 ##Save Figure
-ggsave(filename="Figures/01_Design/FigS1_Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
+ggsave(filename="Figures/01_Design/Fig1_Full_Design.png", plot=Design.plot, dpi=300, width=6, height=3, units="in")
 ```
 
 
 #### Challenge
 ```{r}
 ##Save Figure
-ggsave(filename="Figures/01_Design/FigS1_Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
+ggsave(filename="Figures/01_Design/Fig1_Challenge_Design.png", plot=Challenge.Design.plot, dpi=300, width=5, height=5, units="in")
 ```
 
 
-### Figure S3
+### Figure S2
 
-#### Figure S3A Priming Temperature
+#### Figure S2A Priming Temperature
 ```{r}
 ##Save smooths figure
-ggsave(filename="Figures/01_Design/FigS3A_Temp_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
+ggsave(filename="Figures/01_Design/FigS2A_Temp_GAM.png", plot=Temp10.GAM.plot, dpi=300, width=12, height=4, units="in")
 ```
 
-#### Figure S3B-C NH4 and Challenge
+#### Figure S2B-C NH4 and Challenge
 ```{r}
 
 ##Create Panel
@@ -1032,7 +1035,7 @@ Exp_NH4_ChalTemp_fig<-plot_grid(Amm.GAM.plot, Chal10.GAM.plot,
 
 
 ##Save smooths figure
-ggsave(filename="Figures/01_Design/FigS3BC_NH4_ChalTemp_GAM.png", plot=Exp_NH4_ChalTemp_fig, dpi=300, width=12, height=4, units="in")
+ggsave(filename="Figures/01_Design/FigS2BC_NH4_ChalTemp_GAM.png", plot=Exp_NH4_ChalTemp_fig, dpi=300, width=12, height=4, units="in")
 
 ```
 
