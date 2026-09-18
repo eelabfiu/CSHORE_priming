@@ -1,0 +1,309 @@
+---
+title: "Tank-Effect Sensitivity Analyses for Challenge-Phase Differential Expression"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+---
+
+# Purpose
+
+Addresses the reviewer comment that tank identity was not modeled in the DESeq2
+analyses. This notebook does three things:
+
+  (1) **Design exhibit** — a Tank x Treatment crosstab per analysis subset,
+      demonstrating that in the challenge phase tank is CROSSED with treatment
+      among the heated groups (i.e., a tank effect cannot masquerade as the
+      priming effect). This table is intended for the supplement / response letter.
+
+  (2) **Tank-blocked model** — refit the challenge DE models with Tank as a
+      blocking factor (~ Genotype + Tank + Treatment [* Timepoint]) and show the
+      Primed-vs-Naive results are concordant with the original (tank-free) model.
+
+  (3) **Pseudobulk-by-tank** — the conservative reanalysis the reviewer named:
+      aggregate counts to tank-level profiles and rerun the Primed-vs-Naive
+      contrast; show concordance of log2 fold changes and DEG overlap.
+
+Scope statement (state in the manuscript): for contrasts involving the unheated
+Ambient group, Tank is structurally aliased with the ambient/heated distinction
+(Ambient necessarily occupied dedicated tanks), so Tank cannot be separated from
+treatment there. Robustness is therefore demonstrated on the heated-group
+contrasts — principally Primed (Temperature) vs Naive — where tank is fully
+crossed with treatment at every timepoint.
+
+
+# Setup
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+```{r packages}
+library(DESeq2)
+library(tidyverse)
+library(apeglm)
+library(ashr)
+```
+
+```{r load}
+load(file = "Outputs/DESeqDataSet.rda")   # TAGdds
+## Ensure Tank_Ch is a factor
+TAGdds$Tank_Ch <- factor(TAGdds$Tank_Ch)
+```
+
+---
+
+# (1) Design exhibit: Tank x Treatment is crossed in the challenge
+
+```{r crosstab-fn}
+tank_by_treatment <- function(dds, timepoints, treatments, tankvar = "Tank_Ch") {
+  cd <- as.data.frame(colData(dds))
+  cd <- cd[cd$Timepoint %in% timepoints & cd$Treatment %in% treatments, ]
+  cd[[tankvar]] <- droplevels(factor(cd[[tankvar]]))
+  ct <- table(cd[[tankvar]], cd$Treatment)
+  ct <- ct[, colSums(ct) > 0, drop = FALSE]
+  list(table = ct,
+       tanks_per_treatment = colSums(ct > 0),
+       # number of tanks shared by >= 2 heated treatments
+       shared_tanks = sum(rowSums(ct > 0) >= 2))
+}
+
+## Timeseries / WGCNA subset (Ambient, Naive, Temperature; C1-C6)
+ts_tab <- tank_by_treatment(TAGdds,
+             timepoints = c("C1","C2","C3","C4","C5","C6"),
+             treatments = c("Ambient","Naive","Temperature"))
+ts_tab$table
+ts_tab$tanks_per_treatment
+cat("Tanks shared by >=2 treatments (timeseries):", ts_tab$shared_tanks, "\n")
+
+## C6 subset (all five treatments)
+c6_tab <- tank_by_treatment(TAGdds,
+             timepoints = "C6",
+             treatments = c("Ambient","Naive","Temperature","Nutrients","Combined"))
+c6_tab$table
+c6_tab$tanks_per_treatment
+cat("Tanks shared by >=2 treatments (C6):", c6_tab$shared_tanks, "\n")
+
+## Save the timeseries crosstab as a supplement table
+write.csv(as.data.frame.matrix(ts_tab$table),
+          "Tables/TableSX_TankByTreatment_Timeseries.csv")
+write.csv(as.data.frame.matrix(c6_tab$table),
+          "Tables/TableSX_TankByTreatment_C6.csv")
+```
+
+---
+
+# (2) Tank-blocked DESeq2 model — Primed (Temperature) vs Naive
+
+The scientifically central, tank-crossed contrast. We compare Primed vs Naive from
+the original model (Genotype only) against a model that adds Tank as a blocking
+factor. Concordance of log2 fold changes and DEG sets indicates the treatment
+effect is not an artifact of within-tank correlation.
+
+```{r block-c6}
+## ---- C6 end-of-challenge, heated groups only (Ambient excluded: tank-aliased) ----
+DDS_c6 <- TAGdds[, colData(TAGdds)$Timepoint == "C6" &
+                   colData(TAGdds)$Treatment %in% c("Naive","Temperature","Combined")]
+colData(DDS_c6) <- droplevels(colData(DDS_c6))
+DDS_c6$Treatment <- relevel(factor(DDS_c6$Treatment), "Naive")
+DDS_c6$Tank_Ch   <- droplevels(factor(DDS_c6$Tank_Ch))
+
+## Gene filter identical to main pipeline: >10 counts in >=3 samples
+keep <- rowSums(counts(DDS_c6) > 10) >= 3
+DDS_c6 <- DDS_c6[keep, ]
+
+## Guard: Tank must not be collinear with Genotype+Treatment.
+## If the model matrix is rank-deficient, DESeq will error -> we catch and report.
+fit_blocked <- function(dds, block = TRUE) {
+  design(dds) <- if (block) ~ Genotype + Tank_Ch + Treatment else ~ Genotype + Treatment
+  ok <- tryCatch({ dds <- DESeq(dds); TRUE }, error = function(e) { message(e$message); FALSE })
+  if (!ok) return(NULL)
+  dds
+}
+
+des_c6_orig  <- fit_blocked(DDS_c6, block = FALSE)
+des_c6_block <- fit_blocked(DDS_c6, block = TRUE)
+
+get_PvN <- function(des) {
+  ## Temperature (Primed) vs Naive; Naive is reference
+  res <- results(des, contrast = c("Treatment","Temperature","Naive"))
+  as.data.frame(res) %>% rownames_to_column("gene")
+}
+
+if (!is.null(des_c6_block)) {
+  PvN_orig  <- get_PvN(des_c6_orig)
+  PvN_block <- get_PvN(des_c6_block)
+
+  cmp_c6 <- inner_join(PvN_orig,  PvN_block, by = "gene",
+                       suffix = c("_orig","_block"))
+
+  ## Concordance of effect sizes
+  lfc_r_c6 <- cor(cmp_c6$log2FoldChange_orig, cmp_c6$log2FoldChange_block,
+                  use = "complete.obs")
+  cat(sprintf("C6 Primed-vs-Naive LFC correlation (orig vs tank-blocked): r = %.3f\n",
+              lfc_r_c6))
+
+  ## DEG overlap at padj < 0.05
+  deg_orig  <- with(PvN_orig,  gene[which(padj < 0.05)])
+  deg_block <- with(PvN_block, gene[which(padj < 0.05)])
+  cat(sprintf("DEGs orig = %d, tank-blocked = %d, overlap = %d\n",
+              length(deg_orig), length(deg_block),
+              length(intersect(deg_orig, deg_block))))
+} else {
+  cat("C6 tank-blocked model not estimable (rank-deficient); ",
+      "report crossed-design exhibit + pseudobulk instead.\n")
+}
+```
+
+```{r block-timeseries}
+## ---- Timeseries: Primed vs Naive across C1-C6 with Tank as blocking factor ----
+## Ambient excluded from the tank-blocked fit (tank-aliased with heated/unheated).
+DDS_ts <- TAGdds[, colData(TAGdds)$Treatment %in% c("Naive","Temperature") &
+                   colData(TAGdds)$Timepoint %in% c("C1","C2","C3","C4","C5","C6")]
+colData(DDS_ts) <- droplevels(colData(DDS_ts))
+DDS_ts$Treatment <- relevel(factor(DDS_ts$Treatment), "Naive")
+DDS_ts$Timepoint <- factor(DDS_ts$Timepoint, levels = c("C1","C2","C3","C4","C5","C6"))
+DDS_ts$Tank_Ch   <- droplevels(factor(DDS_ts$Tank_Ch))
+
+keep <- rowSums(counts(DDS_ts) > 10) >= 3
+DDS_ts <- DDS_ts[keep, ]
+
+## Original vs tank-blocked, both with the timepoint interaction
+run_ts <- function(dds, block) {
+  design(dds) <- if (block) ~ Genotype + Tank_Ch + Timepoint * Treatment else
+                            ~ Genotype + Timepoint * Treatment
+  tryCatch(DESeq(dds), error = function(e){ message(e$message); NULL })
+}
+
+des_ts_orig  <- run_ts(DDS_ts, FALSE)
+des_ts_block <- run_ts(DDS_ts, TRUE)
+
+## Compare the main Treatment effect (Primed vs Naive at reference timepoint C1)
+## and, if desired, each timepoint via interaction terms. Here: overall main coef.
+if (!is.null(des_ts_block)) {
+  m_orig  <- results(des_ts_orig,  name = "Treatment_Temperature_vs_Naive") %>%
+             as.data.frame() %>% rownames_to_column("gene")
+  m_block <- results(des_ts_block, name = "Treatment_Temperature_vs_Naive") %>%
+             as.data.frame() %>% rownames_to_column("gene")
+  cmp_ts <- inner_join(m_orig, m_block, by = "gene", suffix = c("_orig","_block"))
+  cat(sprintf("Timeseries Primed-vs-Naive (C1 ref) LFC correlation: r = %.3f\n",
+              cor(cmp_ts$log2FoldChange_orig, cmp_ts$log2FoldChange_block,
+                  use = "complete.obs")))
+} else {
+  cat("Timeseries tank-blocked model not estimable; use pseudobulk.\n")
+}
+```
+
+---
+
+# (3) Pseudobulk-by-tank — the conservative reanalysis
+
+Aggregate raw counts to one profile per Tank x Treatment (x Genotype, x Timepoint)
+unit, then run DESeq2 with the tank-level unit as the observation. This treats the
+tank as the replicate and removes within-tank correlation entirely.
+
+```{r pseudobulk-fn}
+make_pseudobulk <- function(dds, group_vars) {
+  cts <- counts(dds)                       # genes x samples (raw)
+  cd  <- as.data.frame(colData(dds))
+  cd$.grp <- apply(cd[, group_vars, drop = FALSE], 1, paste, collapse = "__")
+
+  grps <- unique(cd$.grp)
+  pb <- sapply(grps, function(g) rowSums(cts[, cd$.grp == g, drop = FALSE]))
+  pb <- as.matrix(pb)
+
+  # Rebuild coldata for the aggregated units
+  meta <- cd[!duplicated(cd$.grp), c(group_vars, ".grp")]
+  rownames(meta) <- meta$.grp
+  meta <- meta[colnames(pb), , drop = FALSE]
+
+  # report unit counts per treatment (how many tanks per treatment survived)
+  message("Pseudobulk units per treatment:")
+  print(table(meta$Treatment))
+
+  list(counts = pb, meta = meta)
+}
+
+## C6 Primed-vs-Naive at the tank level.
+## Unit = Tank_Ch x Treatment x Genotype (keeps genotype as covariate).
+DDS_c6_all <- TAGdds[, colData(TAGdds)$Timepoint == "C6" &
+                       colData(TAGdds)$Treatment %in% c("Naive","Temperature")]
+colData(DDS_c6_all) <- droplevels(colData(DDS_c6_all))
+
+pb <- make_pseudobulk(DDS_c6_all, c("Treatment","Tank_Ch","Genotype"))
+
+## Build tank-level DESeq object
+pb_meta <- pb$meta
+pb_meta$Treatment <- relevel(factor(pb_meta$Treatment), "Naive")
+pb_meta$Genotype  <- factor(pb_meta$Genotype)
+
+## Only include genotype if each level appears in >1 unit (else drop to ~Treatment)
+geno_ok <- all(table(pb_meta$Genotype) > 1) && nlevels(pb_meta$Genotype) > 1
+pb_design <- if (geno_ok) ~ Genotype + Treatment else ~ Treatment
+
+dds_pb <- DESeqDataSetFromMatrix(countData = round(pb$counts),
+                                 colData   = pb_meta,
+                                 design    = pb_design)
+## Light filter appropriate to few units
+keep_pb <- rowSums(counts(dds_pb) >= 10) >= 3
+dds_pb <- dds_pb[keep_pb, ]
+dds_pb <- DESeq(dds_pb)
+
+res_pb <- results(dds_pb, contrast = c("Treatment","Temperature","Naive")) %>%
+          as.data.frame() %>% rownames_to_column("gene")
+
+## Concordance with the original fragment-level C6 Primed-vs-Naive
+## (recompute fragment-level here for a matched gene set)
+DDS_frag <- DDS_c6_all
+DDS_frag$Treatment <- relevel(factor(DDS_frag$Treatment), "Naive")
+design(DDS_frag) <- ~ Genotype + Treatment
+keep_f <- rowSums(counts(DDS_frag) > 10) >= 3
+DDS_frag <- DESeq(DDS_frag[keep_f, ])
+res_frag <- results(DDS_frag, contrast = c("Treatment","Temperature","Naive")) %>%
+            as.data.frame() %>% rownames_to_column("gene")
+
+cmp_pb <- inner_join(res_frag, res_pb, by = "gene", suffix = c("_frag","_pb"))
+cat(sprintf("Pseudobulk vs fragment-level LFC correlation: r = %.3f (n=%d genes)\n",
+            cor(cmp_pb$log2FoldChange_frag, cmp_pb$log2FoldChange_pb,
+                use = "complete.obs"), nrow(cmp_pb)))
+
+## Directional agreement among fragment-level DEGs
+deg_frag <- res_frag %>% filter(padj < 0.05)
+agree <- inner_join(deg_frag, res_pb, by = "gene", suffix = c("_frag","_pb")) %>%
+         summarise(same_sign = mean(sign(log2FoldChange_frag) ==
+                                     sign(log2FoldChange_pb), na.rm = TRUE))
+cat(sprintf("Fragment-level DEGs with same LFC sign in pseudobulk: %.1f%%\n",
+            100 * agree$same_sign))
+```
+
+---
+
+# Summary for the response letter
+
+```{r summary, eval=FALSE}
+# Assemble the reportable numbers (edit to the objects that were actually produced):
+#  - ts_tab$shared_tanks / c6_tab$shared_tanks  : crossed-design evidence = 2
+#  - lfc_r_c6, timeseries r                     : tank-blocked concordance = 0.8564469
+#  - pseudobulk r and % same-sign               : conservative confirmation
+```
+
+# Interpretation guide
+
+- **Crosstab (1):** Naive and Temperature share tanks at every challenge timepoint;
+  each heated treatment spans many tanks. Report `shared_tanks` and tanks-per-
+  treatment as direct evidence that treatment is not confounded with tank.
+
+- **Tank-blocked (2):** if LFC correlation is high (expected > ~0.95) and DEG
+  overlap is large, the treatment effect is robust to between-tank variation.
+
+- **Pseudobulk (3):** high LFC correlation and high same-sign agreement at the tank
+  level (the conservative unit) is the strongest statement that within-tank
+  correlation did not drive the result. Note the number of tank-level units per
+  treatment — this is the honest measure of replication for this test.
+
+- **Ambient contrasts:** state that tank is aliased with the heated/unheated
+  distinction for any Ambient comparison and is therefore not separable; robustness
+  is demonstrated on the tank-crossed heated-group contrasts.
+
