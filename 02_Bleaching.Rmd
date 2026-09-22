@@ -1190,24 +1190,38 @@ Onset_coxme<-coxme(Surv(Chal_hr, TL) ~ Treatment + (1|Genotype) + (1|Tank_Ch) , 
 ##Model results
 summary(Onset_coxme)
 
-##Pairwise comparisons
-emmeans(Onset_coxme, pairwise~Treatment)
-
 ##Save results
-Loss_0_res<-data.frame(summary(Onset_coxme)$coefficients)
-Loss_0_res$Predictor<-rownames(Loss_0_res)
+Loss_0_res<-data.frame(
+  Predictor = sub(".*Treatment", "", names(fixef(Onset_coxme))),
+  Estimate = fixef(Onset_coxme), 
+  SE = sqrt(diag(vcov(Onset_coxme))))
+Loss_0_res$z<-Loss_0_res$Estimate/Loss_0_res$SE
+Loss_0_res$p<-2*(1-pnorm(abs(Loss_0_res$z)))
 Loss_0_res$Reference<-"Ambient"
 Loss_0_res$Response<-"Tissue Loss"
 Loss_0_res$Phase<-"Challenge"
 Loss_0_res$Threshold<-"0%"
+```
+Relative to the Ambient (control) Treatment, the Naive and Nutrient Treatments were more likely to experience Tissue Loss during the Thermal Challenge (Cox proportional hazards, relative to Ambient Treatment). The probability of the Temperature and Combined treatments experiencing Tissue Loss was not different from the Ambient (Cox proportional hazards, relative to Ambient Treatment). 
 
-Loss_0_res.pair<-data.frame(emmeans(Onset_coxme, pairwise~Treatment)$contrasts)
-Loss_0_res.pair$Response<-"Tissue Loss"
-Loss_0_res.pair$Phase<-"Challenge"
-Loss_0_res.pair$Threshold<-"0%"
+
+#### Plot Survival Curves 
+```{r Plot Tissue Loss}
+
+##Model without tank effect (near zero variance) for plotting
+Onset_coxmod<-coxph(Surv(Chal_hr, TL)~Treatment+cluster(Genotype) , data=TL_Onset)
+
+##Plot Survival Curves by Treatment
+Onset_cox.plot<-ggadjustedcurves(Onset_coxmod, variable="Treatment", data=TL_Onset,  
+           xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o), 
+           legend.labs=c(levels(TL_Onset$Treatment)), 
+           break.time.by=2, xlab="Hour During Challenge", 
+           ylab="Probability of Tissue Retention", 
+           legend.title="",
+           font.x=c(axis.title.sz), font.y=c(axis.title.sz),
+           font.tickslab=c(axis.txt.sz), font.legend=c(leg.txt.sz+1)); Onset_cox.plot
 
 ```
-Relative to the Ambient (control) Treatment, the Naive and Nutrient Treatments were more likely to experience Tissue Loss during the Thermal Challenge (Cox proportional hazards, relative to Ambient Treatment). The probability of the Temperature and Combined treatments experiencing Tissue Loss was not different from the Ambient (Cox proportional hazards, relative to Ambient Treatment). The probability of Tissue Loss in the Nutrient Treatment was not different from that of the other Primed Treatments, yet it was also not different from that of the Naive Treatment (emmeans pairwise comparisons).
 
 
 ### Tissue Loss Onset Heated 
@@ -1229,27 +1243,23 @@ Onset.H_coxme<-coxme(Surv(Chal_hr, TL) ~ Treatment + (1|Genotype) + (1|Tank_Ch) 
 ##Model results
 summary(Onset.H_coxme)
 
-##Pairwise comparisons
-emmeans(Onset.H_coxme, pairwise~Treatment)
-
 ##Save results
-Loss.H_0_res<-data.frame(summary(Onset.H_coxme)$coefficients)
-Loss.H_0_res$Predictor<-rownames(Loss.H_0_res)
+Loss.H_0_res<-data.frame(
+  Predictor = sub(".*Treatment", "", names(fixef(Onset.H_coxme))),
+  Estimate = fixef(Onset.H_coxme), 
+  SE = sqrt(diag(vcov(Onset.H_coxme))))
+Loss.H_0_res$z<-Loss.H_0_res$Estimate/Loss.H_0_res$SE
+Loss.H_0_res$p<-2*(1-pnorm(abs(Loss.H_0_res$z)))
 Loss.H_0_res$Reference<-"Naive"
 Loss.H_0_res$Response<-"Tissue Loss"
 Loss.H_0_res$Phase<-"Challenge"
 Loss.H_0_res$Threshold<-"0%"
 
-Loss.H_0_res.pair<-data.frame(emmeans(Onset.H_coxme, pairwise~Treatment)$contrasts)
-Loss.H_0_res.pair$Response<-"Tissue Loss"
-Loss.H_0_res.pair$Phase<-"Challenge"
-Loss.H_0_res.pair$Threshold<-"0%"
-
 ```
 
 
 ### Plot Survival Curves 
-```{r Plot Tissue Loss}
+```{r Plot Tissue Loss Heated}
 
 ##Model without tank effect (near zero variance) for plotting
 Onset.H_coxmod<-coxph(Surv(Chal_hr, TL)~Treatment+cluster(Genotype) , data=TL_Onset_Heat)
@@ -1262,14 +1272,9 @@ Onset.H_cox.plot<-ggadjustedcurves(Onset.H_coxmod, variable="Treatment", data=TL
            ylab="Probability of Tissue Retention", 
            legend.title="",
            font.x=c(axis.title.sz), font.y=c(axis.title.sz),
-           font.tickslab=c(axis.txt.sz), font.legend=c(leg.txt.sz+1))+
-  annotate("text", x=71, y=0.18, label="B", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[2])+
-  annotate("text", x=71, y=0.65, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[3])+
-  annotate("text", x=71, y=0.52, label="AB", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[4])+
-  annotate("text", x=71, y=0.78, label="A", fontface="italic", size=levels.sz, hjust = 0, colour=Treat.colors.o[5]); Onset.H_cox.plot
+           font.tickslab=c(axis.txt.sz), font.legend=c(leg.txt.sz+1)); Onset.H_cox.plot
 
 ```
-Significance levels are based on emmeans pairwise comparisons between each Treatment. 
 
 
 # Survival Analysis 20%
@@ -1318,15 +1323,37 @@ Onset_coxme.20<-coxme(Surv(Chal_hr, TL.20) ~ Treatment + (1|Genotype) + (1|Tank_
 summary(Onset_coxme.20)
 
 ##Save results
-Loss_20_res<-data.frame(summary(Onset_coxme.20)$coefficients)
-Loss_20_res$Predictor<-rownames(Loss_20_res)
-Loss_20_res$Reference<-"Naive"
-Loss_20_res$Response<-"Tissue Loss"
-Loss_20_res$Phase<-"Challenge"
-Loss_20_res$Threshold<-"20%"
+Loss.H_20_res<-data.frame(
+  Predictor = sub(".*Treatment", "", names(fixef(Onset_coxme.20))),
+  Estimate = fixef(Onset_coxme.20), 
+  SE = sqrt(diag(vcov(Onset_coxme.20))))
+Loss.H_20_res$z<-Loss.H_20_res$Estimate/Loss.H_20_res$SE
+Loss.H_20_res$p<-2*(1-pnorm(abs(Loss.H_20_res$z)))
+Loss.H_20_res$Reference<-"Naive"
+Loss.H_20_res$Response<-"Tissue Loss"
+Loss.H_20_res$Phase<-"Challenge"
+Loss.H_20_res$Threshold<-"20%"
 
 ```
 All primed treatments are more likely to Survive acute Thermal Challenge (experience <20% tissue loss) than Naive corals (Cox proportional hazards, relative to Naive Treatment).
+
+### Plot Survival Curves 
+```{r Plot Pred Mort Heated}
+
+##Model without tank effect (near zero variance) for plotting
+Onset.H.20_coxmod<-coxph(Surv(Chal_hr, TL.20)~Treatment+cluster(Genotype) , data=TL_Onset.20)
+
+##Plot Survival Curves by Treatment
+Onset.H.20_cox.plot<-ggadjustedcurves(Onset.H.20_coxmod, variable="Treatment", data=TL_Onset.20,  
+           xlim=c(48,72), ylim=c(0,1), palette=c(Treat.colors.o[-1]), 
+           legend.labs=c(levels(TL_Onset.20$Treatment)), 
+           break.time.by=2, xlab="Hour During Challenge", 
+           ylab="Probability of Survival", 
+           legend.title="",
+           font.x=c(axis.title.sz), font.y=c(axis.title.sz),
+           font.tickslab=c(axis.txt.sz), font.legend=c(leg.txt.sz+1)); Onset.H.20_cox.plot
+
+```
 
 
 # Figures
@@ -1355,8 +1382,10 @@ ggsave(filename="Figures/02_Symbiosis/Fig2AB_Bleaching_Priming.png", plot=Bleach
 ```{r}
 
 ##Prepare for Panel
-TC_Sym_Treat.plot<-TC_Sym_Treat.plot + theme(legend.position="none")
-TC_Chl_Treat.plot<-TC_Chl_Treat.plot + theme(legend.position="none")
+TC_Sym_Treat.plot<-TC_Sym_Treat.plot + theme(legend.position="none", 
+                                       axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
+TC_Chl_Treat.plot<-TC_Chl_Treat.plot + theme(legend.position="none", 
+                                       axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
 
 ##Create Panels
 Bleaching_TC_fig<-plot_grid(TC_Sym_Treat.plot, TC_Chl_Treat.plot, 
@@ -1365,29 +1394,29 @@ Bleaching_TC_fig<-plot_grid(TC_Sym_Treat.plot, TC_Chl_Treat.plot,
                             label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Symbiosis/Fig3AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=12, height=5, units="in")
+ggsave(filename="Figures/02_Symbiosis/Fig3AB_Bleaching_Challenge.png", plot=Bleaching_TC_fig, dpi=300, width=10, height=6, units="in")
 
 ```
 
 
-### Figure 2CD Tissue Retention and Survival
+### Figure 3C Tissue Retention
+```{r}
+##Save Figure
+ggsave(filename="Figures/02_Symbiosis/Fig3C_TissueLoss_Challenge.png", plot=Tissue_Treat_Hour_rib.plot, dpi=300, width=10, height=6, units="in")
+```
+
+
+
+### Figure S5 Survival Curves
 ```{r}
 ##Create Panels
-Survival_TC_fig<-plot_grid(Tissue_Treat_Hour_rib.plot, Onset_cox.20.plot,
-                            rel_widths=c(1, 1), rel_heights=c(1, 1), 
-                            ncol=1, nrow=2, byrow=T, labels = c('C', 'D'), 
+Survival_TC_fig<-plot_grid(Onset_cox.plot, Onset.H_cox.plot, Onset.H.20_cox.plot,
+                            rel_widths=c(1, 1, 1), rel_heights=c(1, 1, 1), 
+                            ncol=1, nrow=3, byrow=T, labels = c('A', 'B', 'C'), 
                             label_size=panel.lab.sz, align="v")
 
 ##Save Figure
-ggsave(filename="Figures/02_Symbiosis/Fig3CD_Survival_Challenge.png", plot=Survival_TC_fig, dpi=300, width=10, height=10, units="in")
-```
-
-
-
-### Figure S6C Tissue Loss Onset
-```{r}
-##Save Figure
-ggsave(filename="Figures/02_Symbiosis/FigS6C_TissueLoss_Challenge.png", plot=Onset_cox.plot, dpi=300, width=12, height=5, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS5_SurvivalCurves_Challenge.png", plot=Survival_TC_fig, dpi=300, width=8, height=14, units="in")
 ```
 
 
@@ -1402,17 +1431,31 @@ Bleaching_Prop<-data.frame(Treatment=Bleach_C7.H_Avg$Treatment, Reference="Naive
                                            round(Bleach_C7.H_Avg$Sym.prop_V_SE, 3), sep=" \u00B1 "), 
                             Chlorophyll=paste(round(Bleach_C7.H_Avg$Chl.prop_V_mean, 3),
                                            round(Bleach_C7.H_Avg$Chl.prop_V_SE, 3), sep=" \u00B1 "))
+
+##Save Table
+write.csv(Bleaching_Prop, "Tables/Table1A_Bleaching_Proportion.csv", row.names=FALSE)
+
 ```
 
 #### Table 1B Hazards Ratios
 ```{r}
+Survival_Ratios<-data.frame(Treatment = Loss.H_0_res$Predictor, Reference = "Naive", 
+                            TissueLoss=paste(round(exp(Loss.H_0_res$Estimate), 3), 
+                                             round(exp(Loss.H_0_res$Estimate)*Loss.H_0_res$SE, 3), 
+                                             sep=" \u00B1 "),
+                            PredMortality=paste(round(exp(Loss.H_20_res$Estimate), 3), 
+                                             round(exp(Loss.H_20_res$Estimate)*Loss.H_20_res$SE, 3), 
+                                             sep=" \u00B1 "))
+
+##Save Table
+write.csv(Bleaching_Prop, "Tables/Table1B_Hazard_Ratios.csv", row.names=FALSE)
 
 ```
 
 
 ### Table S3 Bleaching Post-Priming and Recovery
 
-#### Table S3A AOV Results
+#### Table S3 AOV Results
 ```{r}
 ##Merge results
 Bleaching_AOV<-rbind(PP_Chl_res.trt, RE_Chl_res.trt, PP_Sym_res.trt)
@@ -1427,12 +1470,12 @@ Bleaching_AOV<-Bleaching_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "MS
 Bleaching_AOV<-Bleaching_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Bleaching_AOV, "Tables/TableS3A_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
+write.csv(Bleaching_AOV, "Tables/TableS3_Bleaching_PP_RE_AOV.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S3B-D GLM Results
+#### Table S3 GLM Results
 ```{r}
 ##Merge results
 Bleaching_LME<-rbind(PP_Chl_res, RE_Chl_res, PP_Sym_res)
@@ -1447,98 +1490,101 @@ Bleaching_LME<-Bleaching_LME[,c("Timepoint", "Response" , "Predictor", "Estimate
 Bleaching_LME<-Bleaching_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Bleaching_LME, "Tables/TableS3BCD_Bleaching_PP_RE_LME.csv", row.names=FALSE)
+write.csv(Bleaching_LME, "Tables/TableS3_Bleaching_PP_RE_LME.csv", row.names=FALSE)
 
 ```
 
 
 ### Table S7 Bleaching Challenge
 
-#### Table S7 ABCD GLM Results
-
-
-
-```{r}
-C7_Sym_res  C7_Sym_res.trt  C7_Chl_res  C7_Chl_res.trt C7_Sym_H_res C7_Sym_H_res.trt  C7_Chl_H_res C7_Chl_H_res.trt
-```
-
-
+#### Table S7 AOV Results
 ```{r}
 ##Merge results
-Tolerance_GLM<-rbind(Tol_Sym_res, Tol_Chl_res, Live_res, Heat_Live_res)
+Bleaching_C7_AOV<-rbind(C7_Sym_res.trt, C7_Sym_H_res.trt, C7_Chl_res.trt, C7_Chl_H_res.trt)
 
 ##Rename columns
-Tolerance_GLM<-Tolerance_GLM %>% dplyr::rename(SE= "Std..Error",  z = z.value, p = "Pr...z..")
+Bleaching_C7_AOV<-Bleaching_C7_AOV %>% dplyr::rename(SS= Sum.Sq, MS = Mean.Sq , F = F.value, p = "Pr..F.", "Partial Eta2" = "Eta2_partial")
   
 ##Organize
-Tolerance_GLM<-Tolerance_GLM[,c("Phase", "Response" , "Predictor", "Reference", "Estimate", "SE", "z", "p")]
+Bleaching_C7_AOV<-Bleaching_C7_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "MS", "NumDF", "DenDF", "F", "p", "Partial Eta2")]
 
 ##Decimals
-Tolerance_GLM<-Tolerance_GLM %>% mutate(across(where(is.numeric), ~round(.,3)))
+Bleaching_C7_AOV<-Bleaching_C7_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Tolerance_GLM, "Tables/TableS7ABCD_Bleaching_Challenge_GLM.csv", row.names=FALSE)
+write.csv(Bleaching_C7_AOV, "Tables/TableS7_Bleaching_C7_AOV.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S7EF Hazards
-
+#### Table S7 GLM Results
 ```{r}
 ##Merge results
-TissueLoss_CoxPH<-rbind(Loss_0_res, Loss_20_res)
+Bleaching_C7_LME<-rbind(C7_Sym_res, C7_Sym_H_res, C7_Chl_res, C7_Chl_H_res)
 
 ##Rename columns
-TissueLoss_CoxPH<-TissueLoss_CoxPH %>% dplyr::rename(Estimate = "coef", HazardRatio = "exp.coef.",  SE= "se.coef.",  p = "Pr...z..")
+Bleaching_C7_LME<-Bleaching_C7_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
   
 ##Organize
+Bleaching_C7_LME<-Bleaching_C7_LME[,c("Timepoint", "Response" , "Predictor", "Estimate", "SE", "DF", "t", "p" )]
+
+##Decimals
+Bleaching_C7_LME<-Bleaching_C7_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(Bleaching_C7_LME, "Tables/TableS7_Bleaching_C7_LME.csv", row.names=FALSE)
+
+```
+
+
+#### Table S7 Tissue Loss Rate
+```{r}
+##Rename columns
+TissueLoss_GLM<-Heat_Live_res %>% dplyr::rename(SE= "Std..Error",  z = z.value, p = "Pr...z..")
+  
+##Organize
+TissueLoss_GLM<-TissueLoss_GLM[,c("Phase", "Response" , "Predictor", "Reference", "Estimate", "SE", "z", "p")]
+
+##Decimals
+TissueLoss_GLM<-TissueLoss_GLM %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(TissueLoss_GLM, "Tables/TableS7_TissueLoss_Challenge_GLM.csv", row.names=FALSE)
+```
+
+
+#### Table S7 Tissue Loss Rate Pairwise
+```{r}
+##Rename columns
+TissueLoss_GLM_Pair<-Heat_Live_res.pair %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
+  
+##Organize
+TissueLoss_GLM_Pair<-TissueLoss_GLM_Pair[,c("Phase", "Subset", "Response", "Contrast", "Estimate", "SE", "z Ratio", "p")]
+
+##Decimals
+TissueLoss_GLM_Pair<-TissueLoss_GLM_Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
+  
+##Save
+write.csv(TissueLoss_GLM_Pair, "Tables/TableS7_TissueLoss_Challenge_GLM_Pair.csv", row.names=FALSE)
+
+```
+
+
+#### Table S7 Hazards Results
+```{r}
+##Merge results
+TissueLoss_CoxPH<-rbind(Loss_0_res, Loss.H_0_res, Loss.H_20_res)
+
+##Organize
 TissueLoss_CoxPH<-TissueLoss_CoxPH %>% mutate(Response = paste(Response, Threshold, sep=" - "))
-TissueLoss_CoxPH<-TissueLoss_CoxPH[,c("Phase", "Response" , "Predictor", "Reference", "Estimate", "HazardRatio", "SE", "z", "p")]
+TissueLoss_CoxPH<-TissueLoss_CoxPH[,c("Phase", "Response" , "Predictor", "Reference", "Threshold", "Estimate", "SE", "z", "p")]
 
 ##Decimals
 TissueLoss_CoxPH<-TissueLoss_CoxPH %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(TissueLoss_CoxPH, "Tables/TableS7EF_TissueLoss_Challenge_CoxPH.csv", row.names=FALSE)
+write.csv(TissueLoss_CoxPH, "Tables/TableS7_TissueLoss_Challenge_CoxPH.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S7AB Odds Results
-```{r}
-##Merge results
-Tolerance_Odds<-rbind(Tol_Sym_res.odds, Tol_Chl_res.odds)
-
-##Rename columns
-Tolerance_Odds<-Tolerance_Odds %>% dplyr::rename(OddsRatio ="exp.Est..", SE= S.E., z = z.val.)
-  
-##Organize
-Tolerance_Odds<-Tolerance_Odds[,c("Phase", "Response" , "Predictor", "Reference", "OddsRatio", "SE", "z", "p")]
-
-##Decimals
-Tolerance_Odds<-Tolerance_Odds %>% mutate(across(where(is.numeric), ~round(.,3)))
-  
-##Save
-write.csv(Tolerance_Odds, "Tables/TableS7AB_Bleaching_Challenge_Odds.csv", row.names=FALSE)
-
-```
-
-
-#### Table S7CD Pariwise
-```{r}
-##Save results
-Tolerance_Pair<-rbind(Live_res.pair, Heat_Live_res.pair)
-
-##Rename columns
-Tolerance_Pair<-Tolerance_Pair %>% dplyr::rename(Contrast=contrast, Estimate=estimate, DF=df, "z Ratio"=z.ratio, p=p.value)
-  
-##Organize
-Tolerance_Pair<-Tolerance_Pair[,c("Phase", "Subset", "Response", "Contrast", "Estimate", "SE", "z Ratio", "p")]
-
-##Decimals
-Tolerance_Pair<-Tolerance_Pair %>% mutate(across(where(is.numeric), ~round(.,3)))
-  
-##Save
-write.csv(Tolerance_Pair, "Tables/TableS7CD_Tissue_Challenge_Pair.csv", row.names=FALSE)
-
-```

@@ -1,0 +1,11 @@
+"Phase","Response","Predictor","Reference","Threshold","Estimate","SE","z","p"
+"Challenge","Tissue Loss - 0%","Naive","Ambient","0%",3.222,1.044,3.085,0.002
+"Challenge","Tissue Loss - 0%","Temperature","Ambient","0%",1.798,1.119,1.607,0.108
+"Challenge","Tissue Loss - 0%","Nutrients","Ambient","0%",2.177,1.082,2.012,0.044
+"Challenge","Tissue Loss - 0%","Combined","Ambient","0%",1.66,1.119,1.484,0.138
+"Challenge","Tissue Loss - 0%","Temperature","Naive","0%",-1.389,0.58,-2.397,0.017
+"Challenge","Tissue Loss - 0%","Nutrients","Naive","0%",-1.033,0.499,-2.071,0.038
+"Challenge","Tissue Loss - 0%","Combined","Naive","0%",-1.548,0.58,-2.668,0.008
+"Challenge","Tissue Loss - 20%","Temperature","Naive","20%",-1.623,0.651,-2.494,0.013
+"Challenge","Tissue Loss - 20%","Nutrients","Naive","20%",-1.03,0.507,-2.031,0.042
+"Challenge","Tissue Loss - 20%","Combined","Naive","20%",-1.519,0.584,-2.599,0.009

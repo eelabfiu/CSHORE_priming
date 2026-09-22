@@ -1,0 +1,5 @@
+"Timepoint","Response","Predictor","SS","MS","NumDF","DenDF","F","p","Partial Eta2"
+"C7","Symbionts","Treatment",16.106,4.026,4,64.107,4.231,0.004,0.209
+"C7","Symbionts","Treatment",5.121,1.707,3,50.118,1.518,0.221,0.083
+"C7","Chlorophyll","Treatment",53.375,13.344,4,64.086,4.378,0.003,0.215
+"C7","Chlorophyll","Treatment",15.213,5.071,3,50.088,1.482,0.231,0.082
