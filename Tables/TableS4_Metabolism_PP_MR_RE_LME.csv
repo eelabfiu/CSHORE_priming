@@ -11,10 +11,10 @@
 "PP","Respiration","TreatmentTemperature",-0.384,0.263,16.635,-1.461,0.163
 "PP","Respiration","TreatmentNutrients",-0.436,0.277,6.276,-1.571,0.165
 "PP","Respiration","TreatmentCombined",-0.579,0.279,6.482,-2.078,0.08
-"MR","P:R","(Intercept)",5.938,0.486,80,12.215,0
-"MR","P:R","TreatmentTemperature",0.323,0.842,80,0.383,0.703
-"MR","P:R","TreatmentNutrients",1.613,0.862,80,1.871,0.065
-"MR","P:R","TreatmentCombined",-0.396,0.721,80,-0.549,0.585
+"MR","P:R","(Intercept)",5.938,0.47,79,12.632,0
+"MR","P:R","TreatmentTemperature",0.323,0.814,79,0.396,0.693
+"MR","P:R","TreatmentNutrients",1.124,0.855,79,1.315,0.192
+"MR","P:R","TreatmentCombined",-0.396,0.697,79,-0.567,0.572
 "MR","Photosynthesis","(Intercept)",9.262,0.806,11.491,11.491,0
 "MR","Photosynthesis","TreatmentTemperature",0.668,1.386,78.676,0.482,0.631
 "MR","Photosynthesis","TreatmentNutrients",-1.094,1.46,40.333,-0.749,0.458

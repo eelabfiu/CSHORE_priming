@@ -424,9 +424,6 @@ summary(MR_R_lme)
 anova(MR_R_lme)
 eta_squared(MR_R_lme)
 
-##Save p-values
-MR_R_lme.p<-data.frame(group1=c(rep("Ambient", 3)), group2=levels(Resp_MR$Treatment)[-1], p=round(summary(MR_R_lme)$coefficients[18:20], 3))
-
 ##Save results
 MR_R_res<-data.frame(summary(MR_R_lme)$coefficients)
 MR_R_res$Predictor<-rownames(MR_R_res)
@@ -466,7 +463,6 @@ MR_R_Treat.plot<-ggplot(MR_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Trea
   labs(x="Priming Treatment", 
         y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
   ylim(0, 3)+
-  stat_pvalue_manual(data=MR_R_lme.p,  y.position=2, step.increase=0.12,  label="p")+
   geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); MR_R_Treat.plot
 ```
 
@@ -753,7 +749,7 @@ Symb_Resp_PP_MR_RE_fig<-plot_grid(PP_PR_Treat.plot, PP_P_Treat.plot, PP_R_Treat.
                           label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Symbiosis/FigS3_Metabolism_Priming_Recovery.png", plot=Symb_Resp_PP_MR_RE_fig, dpi=300, width=14, height=15, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS3_Metabolism_Priming_Recovery.png", plot=Symb_Resp_PP_MR_RE_fig, dpi=300, width=15, height=15, units="in")
 ```
 
 
