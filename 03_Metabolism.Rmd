@@ -58,7 +58,7 @@ library(effectsize) #Required for eta_squared effect sizes
 ### Load and Organize Data
 ```{r}
 ##Load Data
-Respiration<-read.csv("Data/AmbientPR.csv", header=TRUE)
+Respiration<-read.csv("Data/PRdata.csv", header=TRUE)
 
 ##Set factor variables
 names(Respiration)
@@ -76,7 +76,7 @@ Respiration$TreatCode<-factor(Respiration$TreatCode, ordered=TRUE, levels=c("A",
 Respiration$SampSet<-paste(Respiration$Timepoint, Respiration$Genotype, Respiration$TreatCode, sep="_")
 
 ##Retain Variables of Interest
-Respiration<-Respiration[,c("Date", "Timepoint", "Channel", "coralID", "replicateID", "TreatCode",          "Treatment", "GenoCode", "Genotype", "SampSet", "R.ngO2.cm2.s", "Pnet.ngO2.cm2.s", "Pgross.ngO2.cm2.s", "PR")]
+Respiration<-Respiration[,c("Date", "Timepoint", "Channel", "coralID","Tank_Pr",	"Tank_Rc", "replicateID", "TreatCode",          "Treatment", "GenoCode", "Genotype", "SampSet", "R.ngO2.cm2.s", "Pnet.ngO2.cm2.s", "Pgross.ngO2.cm2.s", "PR")]
 
 ##Remove samples missing P:R values
 Respiration<-Respiration[-c(which(is.na(Respiration$PR))),]
@@ -146,8 +146,8 @@ hist(Resp_PP$PR)
 shapiro.test(Resp_PP$PR)
 #Not normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-PP_PR_lme<-lmer(PR~Treatment+ (1|Genotype), data=Resp_PP)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+PP_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Pr), data=Resp_PP)
 
 ##Check residuals
 PP_PR_lme_res <- simulateResiduals(fittedModel = PP_PR_lme, plot = F)
@@ -176,11 +176,13 @@ PP_PR_res.trt$Timepoint<-"PP"
 
 ```
 
-After priming, each Primed treatment has significantly higher P:R than the Ambient control. 
+After priming, each Primed treatment has higher P:R than the Ambient control, Combined is significant. 
 
 ```{r Plot PR PP}
 ##Summary statistics by Treatment
 PP_PR_Treat<-summarySE(Resp_PP, measurevar="PR", groupvars=c("Treatment"), na.rm=TRUE)
+
+PP_PR_Treat$Samp<-paste("n=", PP_PR_Treat$N, sep="")
 
 ##Plot Average Symbiont Density across Treatments
 PP_PR_Treat.plot<-ggplot(PP_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) + 
@@ -198,7 +200,8 @@ PP_PR_Treat.plot<-ggplot(PP_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) 
   labs(x="Priming Treatment",
         y=expression(paste('P'['Gross']*' : R')))+
   ylim(0, 8)+
-  stat_pvalue_manual(data=PP_PR_lme.p,  y.position=6, step.increase=0.3,  label="p"); PP_PR_Treat.plot
+  stat_pvalue_manual(data=PP_PR_lme.p,  y.position=6, step.increase=0.1,  label="p")+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); PP_PR_Treat.plot
 ```
 
 
@@ -210,8 +213,8 @@ hist(Resp_PP$R.ngO2.cm2.s)
 shapiro.test(Resp_PP$R.ngO2.cm2.s)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-PP_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_PP)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+PP_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Pr), data=Resp_PP)
 
 ##Check residuals
 PP_R_lme_res <- simulateResiduals(fittedModel = PP_R_lme, plot = F)
@@ -239,11 +242,13 @@ PP_R_res.trt$Timepoint<-"PP"
 
 ```
 
-After priming, Primed treatment pre-exposed to nutrients (Nutrients and Combined) significantly lower Respiration than the Ambient control. The Temperature treatment was marginally (p<0.1) lower than Ambient.
+After priming, Combined-Primed treatment was marginally (p<0.1) lower than Ambient.
 
 ```{r Plot R PP}
 ##Summary statistics by Treatment
 PP_R_Treat<-summarySE(Resp_PP, measurevar="R.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+PP_R_Treat$Samp<-paste("n=", PP_R_Treat$N, sep="")
 
 ##Plot Average Symbiont Density across Treatments
 PP_R_Treat.plot<-ggplot(PP_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Treatment)) + 
@@ -261,7 +266,8 @@ PP_R_Treat.plot<-ggplot(PP_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Trea
   labs(x="Priming Treatment", 
        y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
   ylim(0, 4)+
-  stat_pvalue_manual(data=PP_R_lme.p,  y.position=2.75, step.increase=0.4,  label="p"); PP_R_Treat.plot
+  stat_pvalue_manual(data=PP_R_lme.p,  y.position=2.75, step.increase=0.15,  label="p")+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); PP_R_Treat.plot
 ```
 
 
@@ -273,8 +279,8 @@ hist(Resp_PP$Pgross.ngO2.cm2.s)
 shapiro.test(Resp_PP$Pgross.ngO2.cm2.s)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-PP_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_PP)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+PP_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Pr), data=Resp_PP)
 
 ##Check residuals
 PP_P_lme_res <- simulateResiduals(fittedModel = PP_P_lme, plot = F)
@@ -305,6 +311,9 @@ After priming, there was no difference in gross photosynthesis in any Primed tre
 ##Summary statistics by Treatment
 PP_P_Treat<-summarySE(Resp_PP, measurevar="Pgross.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
 
+PP_P_Treat$Samp<-paste("n=", PP_P_Treat$N, sep="")
+
+
 ##Plot Average Symbiont Density across Treatments
 PP_P_Treat.plot<-ggplot(PP_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour=Treatment)) + 
   scale_colour_manual(values=Treat.colors.o[-2])+
@@ -320,7 +329,8 @@ PP_P_Treat.plot<-ggplot(PP_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment",  
        y=expression(paste('Photosynthesis (ng O'[2]*' cm'^-2*'s'^-1*')')))+
-  ylim(0, 12); PP_P_Treat.plot
+  ylim(0, 12)+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); PP_P_Treat.plot
 ```
 
 
@@ -334,8 +344,8 @@ hist(Resp_MR$PR)
 shapiro.test(Resp_MR$PR)
 #Not normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-MR_PR_lme<-lmer(PR~Treatment+ (1|Genotype), data=Resp_MR)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+MR_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR)
 
 ##Check residuals
 MR_PR_lme_res <- simulateResiduals(fittedModel = MR_PR_lme, plot = F)
@@ -364,11 +374,14 @@ MR_PR_res.trt$Timepoint<-"MR"
 
 ```
 
-At mid-recovery, the Nutrient treatment had marginally (p<0.1) higher P:R than the Ambient control. 
+At mid-recovery, no treatment had different P:R than the Ambient control. 
 
 ```{r Plot PR MR}
 ##Summary statistics by Treatment
 MR_PR_Treat<-summarySE(Resp_MR, measurevar="PR", groupvars=c("Treatment"), na.rm=TRUE)
+
+MR_PR_Treat$Samp<-paste("n=", MR_PR_Treat$N, sep="")
+
 
 ##Plot Average Symbiont Density across Treatments
 MR_PR_Treat.plot<-ggplot(MR_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) + 
@@ -386,7 +399,7 @@ MR_PR_Treat.plot<-ggplot(MR_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) 
   labs(x="Priming Treatment", 
         y=expression(paste('P'['Gross']*' : R')))+
   ylim(0, 11)+
-  stat_pvalue_manual(data=MR_PR_lme.p,  y.position=8, step.increase=0.3,  label="p"); MR_PR_Treat.plot
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); MR_PR_Treat.plot
 ```
 
 
@@ -398,8 +411,8 @@ hist(Resp_MR$R.ngO2.cm2.s)
 shapiro.test(Resp_MR$R.ngO2.cm2.s)
 #Not normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-MR_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_MR)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+MR_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR)
 
 ##Check residuals
 MR_R_lme_res <- simulateResiduals(fittedModel = MR_R_lme, plot = F)
@@ -428,11 +441,14 @@ MR_R_res.trt$Timepoint<-"MR"
 
 ```
 
-At mid-recovery, the Nutrients treatment had significantly lower Respiration than the Ambient control. 
+At mid-recovery, the Nutrients treatment had marginally (p<0.1) lower Respiration than the Ambient control. 
 
 ```{r Plot R MR}
 ##Summary statistics by Treatment
 MR_R_Treat<-summarySE(Resp_MR, measurevar="R.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+MR_R_Treat$Samp<-paste("n=", MR_R_Treat$N, sep="")
+
 
 ##Plot Average Symbiont Density across Treatments
 MR_R_Treat.plot<-ggplot(MR_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Treatment)) + 
@@ -450,7 +466,8 @@ MR_R_Treat.plot<-ggplot(MR_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Trea
   labs(x="Priming Treatment", 
         y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
   ylim(0, 3)+
-  stat_pvalue_manual(data=MR_R_lme.p,  y.position=2, step.increase=0.3,  label="p"); MR_R_Treat.plot
+  stat_pvalue_manual(data=MR_R_lme.p,  y.position=2, step.increase=0.12,  label="p")+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); MR_R_Treat.plot
 ```
 
 
@@ -462,8 +479,8 @@ hist(Resp_MR$Pgross.ngO2.cm2.s)
 shapiro.test(Resp_MR$Pgross.ngO2.cm2.s)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-MR_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_MR)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+MR_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR)
 
 ##Check residuals
 MR_P_lme_res <- simulateResiduals(fittedModel = MR_P_lme, plot = F)
@@ -495,6 +512,9 @@ At mid-recovery, there was no difference in gross photosynthesis in any Primed t
 ##Summary statistics by Treatment
 MR_P_Treat<-summarySE(Resp_MR, measurevar="Pgross.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
 
+MR_P_Treat$Samp<-paste("n=", MR_P_Treat$N, sep="")
+
+
 ##Plot Average Symbiont Density across Treatments
 MR_P_Treat.plot<-ggplot(MR_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour=Treatment)) + 
   scale_colour_manual(values=Treat.colors.o[-2])+
@@ -510,7 +530,8 @@ MR_P_Treat.plot<-ggplot(MR_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment", 
        y=expression(paste('Photosynthesis (ng O'[2]*' cm'^-2*'s'^-1*')')))+
-  ylim(0, 15); MR_P_Treat.plot
+  ylim(0, 15)+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); MR_P_Treat.plot
 ```
 
 
@@ -524,8 +545,8 @@ hist(Resp_RE$PR)
 shapiro.test(Resp_RE$PR)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-RE_PR_lme<-lmer(PR~Treatment+ (1|Genotype), data=Resp_RE)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+RE_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE)
 
 ##Check residuals
 RE_PR_lme_res <- simulateResiduals(fittedModel = RE_PR_lme, plot = F)
@@ -556,6 +577,8 @@ After recovery, there are no significant differences in P:R across treatments.
 ##Summary statistics by Treatment
 RE_PR_Treat<-summarySE(Resp_RE, measurevar="PR", groupvars=c("Treatment"), na.rm=TRUE)
 
+RE_PR_Treat$Samp<-paste("n=", RE_PR_Treat$N, sep="")
+
 ##Plot Average Symbiont Density across Treatments
 RE_PR_Treat.plot<-ggplot(RE_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) + 
   scale_colour_manual(values=Treat.colors.o[-2])+
@@ -571,7 +594,8 @@ RE_PR_Treat.plot<-ggplot(RE_PR_Treat, aes(x=Treatment, y=PR, colour=Treatment)) 
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment", 
         y=expression(paste('P'['Gross']*' : R')))+
-  ylim(0, 8); RE_PR_Treat.plot
+  ylim(0, 8)+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); RE_PR_Treat.plot
 ```
 
 
@@ -583,8 +607,8 @@ hist(Resp_RE$R.ngO2.cm2.s)
 shapiro.test(Resp_RE$R.ngO2.cm2.s)
 #Not normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-RE_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_RE)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+RE_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE)
 
 ##Check residuals
 RE_R_lme_res <- simulateResiduals(fittedModel = RE_R_lme, plot = F)
@@ -616,6 +640,9 @@ After recovery, there are no significant differences in respiration between trea
 ##Summary statistics by Treatment
 RE_R_Treat<-summarySE(Resp_RE, measurevar="R.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
 
+RE_R_Treat$Samp<-paste("n=", RE_R_Treat$N, sep="")
+
+
 ##Plot Average Symbiont Density across Treatments
 RE_R_Treat.plot<-ggplot(RE_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Treatment)) + 
   scale_colour_manual(values=Treat.colors.o[-2])+
@@ -631,7 +658,8 @@ RE_R_Treat.plot<-ggplot(RE_R_Treat, aes(x=Treatment, y=R.ngO2.cm2.s, colour=Trea
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment", 
         y=expression(paste('Respiration (ng O'[2]*' cm'^-2*'s'^-1*')')))+
-  ylim(0, 3); RE_R_Treat.plot
+  ylim(0, 3)+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); RE_R_Treat.plot
 ```
 
 
@@ -643,8 +671,8 @@ hist(Resp_RE$Pgross.ngO2.cm2.s)
 shapiro.test(Resp_RE$Pgross.ngO2.cm2.s)
 #Normal
 
-##Model as a function of Priming Treatment, with Genotype as a Random effect
-RE_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype), data=Resp_RE)
+##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
+RE_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE)
 
 ##Check residuals
 RE_P_lme_res <- simulateResiduals(fittedModel = RE_P_lme, plot = F)
@@ -669,11 +697,14 @@ RE_P_res.trt$Timepoint<-"RE"
 
 ```
 
-After recovery, there are no significant differences in photosynthesis between treatments. 
+After recovery, there are no significant differences in photosynthesis between treatments, Combined-primed marginally (p<0.1) higher. 
 
 ```{r Plot P RE}
 ##Summary statistics by Treatment
 RE_P_Treat<-summarySE(Resp_RE, measurevar="Pgross.ngO2.cm2.s", groupvars=c("Treatment"), na.rm=TRUE)
+
+RE_P_Treat$Samp<-paste("n=", RE_P_Treat$N, sep="")
+
 
 ##Plot Average Symbiont Density across Treatments
 RE_P_Treat.plot<-ggplot(RE_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour=Treatment)) + 
@@ -690,36 +721,19 @@ RE_P_Treat.plot<-ggplot(RE_P_Treat, aes(x=Treatment, y=Pgross.ngO2.cm2.s, colour
         legend.box.background = element_rect(color = "black"))+
   labs(x="Priming Treatment", 
        y=expression(paste('Photosynthesis (ng O'[2]*' cm'^-2*'s'^-1*')')))+
-  ylim(0, 15); RE_P_Treat.plot
+  ylim(0, 15)+
+  geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); RE_P_Treat.plot
 ```
 
 
 # Figures
 
-### Figure 1ABC Metabolism Post-Priming
+### Figure S3 Metabolism 
 ```{r}
 ##Prepare for Panel
-PP_PR_Treat.plot<- PP_PR_Treat.plot + theme(legend.position="none")
 PP_P_Treat.plot<- PP_P_Treat.plot + theme(legend.position="none")
-
-##Create Panels
-Resp_PP_fig<-plot_grid(PP_PR_Treat.plot, PP_P_Treat.plot, PP_R_Treat.plot, 
-                               rel_widths=c(.78, .78, 1), rel_heights=c(1, 1, 1), 
-                               ncol=3, nrow=1, byrow=T, labels = c('A', 'B', 'C'), 
-                               label_size=panel.lab.sz, align="h")
-
-##Save Figure
-ggsave(filename="Figures/02_Symbiosis/Fig1ABC_Metabolism_Priming.png", plot=Resp_PP_fig, dpi=300, width=16, height=5, units="in")
-```
-
-
-### Figure S4 Metabolism Mid and End Recovery
-Note: Chlorophyll and Symbiont plots created in 02_Bleaching.Rmd
-```{r}
-##Prepare for Panel
-PP_Chl_Treat.plot<- PP_Chl_Treat.plot + theme(legend.position="none")
-RE_Chl_Treat.plot<- RE_Chl_Treat.plot + theme(legend.position="none")
-PP_Sym_Treat.plot<- PP_Sym_Treat.plot + theme(legend.position="none")
+PP_R_Treat.plot<- PP_R_Treat.plot + theme(legend.position="none")
+PP_PR_Treat.plot<- PP_PR_Treat.plot + theme(legend.position="none")
 
 MR_P_Treat.plot<- MR_P_Treat.plot + theme(legend.position="none")
 MR_R_Treat.plot<- MR_R_Treat.plot + theme(legend.position="none")
@@ -730,7 +744,7 @@ RE_R_Treat.plot<- RE_R_Treat.plot + theme(legend.position="none")
 RE_PR_Treat.plot<- RE_PR_Treat.plot + theme(legend.position="none")
 
 ##Create Panels
-Symb_Resp_PP_MR_RE_fig<-plot_grid(PP_Chl_Treat.plot, RE_Chl_Treat.plot, PP_Sym_Treat.plot, 
+Symb_Resp_PP_MR_RE_fig<-plot_grid(PP_PR_Treat.plot, PP_P_Treat.plot, PP_R_Treat.plot, 
                           MR_PR_Treat.plot, MR_P_Treat.plot, MR_R_Treat.plot, 
                           RE_PR_Treat.plot, RE_P_Treat.plot, RE_R_Treat.plot,
                           rel_widths=c(1, 1, 1), rel_heights=c(1, 1, 1), 
@@ -739,7 +753,7 @@ Symb_Resp_PP_MR_RE_fig<-plot_grid(PP_Chl_Treat.plot, RE_Chl_Treat.plot, PP_Sym_T
                           label_size=panel.lab.sz, align="h")
 
 ##Save Figure
-ggsave(filename="Figures/02_Symbiosis/FigS4_Symbiosis_Metabolism_Priming_Recovery.png", plot=Symb_Resp_PP_MR_RE_fig, dpi=300, width=14, height=15, units="in")
+ggsave(filename="Figures/02_Symbiosis/FigS3_Metabolism_Priming_Recovery.png", plot=Symb_Resp_PP_MR_RE_fig, dpi=300, width=14, height=15, units="in")
 ```
 
 
@@ -747,7 +761,7 @@ ggsave(filename="Figures/02_Symbiosis/FigS4_Symbiosis_Metabolism_Priming_Recover
 
 ### Table S4 Metabolism Post-Priming and Recovery
 
-#### Table S4A AOV Results
+#### Table S4 AOV Results
 ```{r}
 ##Merge results
 Metabolism_AOV<-rbind(PP_PR_res.trt, PP_P_res.trt, PP_R_res.trt, 
@@ -764,12 +778,12 @@ Metabolism_AOV<-Metabolism_AOV[,c("Timepoint", "Response" , "Predictor", "SS", "
 Metabolism_AOV<-Metabolism_AOV %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Metabolism_AOV, "Tables/TableS4A_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
+write.csv(Metabolism_AOV, "Tables/TableS4_Metabolism_PP_MR_RE_AOV.csv", row.names=FALSE)
 
 ```
 
 
-#### Table S4B-D LME Results
+#### Table S4 LME Results
 ```{r}
 ##Merge results
 Metabolism_LME<-rbind(PP_PR_res, PP_P_res, PP_R_res, 
@@ -786,7 +800,7 @@ Metabolism_LME<-Metabolism_LME[,c("Timepoint", "Response" , "Predictor", "Estima
 Metabolism_LME<-Metabolism_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
   
 ##Save
-write.csv(Metabolism_LME, "Tables/TableS4BCD_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
+write.csv(Metabolism_LME, "Tables/TableS4_Metabolism_PP_MR_RE_LME.csv", row.names=FALSE)
 
 ```
 
