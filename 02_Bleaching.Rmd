@@ -1448,7 +1448,7 @@ Survival_Ratios<-data.frame(Treatment = Loss.H_0_res$Predictor, Reference = "Nai
                                              sep=" \u00B1 "))
 
 ##Save Table
-write.csv(Bleaching_Prop, "Tables/Table1B_Hazard_Ratios.csv", row.names=FALSE)
+write.csv(Survival_Ratios, "Tables/Table1B_Hazard_Ratios.csv", row.names=FALSE)
 
 ```
 
