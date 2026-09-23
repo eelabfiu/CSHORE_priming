@@ -149,58 +149,6 @@ save(TAGdds, file = "Outputs/DESeqDataSet.rda")
 ```
 
 
-### Summarize Count Data
-Need to update this section
-```{r}
-# Read in count totals of Raw and Mapped reads
-count_summ <- TAGstats %>%
-  mutate(Raw = FastQC_total_sequences, Mapped = STAR_uniquely_mapped) %>%
-  dplyr::select(RNA_N, Raw, Mapped) %>%
-  gather(stage, count, -RNA_N) 
-
-# Summarize counts for only samples
-# counttable <- count_summ %>%
-#   group_by(stage) %>%
-#   summarize(`Min. (per sample)` = min(count),
-#             `Max. (per sample)` = max(count),
-#             `Median (per sample)` = median(count),
-#             Total = sum(count)) %>%
-#    mutate_if(is.numeric, ~ format(ceiling(.), big.mark = ",")) %>%
-#   arrange(rev(stage))
-#  
-# counttable %>%
-#    knitr::kable(caption = "Total read counts")
-
-##Reads per Sample
-# Number of samples
-nsamples <- ncol(counts(TAGdds))
-
-# Number of reads per sample
-rps <- qplot(colSums(counts(TAGdds))) +
-  labs(x = "Mapped reads per sample", y = "Number of samples",
-       title = "Mapped reads per sample") +
-  geom_label(aes(x = 3e6, y = 6, label = paste(nsamples, "samples")))
-
-##Reads per Gene
-# Number of genes
-ngenes <- nrow(counts(TAGdds))
-
-# Number of reads per gene
-rpg <- qplot(log10(rowSums(counts(TAGdds))), bins = 16) +
-  labs(x = "log10(Mapped reads per gene)", y = "Number of genes",
-       title = "Mapped reads per gene") +
-  geom_label(aes(x = 3.8, y = 900, label = paste(ngenes, "genes")))
-
-##Plot Figures
-countfig <- plot_grid(rps, rpg);countfig
-
-##Save Figure
-ggsave(filename="Figures/05_GeneExp/FigS6_TagSeq_Stats.png", plot=countfig, dpi=300, width=12, height=6, units="in")
-
-```
-
-
-
 # Expression Datasets
 
 ### Run Initial DESeq
@@ -484,6 +432,70 @@ save(all_res, file="Outputs/DE_Prime.RData")
 ```
 
 
+```{r}
+load("Outputs/DE_Prime.RData")
+```
+
+
+# Cross Priming
+Identify genes DE in Nutrient-primed and compare with Temperature-primed
+```{r}
+##Pull DEG
+Nutr_DEG_PP<-all_res$gene[which(all_res$comparison=="PP: Nutrients vs Ambient" & all_res$padj < 0.05)]
+
+##Identify
+Nutr_DEG_PP_GO<-go.all[which(go.all$gene %in% Nutr_DEG_PP & go.all$ontology=="BP"),]
+Nutr_DEG_PP_GO
+
+##Compare with Temperature-Primed
+Nutr_DEG_PP[which(Nutr_DEG_PP %in% 
+          all_res$gene[which(all_res$comparison=="PP: Temperature vs Ambient" & all_res$padj < 0.05)])]
+```
+
+
+All 15 DEG in Nutrient-primed at PP are shared with Temperature-primed at PP
+
+# Frontloading
+Identify genes DE after recovery
+
+#### Temperature-Primed
+```{r}
+##Pull DEG
+Temp_DEG_RE<-all_res$gene[which(all_res$comparison=="RE: Temperature vs Ambient" & all_res$padj < 0.05)]
+
+##Identify
+Temp_DEG_RE_GO<-go.all[which(go.all$gene %in% Temp_DEG_RE),]
+Temp_DEG_RE_GO
+
+```
+
+
+### Nutrient-Primed
+```{r}
+##Pull DEG
+Nutr_DEG_RE<-all_res$gene[which(all_res$comparison=="RE: Nutrients vs Ambient" & all_res$padj < 0.05)]
+
+##Identify
+Nutr_DEG_RE_GO<-go.all[which(go.all$gene %in% Nutr_DEG_RE),]
+Nutr_DEG_RE_GO
+
+```
+
+
+#### Combined-Primed
+```{r}
+##Pull DEG
+Comb_DEG_RE<-all_res$gene[which(all_res$comparison=="RE: Combined vs Ambient" & all_res$padj < 0.05)]
+
+##Identify
+Comb_DEG_RE_GO<-go.all[which(go.all$gene %in% Comb_DEG_RE),]
+Comb_DEG_RE_GO
+
+```
+
+Only single DEG per treatment remained after recovery, related to DNA binding (temperature-primed) and protein and calcium ion binding (nutrient-primed). DEG in combined-primed was not annotated.
+
+
 # Similarity of DEGs
 
 ### Organize DEG and LFC Data
@@ -551,19 +563,47 @@ DES_PP_wide <- DES_PP_wide %>%
 ```
 
 
+#### Clarify Response Comparison
+Calrifying comparison categories as: 
+
+Common: SigDE in either treatment, or SigDE in one treatment but response is not significantly different between treatments
+
+Temperature-Primed: SigDE in Temperature plus different response, or Shared SigDE and different response with greater change in temperature treatment  
+
+Combined-Primed: SigDE in Combined plus different response, or Shared SigDE and different response with greater change in combined treatment  
+
+```{r}
+##Clarify Compare Column
+DES_PP_wide <- DES_PP_wide %>%
+  mutate(SumCases = case_when(CompareCases == "NotDE" ~ "NotDE",
+                             CompareCases == "Shared Response" ~ "Common DEG", 
+                             CompareCases == "Unique to Temperature" ~ "Temperature-Primed", 
+                             CompareCases == "Unique to Combined" ~ "Combined-Primed",
+                             CompareCases == "Shared Response" & 
+                               lfc_shrunk_Temperature > lfc_shrunk_Combined ~ "Temperature-Primed", 
+                             CompareCases == "Shared Response" & 
+                               lfc_shrunk_Temperature < lfc_shrunk_Combined ~ "Combined-Primed"))
+
+##Check frequency of each Comparison case
+table(DES_PP_wide$SumCases)
+
+```
+
+
+
 ### Plot Temperature vs Combined
 ```{r}
 ##Colors by Comparison Case
-Cross_Prime_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF",  "Unique to Combined" = "#D95F02", "Unique to Temperature"   = "#BA1E02FF", "Different Response" = "#7570B3")
+Cross_Prime_Compare.cols<-c( "NotDE"= "grey50", "Common DEG"  = "grey20",  "Combined-Primed" = "#FABA39FF", "Temperature-Primed"   = "#BA1E02FF")
 
 ##Comparison Plot
-DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Combined, color = CompareCases))+
+DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Combined, color = SumCases))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_PP_wide %>% filter(CompareCases == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_PP_wide %>% filter(CompareCases == "Shared Response"), alpha = 0.6, size = 2) +
-  geom_point(data = DES_PP_wide %>% filter(CompareCases != "NotDE" & CompareCases != "Shared Response"), alpha = 0.8, size = 2) +
+  geom_point(data = DES_PP_wide %>% filter(SumCases == "NotDE"), alpha = 0.3, size = 1, pch=1) +
+  geom_point(data = DES_PP_wide %>% filter(SumCases == "Common DEG"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_PP_wide %>% filter(SumCases != "NotDE" & SumCases != "Common DEG"), alpha = 1, size = 3) +
   theme_bw() +
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
@@ -579,7 +619,7 @@ DEG_Cross_Prime.plot<-ggplot(DES_PP_wide, aes(x = L2FC_Temperature, y = L2FC_Com
        color = NULL)+
   xlim(-12, 6)+
   ylim(-10, 8)+
-  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 3)))+
   annotate(geom="text", x=1.5, y=8, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
   annotate(geom="text", x=-1.5, y=-10, label="Downregulated", fontface="italic", size=sig.sz, hjust=1); DEG_Cross_Prime.plot
 ```
@@ -701,9 +741,9 @@ GO_PP_Shared_down.res$Response<-"Shared Downregulated"
 
 # Figures
 
-### Figure 1 DEF
+### Figure 2 DEF
 
-#### Figure 1DE
+#### Figure 2DE
 ```{r}
 ##Create Panels
 DEG_GOup_PP_fig<-plot_grid(DEG_Cross_Prime.plot, GO_PP_Shared_up.plot, 
@@ -714,14 +754,14 @@ DEG_GOup_PP_fig<-plot_grid(DEG_Cross_Prime.plot, GO_PP_Shared_up.plot,
 
 
 ##Save File
-ggsave(filename="Figures/03_GeneExp/Fig1DE_DEG_Enrich_Up_Priming.png", plot=DEG_GOup_PP_fig, dpi=300, width=8, height=10, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig2DE_DEG_Enrich_Up_Priming.png", plot=DEG_GOup_PP_fig, dpi=300, width=8, height=10, units="in")
 ```
 
 
-#### Figure 1F
+#### Figure 2F
 ```{r}
 ##Save File
-ggsave(filename="Figures/03_GeneExp/Fig1F_DEG_Enrich_Down_Priming.png", plot=GO_PP_Shared_down.plot, dpi=300, width=8, height=10, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig2F_DEG_Enrich_Down_Priming.png", plot=GO_PP_Shared_down.plot, dpi=300, width=8, height=10, units="in")
 ```
 
 
@@ -747,4 +787,9 @@ write.csv(GO_Enrich_PP, "Tables/TableS6_GO_Enrichment_Priming.csv", row.names=FA
 ```
 
 
+### Table 6B GO Terms Nutrient Post Priming
+
+```{r}
+write.csv(Nutr_DEG_PP_GO, "Tables/TableS6_Nutrient_GO_Terms_Priming.csv", row.names=FALSE)
+```
 
