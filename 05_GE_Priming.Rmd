@@ -579,10 +579,10 @@ DES_PP_wide <- DES_PP_wide %>%
                              CompareCases == "Shared Response" ~ "Common DEG", 
                              CompareCases == "Unique to Temperature" ~ "Temperature-Primed", 
                              CompareCases == "Unique to Combined" ~ "Combined-Primed",
-                             CompareCases == "Shared Response" & 
-                               lfc_shrunk_Temperature > lfc_shrunk_Combined ~ "Temperature-Primed", 
-                             CompareCases == "Shared Response" & 
-                               lfc_shrunk_Temperature < lfc_shrunk_Combined ~ "Combined-Primed"))
+                             CompareCases == "Different Response" & 
+                               abs(lfc_shrunk_Temperature) > abs(lfc_shrunk_Combined) ~ "Temperature-Primed", 
+                             CompareCases == "Different Response" & 
+                               abs(lfc_shrunk_Temperature) < abs(lfc_shrunk_Combined) ~ "Combined-Primed"))
 
 ##Check frequency of each Comparison case
 table(DES_PP_wide$SumCases)
