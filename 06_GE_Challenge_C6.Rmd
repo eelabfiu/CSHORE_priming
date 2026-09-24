@@ -308,9 +308,10 @@ DES_C6_wide<- DES_C6_Heated_res %>% pivot_wider(
 
 ```
 
+
 ```{r}
 ##Colors by Comparison Case
-Cross_C6_Compare.cols<-c( "NotDE"= "grey80", "Shared Response"  = "#FABA39FF", "Unique to Naive" = "#28BBECFF", "Unique to Temperature"   = "#BA1E02FF",  "Unique to Combined" = "#D95F02",  "Unique to Nutrients" = "#31F299FF",  "Different Response" = "#7570B3")
+Cross_C6_Compare.cols<-c( "NotDE"= "grey50", "Common DEG"  = "grey20",  "Combined-Primed" = "#FABA39FF", "Temperature-Primed"   = "#BA1E02FF", "Nutrient-Primed" = "#31F299FF", "Naive" = "#28BBECFF")
 
 ```
 
@@ -354,15 +355,42 @@ DES_C6_wide <- DES_C6_wide %>%
 ```
 
 
+#### Clarify Response Comparison
+Calrifying comparison categories as: 
+
+Common: SigDE in either treatment, or SigDE in one treatment but response is not significantly different between treatments
+
+Temperature-Primed: SigDE in Temperature plus different response, or Shared SigDE and different response with greater change in temperature treatment  
+
+Naive: SigDE in Naive plus different response, or Shared SigDE and different response with greater change in naive treatment  
+
+```{r}
+##Clarify Compare Column
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(SumCases_Temp = case_when(CompareCases_Temp == "NotDE" ~ "NotDE",
+                             CompareCases_Temp == "Shared Response" ~ "Common DEG", 
+                             CompareCases_Temp == "Unique to Temperature" ~ "Temperature-Primed", 
+                             CompareCases_Temp == "Unique to Naive" ~ "Naive",
+                             CompareCases_Temp == "Different Response" & 
+                               abs(lfc_shrunk_Temperature) > abs(lfc_shrunk_Naive) ~ "Temperature-Primed", 
+                             CompareCases_Temp == "Different Response" & 
+                               abs(lfc_shrunk_Temperature) < abs(lfc_shrunk_Naive) ~ "Naive"))
+
+##Check frequency of each Comparison case
+table(DES_C6_wide$SumCases_Temp)
+
+```
+
+
 #### Plot Comparison
 ```{r}
-DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naive, color = CompareCases_Temp))+
+DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naive, color = SumCases_Temp))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Temp == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Temp == "Shared Response"), alpha = 0.6, size = 2) +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Temp != "NotDE" & CompareCases_Temp != "Shared Response"), alpha = 0.8, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Temp == "NotDE"), alpha = 0.3, size = 1, pch=1) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Temp == "Common DEG"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Temp != "NotDE" & SumCases_Temp != "Common DEG"), alpha = 1, size = 3) +
   theme_bw() +
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
@@ -378,7 +406,7 @@ DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naiv
        color = NULL)+
   xlim(-11, 11)+
   ylim(-11, 11)+
-  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 3)))+
   annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
   annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz, hjust=1);DEG_Cross_C6_T.plot
 ```
@@ -440,15 +468,42 @@ DES_C6_wide <- DES_C6_wide %>%
 ```
 
 
+#### Clarify Response Comparison
+Calrifying comparison categories as: 
+
+Common: SigDE in either treatment, or SigDE in one treatment but response is not significantly different between treatments
+
+Combined-Primed: SigDE in Combined plus different response, or Shared SigDE and different response with greater change in combined treatment  
+
+Naive: SigDE in Naive plus different response, or Shared SigDE and different response with greater change in naive treatment  
+
+```{r}
+##Clarify Compare Column
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(SumCases_Comb = case_when(CompareCases_Comb == "NotDE" ~ "NotDE",
+                             CompareCases_Comb == "Shared Response" ~ "Common DEG", 
+                             CompareCases_Comb == "Unique to Combined" ~ "Combined-Primed", 
+                             CompareCases_Comb == "Unique to Naive" ~ "Naive",
+                             CompareCases_Comb == "Different Response" & 
+                               abs(lfc_shrunk_Combined) > abs(lfc_shrunk_Naive) ~ "Combined-Primed", 
+                             CompareCases_Comb == "Different Response" & 
+                               abs(lfc_shrunk_Combined) < abs(lfc_shrunk_Naive) ~ "Naive"))
+
+##Check frequency of each Comparison case
+table(DES_C6_wide$SumCases_Comb)
+
+```
+
+
 #### Plot Comparison
 ```{r}
-DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, color = CompareCases_Comb))+
+DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, color = SumCases_Comb))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Comb == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Comb == "Shared Response"), alpha = 0.6, size = 2) +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Comb != "NotDE" & CompareCases_Comb != "Shared Response"), alpha = 0.8, size = 2) +
+   geom_point(data = DES_C6_wide %>% filter(SumCases_Comb == "NotDE"), alpha = 0.3, size = 1, pch=1) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Comb == "Common DEG"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Comb != "NotDE" & SumCases_Comb != "Common DEG"), alpha = 1, size = 3) +
   theme_bw() +
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
@@ -464,7 +519,7 @@ DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, 
        color = NULL)+
   xlim(-11, 11)+
   ylim(-11, 11)+
-  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 3)))+
   annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
   annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz, hjust=1);DEG_Cross_C6_C.plot
 ```
@@ -525,16 +580,42 @@ DES_C6_wide <- DES_C6_wide %>%
                         CompareDEG_Nutr == "Shared SigDE, Different Response" ~ "Different Response"))
 ```
 
+#### Clarify Response Comparison
+Calrifying comparison categories as: 
+
+Common: SigDE in either treatment, or SigDE in one treatment but response is not significantly different between treatments
+
+Nutrient-Primed: SigDE in Nutrient plus different response, or Shared SigDE and different response with greater change in nutrient treatment  
+
+Naive: SigDE in Naive plus different response, or Shared SigDE and different response with greater change in naive treatment  
+
+```{r}
+##Clarify Compare Column
+DES_C6_wide <- DES_C6_wide %>%
+  mutate(SumCases_Nutr = case_when(CompareCases_Nutr == "NotDE" ~ "NotDE",
+                             CompareCases_Nutr == "Shared Response" ~ "Common DEG", 
+                             CompareCases_Nutr == "Unique to Nutrients" ~ "Nutrient-Primed", 
+                             CompareCases_Nutr == "Unique to Naive" ~ "Naive",
+                             CompareCases_Nutr == "Different Response" & 
+                               abs(lfc_shrunk_Nutrients) > abs(lfc_shrunk_Naive) ~ "Nutrient-Primed", 
+                             CompareCases_Nutr == "Different Response" & 
+                               abs(lfc_shrunk_Nutrients) < abs(lfc_shrunk_Naive) ~ "Naive"))
+
+##Check frequency of each Comparison case
+table(DES_C6_wide$SumCases_Nutr)
+
+```
+
 
 #### Plot Comparison
 ```{r}
-DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive, color = CompareCases_Nutr))+
+DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive, color = SumCases_Nutr))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Nutr == "NotDE"), alpha = 0.3, size = 1) +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Nutr == "Shared Response"), alpha = 0.6, size = 2) +
-  geom_point(data = DES_C6_wide %>% filter(CompareCases_Nutr != "NotDE" & CompareCases_Nutr != "Shared Response"), alpha = 0.8, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Nutr == "NotDE"), alpha = 0.3, size = 1, pch=1) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Nutr == "Common DEG"), alpha = 0.6, size = 2) +
+  geom_point(data = DES_C6_wide %>% filter(SumCases_Nutr != "NotDE" & SumCases_Nutr != "Common DEG"), alpha = 1, size = 3) +
   theme_bw() +
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz), 
@@ -550,7 +631,7 @@ DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive,
        color = NULL)+
   xlim(-11, 11)+
   ylim(-11, 11)+
-  guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
+  guides(color=guide_legend(nrow=2, override.aes = list(size = 3)))+
   annotate(geom="text", x=1.5, y=11, label="Upregulated", fontface="italic", size=sig.sz, hjust=0)+
   annotate(geom="text", x=-1.5, y=-11, label="Downregulated", fontface="italic", size=sig.sz, hjust=1);DEG_Cross_C6_N.plot
 ```
@@ -1066,9 +1147,9 @@ GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Protein_Synthesis)]<-"Synt
 Defense<-c("defense response to other organism", "immune system process", "regulation of immune system process", "response to stimulus", "tumor necrosis factor-mediated signaling pathway") 
 GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Defense)]<-"Defense"
 
-##Signalling
-Signalling<-c("Rho protein signal transduction", "intracellular signal transduction", "protein phosphorylation", "calcium ion transmembrane transport", "monoatomic cation transmembrane transport", "transmembrane transport", "chloride transmembrane transport") 
-GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Signalling)]<-"Signalling"
+##Signaling
+Signaling<-c("Rho protein signal transduction", "intracellular signal transduction", "protein phosphorylation", "calcium ion transmembrane transport", "monoatomic cation transmembrane transport", "transmembrane transport", "chloride transmembrane transport") 
+GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Signaling)]<-"Signaling"
 
 ##Metabolism
 Metabolism<-c("fatty acid beta-oxidation", "carbohydrate metabolic process")
@@ -1081,9 +1162,9 @@ GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Organization)]<-"Organizat
 
 GO_Terms_C6$Group<-factor(GO_Terms_C6$Group, levels=c("Defense", "Proteolysis", "DNA Repair", 
                                                       "Synthesis", "Cell Cycle", "Metabolism", 
-                                                      "Signalling", "Organization"), ordered=TRUE)
+                                                      "Signaling", "Organization"), ordered=TRUE)
 
-GO_Terms_C6_Group_Sizes<-c(length(Defense), length(Protein_Degradation), length(DNA_Repair), length(Protein_Synthesis), length(Cell_Cycle), length(Metabolism), length(Signalling), length(Organization))
+GO_Terms_C6_Group_Sizes<-c(length(Defense), length(Protein_Degradation), length(DNA_Repair), length(Protein_Synthesis), length(Cell_Cycle), length(Metabolism), length(Signaling), length(Organization))
 
 GO_Terms_C6$GroupColumns<-ifelse(c(GO_Terms_C6$Group=="Defense" | GO_Terms_C6$Group=="Proteolysis" |
                                 GO_Terms_C6$Group=="DNA Repair" | GO_Terms_C6$Group=="Synthesis"), 1, 2)
@@ -1268,9 +1349,9 @@ GO_C6_Compare_Diff_Terms2.plot<-ggplot(data=GO_Terms_C6_Diff_Group2, aes(x=Treat
 
 # Figures
 
-### Figure 3
+### Figure 4
 
-#### Figure 3A-C
+#### Figure 4A-C
 ```{r}
 
 ##Create Panels
@@ -1282,11 +1363,11 @@ DEG_Cross_C6_fig<-plot_grid(DEG_Cross_C6_T.plot, DEG_Cross_C6_N.plot,
 
 
 ##Save File
-ggsave(filename="Figures/03_GeneExp/Fig3ABC_DEG_Challenge_C6.png", plot=DEG_Cross_C6_fig, dpi=300, width=22, height=7, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig4ABC_DEG_Challenge_C6.png", plot=DEG_Cross_C6_fig, dpi=300, width=22, height=7, units="in")
 ```
 
 
-#### Figure 3DE
+#### Figure 4DE
 ```{r}
 ##Prepare for Panel
 GO_C6_Compare_Diff_Terms1.plot<- GO_C6_Compare_Diff_Terms1.plot + theme(legend.position="none")
@@ -1299,11 +1380,11 @@ DEG_Enrich_Diff_C6_fig<-plot_grid(GO_C6_Compare_Diff_Terms1.plot, GO_C6_Compare_
                             label_size=panel.lab.sz, align="j")
 
 ##Save File
-ggsave(filename="Figures/03_GeneExp/Fig3DE_Diff_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_Diff_C6_fig, dpi=300, width=20, height=6, units="in", bg="white")
+ggsave(filename="Figures/03_GeneExp/Fig4DE_Diff_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_Diff_C6_fig, dpi=300, width=20, height=6, units="in", bg="white")
 ```
 
 
-### Figure S7
+### Figure S6
 ```{r}
 ##Prepare for Panel
 GO_C6_Compare_Terms1.plot<- GO_C6_Compare_Terms1.plot + theme(legend.position="none")
@@ -1316,7 +1397,7 @@ DEG_Enrich_C6_fig<-plot_grid(GO_C6_Compare_Terms1.plot, GO_C6_Compare_Terms2.plo
                             label_size=panel.lab.sz, align="j")
 
 ##Save File
-ggsave(filename="Figures/03_GeneExp/FigS7_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_C6_fig, dpi=300, width=19, height=10, units="in", bg="white")
+ggsave(filename="Figures/03_GeneExp/FigS6_GO_Enrich_Challenge_C6.png", plot=DEG_Enrich_C6_fig, dpi=300, width=19, height=10, units="in", bg="white")
 ```
 
 
