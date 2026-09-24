@@ -1,0 +1,13 @@
+"Timepoint","Module","Predictor","Response","Estimate","SE","DF","t","p"
+"C6","ME6","(Intercept)","Difference to Ambient",0.099,0.017,3.309,5.975,0.007
+"C6","ME6","Temperature","Difference to Ambient",-0.022,0.01,11.612,-2.169,0.052
+"C6","ME2","(Intercept)","Difference to Ambient",0.158,0.01,3.38,15.718,0
+"C6","ME2","Temperature","Difference to Ambient",-0.011,0.007,13.92,-1.53,0.148
+"C6","ME9","(Intercept)","Difference to Ambient",0.123,0.014,4.655,8.689,0
+"C6","ME9","Temperature","Difference to Ambient",-0.039,0.014,13.753,-2.91,0.012
+"C6","ME1","(Intercept)","Difference to Ambient",0.154,0.008,2.87,19.591,0
+"C6","ME1","Temperature","Difference to Ambient",-0.024,0.006,14,-3.761,0.002
+"C6","ME18","(Intercept)","Difference to Ambient",0.056,0.015,2.461,3.707,0.047
+"C6","ME18","Temperature","Difference to Ambient",0.02,0.01,14,2.086,0.056
+"C6","ME15","(Intercept)","Difference to Ambient",0.044,0.014,6.73,3.115,0.018
+"C6","ME15","Temperature","Difference to Ambient",-0.008,0.02,14,-0.39,0.702
