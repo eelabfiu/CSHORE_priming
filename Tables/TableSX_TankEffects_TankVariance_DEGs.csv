@@ -1,0 +1,6 @@
+"set","n","median_pct","mean_pct","pct_genes_tank_gt10"
+"C6: all genes",15584,12.79,22.91,54.8
+"C6: original Temp vs Naive DEGs",129,50.88,46.94,85.3
+"PP: all genes",15635,0,4.66,18.1
+"PP: original Comb vs Ambient DEGs",838,4.63,9.94,38.7
+"PP: original Temp vs Ambient DEGs",1400,6.77,11.35,41.8

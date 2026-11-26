@@ -1,0 +1,55 @@
+"GeneSet","Response","ID","Description","GeneRatio","BgRatio","pvalue","p.adjust","qvalue"
+"A. Original (DESeq2)","Shared Upregulated","GO:0003341","cilium movement","7/559","23/12045",5.71274460286862e-05,0.0207372629084131,0.020565880570327
+"A. Original (DESeq2)","Shared Upregulated","GO:0060294","cilium movement involved in cell motility","5/559","12/12045",0.000127600382739188,0.0211779900839738,0.021002965372536
+"A. Original (DESeq2)","Shared Upregulated","GO:0007266","Rho protein signal transduction","7/559","27/12045",0.000175992772433191,0.0211779900839738,0.021002965372536
+"A. Original (DESeq2)","Shared Upregulated","GO:0060271","cilium assembly","12/559","78/12045",0.000233366281917067,0.0211779900839738,0.021002965372536
+"A. Original (DESeq2)","Shared Downregulated","GO:0032970","regulation of actin filament-based process","9/699","20/12045",6.67798026458835e-07,0.000280475171112711,0.000245327906562246
+"A. Original (DESeq2)","Shared Downregulated","GO:0060415","muscle tissue morphogenesis","6/699","10/12045",6.4221028232094e-06,0.00134864159287397,0.00117963888700004
+"A. Original (DESeq2)","Shared Downregulated","GO:1903566","positive regulation of protein localization to cilium","6/699","12/12045",2.55499047467223e-05,0.00357698666454112,0.00312874272161617
+"A. Original (DESeq2)","Shared Downregulated","GO:0010638","positive regulation of organelle organization","6/699","14/12045",7.50979141734724e-05,0.00719637726999404,0.00629457560708752
+"A. Original (DESeq2)","Shared Downregulated","GO:0006749","glutathione metabolic process","7/699","20/12045",8.56711579761195e-05,0.00719637726999404,0.00629457560708752
+"A. Original (DESeq2)","Shared Downregulated","GO:0051240","positive regulation of multicellular organismal process","9/699","35/12045",0.000127791849927246,0.0089454294949072,0.00782444835519452
+"A. Original (DESeq2)","Shared Downregulated","GO:0051493","regulation of cytoskeleton organization","7/699","22/12045",0.000170192077384301,0.0102115246430581,0.00893188496347686
+"A. Original (DESeq2)","Shared Downregulated","GO:0060341","regulation of cellular localization","8/699","32/12045",0.000374189709485733,0.019644959748001,0.0171831853434896
+"A. Original (DESeq2)","Shared Downregulated","GO:0051234","establishment of localization","24/699","197/12045",0.00045389346124545,0.0203946635860292,0.0178389413321408
+"A. Original (DESeq2)","Shared Downregulated","GO:0032880","regulation of protein localization","9/699","42/12045",0.000560341687462118,0.0203946635860292,0.0178389413321408
+"A. Original (DESeq2)","Shared Downregulated","GO:0032386","regulation of intracellular transport","5/699","13/12045",0.000564799729973874,0.0203946635860292,0.0178389413321408
+"A. Original (DESeq2)","Shared Downregulated","GO:0010564","regulation of cell cycle process","8/699","34/12045",0.000582704673886547,0.0203946635860292,0.0178389413321408
+"A. Original (DESeq2)","Shared Downregulated","GO:0042127","regulation of cell population proliferation","10/699","54/12045",0.000950009854713917,0.0306926260753727,0.0268464323315917
+"A. Original (DESeq2)","Shared Downregulated","GO:0051098","regulation of binding","6/699","22/12045",0.00125114477429623,0.037534343228887,0.0328307914458185
+"A. Original (DESeq2)","Shared Downregulated","GO:0032501","multicellular organismal process","24/699","213/12045",0.00138055328647024,0.0386554920211667,0.0338114454019729
+"A. Original (DESeq2)","Shared Downregulated","GO:2000026","regulation of multicellular organismal development","9/699","48/12045",0.00154376311365263,0.0405237817333816,0.0354456135963664
+"A. Original (DESeq2)","Shared Downregulated","GO:0043393","regulation of protein binding","4/699","10/12045",0.00178162850819616,0.0415713318579103,0.0363618917754654
+"A. Original (DESeq2)","Shared Downregulated","GO:0043666","regulation of phosphoprotein phosphatase activity","4/699","10/12045",0.00178162850819616,0.0415713318579103,0.0363618917754654
+"A. Original (DESeq2)","Shared Downregulated","GO:0042981","regulation of apoptotic process","15/699","113/12045",0.00219927321778451,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0010941","regulation of cell death","5/699","17/12045",0.00223638936539355,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0032879","regulation of localization","14/699","103/12045",0.00243654303387831,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0034976","response to endoplasmic reticulum stress","4/699","11/12045",0.00267197724747257,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0048609","multicellular organismal reproductive process","4/699","11/12045",0.00267197724747257,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0051014","actin filament severing","4/699","11/12045",0.00267197724747257,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0051239","regulation of multicellular organismal process","15/699","116/12045",0.0028490165184474,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0031122","cytoplasmic microtubule organization","7/699","34/12045",0.0029222285139958,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0080134","regulation of response to stress","8/699","43/12045",0.00293405910296304,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0006418","tRNA aminoacylation for protein translation","5/699","18/12045",0.002950396485702,0.04425594728553,0.0387100892296992
+"A. Original (DESeq2)","Shared Downregulated","GO:0030198","extracellular matrix organization","8/699","44/12045",0.00340763552642359,0.0493519627964796,0.0431675063056927
+"B. Tank random effect (dream)","Shared Downregulated","GO:0034976","response to endoplasmic reticulum stress","4/295","11/12045",0.000101556410341683,0.0302638102818214,0.027259878565399
+"C. Tank-level pseudobulk","Shared Upregulated","GO:0006979","response to oxidative stress","6/329","34/13323",0.000162453747478308,0.044349873061578,0.041895966454932
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0032970","regulation of actin filament-based process","7/341","21/13323",5.77661014621173e-07,0.000125965376640723,0.000110350555021132
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0051493","regulation of cytoskeleton organization","7/341","22/13323",8.28719583162648e-07,0.000125965376640723,0.000110350555021132
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0060415","muscle tissue morphogenesis","5/341","10/13323",2.41884116596422e-06,0.000245109238151041,0.000214725198241736
+"C. Tank-level pseudobulk","Shared Downregulated","GO:1903566","positive regulation of protein localization to cilium","5/341","12/13323",7.28673472393175e-06,0.000553791839018813,0.000485143127672298
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0060341","regulation of cellular localization","7/341","32/13323",1.31179857496976e-05,0.000797573533581616,0.000698705346247053
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0010638","positive regulation of organelle organization","5/341","14/13323",1.76560664330923e-05,0.00089457403261001,0.000783681545188132
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0043393","regulation of protein binding","4/341","10/13323",7.8375122406475e-05,0.00340371960165263,0.00298179037125386
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0034976","response to endoplasmic reticulum stress","4/341","11/13323",0.000120680010448319,0.00458584039703613,0.00401737403202957
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0031122","cytoplasmic microtubule organization","6/341","34/13323",0.000197381789871976,0.00613882327866888,0.00537784726282281
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0032880","regulation of protein localization","7/341","48/13323",0.000201934976272003,0.00613882327866888,0.00537784726282281
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0051098","regulation of binding","5/341","23/13323",0.000245453302659653,0.00636014316961317,0.00557173207033287
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0032386","regulation of intracellular transport","4/341","13/13323",0.000251058283011046,0.00636014316961317,0.00557173207033287
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0032956","regulation of actin cytoskeleton organization","4/341","14/13323",0.000344419169642228,0.0080541098131721,0.00705571254408775
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0010564","regulation of cell cycle process","6/341","39/13323",0.000429989449501627,0.00933691376060677,0.00817949855067006
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0051130","positive regulation of cellular component organization","4/341","16/13323",0.000601335162047597,0.0121870592841646,0.0106763365612661
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0043666","regulation of phosphoprotein phosphatase activity","3/341","10/13323",0.00174466202921437,0.033148578555073,0.0290394403546865
+"C. Tank-level pseudobulk","Shared Downregulated","GO:0051240","positive regulation of multicellular organismal process","5/341","36/13323",0.00209441552943281,0.0374530777027985,0.032810348541579
+"D. Original and tank-robust","Shared Upregulated","GO:0007266","Rho protein signal transduction","5/243","27/12045",0.000180058583138203,0.0448345872014126,0.0422663831998098
+"D. Original and tank-robust","Shared Downregulated","GO:0034976","response to endoplasmic reticulum stress","4/276","11/12045",7.84034027411496e-05,0.023050600405898,0.0207975342008102

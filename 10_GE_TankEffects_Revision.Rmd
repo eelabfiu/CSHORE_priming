@@ -1,0 +1,420 @@
+---
+title: "Tank Effects on Differential Expression in the Priming and Challenge Phases"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "11/25/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+Each priming treatment was applied to two to four tanks, so priming tank is nested within treatment and cannot be included as a fixed blocking factor. Differential expression contrasts are re-tested here with tank as a random effect (variancePartition::dream) and with a tank-level pseudobulk analysis (counts summed per tank, tank as the unit of replication). For each contrast, the number of significant genes (BH adjusted p < 0.05) and the number of original DEGs retained are reported. Challenge-phase contrasts are tested at each time point (C1-C6) and at C6 with all five treatments.
+
+Genes are filtered as in the main analyses (>10 counts in at least 3 samples within each subset). Because dream uses limma-voom rather than DESeq2, each model with tank is paired with the same limma-voom model without tank.
+
+# Setup
+
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("edgeR")) BiocManager::install("edgeR")
+if (!require("variancePartition")) BiocManager::install("variancePartition")
+if (!require("BiocParallel")) BiocManager::install("BiocParallel")
+if (!require("tidyverse")) install.packages("tidyverse")
+
+##Load Packages
+library(DESeq2) #Required for Differential Expression Analysis
+library(edgeR) #Required for TMM normalization
+library(variancePartition) #Required for dream mixed models and variance partitioning
+library(BiocParallel) #Required for parallel model fitting
+library(tidyverse) #Required for data organization
+
+bp <- SnowParam(4, progressbar = FALSE)
+```
+
+
+# Load and Organize Data
+
+### DESeq Data and Results
+Note: DESeq Dataset and differential expression results were created in 05_GE_Priming.Rmd, 06_GE_Challenge_C6.Rmd, and 07_GE_Challenge_Timeseries.Rmd
+```{r}
+##DESeq Data Set
+load(file = "Outputs/DESeqDataSet.rda")
+
+##Differential Expression Results
+load(file = "Outputs/DE_Prime.RData")
+load(file = "Outputs/DE_C6.RData")
+load(file = "Outputs/DE_Chal_Timeseries.RData")
+
+##Sample Meta Data
+
+cd_all <- as.data.frame(colData(TAGdds))
+```
+
+### Tank by Treatment Layout
+```{r}
+lay <- function(tp, tank) {
+  cd <- cd_all[cd_all$Timepoint %in% tp, ]
+  as.data.frame.matrix(table(droplevels(factor(cd[[tank]])), droplevels(cd$Treatment)))
+}
+##Priming Tanks (each tank held a single treatment)
+lay("PP", "Tank_Pr")
+lay("RE", "Tank_Pr")
+
+##Recovery Tanks (tanks held multiple treatments)
+lay("RE", "Tank_Rc")
+
+##Challenge Tanks (heated tanks held multiple heated treatments; Ambient in separate tanks)
+lay("C6", "Tank_Ch")
+```
+
+### Functions
+```{r}
+##Gene Filter (as in main analyses)
+keep_genes <- function(counts) rowSums(counts > 10) >= 3
+
+##Fit limma-voom or dream model for a subset of samples and extract results for each contrast
+fit_dream <- function(samples, form, contrasts) {
+  cnt  <- counts(TAGdds)[, samples]
+  info <- droplevels(cd_all[samples, ])
+  cnt  <- cnt[keep_genes(cnt), ]
+  dge  <- calcNormFactors(DGEList(cnt))
+  vobj <- voomWithDreamWeights(dge, form, info, BPPARAM = bp)
+  L    <- makeContrastsDream(form, info, contrasts = contrasts)
+  fit  <- dream(vobj, form, info, L, BPPARAM = bp)
+  fit  <- eBayes(fit)
+  res  <- lapply(names(contrasts), function(k)
+            topTable(fit, coef = k, number = Inf, sort.by = "none") %>%
+              rownames_to_column("gene") %>% mutate(contrast = k))
+  list(res = bind_rows(res), vobj = vobj, info = info)
+}
+
+##Tank-level pseudobulk: sum raw counts within each tank and treatment, then DESeq2 ~ Treatment
+pseudobulk_deseq <- function(samples, tank, ref, tests) {
+  cd  <- droplevels(cd_all[samples, ])
+  grp <- paste(cd$Treatment, cd[[tank]], sep = "__")
+  pb  <- sapply(split(seq_along(grp), grp), function(i) rowSums(counts(TAGdds)[, samples[i], drop = FALSE]))
+  meta <- data.frame(unit = colnames(pb),
+                     Treatment = sub("__.*", "", colnames(pb)),
+                     Tank = sub(".*__", "", colnames(pb)),
+                     n_frag = as.vector(table(grp)[colnames(pb)]))
+  meta$Treatment <- relevel(factor(meta$Treatment), ref)
+  dds <- DESeqDataSetFromMatrix(pb, meta, ~ Treatment)
+  dds <- dds[rowSums(counts(dds) >= 10) >= 2, ]
+  dds <- DESeq(dds, quiet = TRUE)
+  res <- lapply(names(tests), function(k)
+           as.data.frame(results(dds, contrast = c("Treatment", tests[[k]]))) %>%
+             rownames_to_column("gene") %>% mutate(contrast = k))
+  list(res = bind_rows(res), units = meta)
+}
+
+##Count significant genes and overlap with original DEGs
+summ <- function(new, orig_genes, label, method) {
+  new %>% group_by(contrast) %>%
+    summarise(n_sig = sum(.data$padj < 0.05, na.rm = TRUE),
+              retained = sum(gene[which(.data$padj < 0.05)] %in% orig_genes[[unique(contrast)]]),
+              .groups = "drop") %>%
+    mutate(n_original = sapply(contrast, function(k) length(orig_genes[[k]])),
+           pct_original_retained = round(100 * retained / pmax(n_original, 1), 1),
+           analysis = label, method = method) %>%
+    dplyr::select(analysis, contrast, method, n_original, n_sig, retained, pct_original_retained)
+}
+sig_genes <- function(res, cmp) res$gene[which(res$comparison == cmp & res$padj < 0.05)]
+```
+
+# Priming Phase
+
+### Original DEGs
+From 05_GE_Priming.Rmd (~ Genotype + Timepoint * Treatment)
+```{r}
+orig_PP <- list(TvA = sig_genes(all_res, "PP: Temperature vs Ambient"),
+                NvA = sig_genes(all_res, "PP: Nutrients vs Ambient"),
+                CvA = sig_genes(all_res, "PP: Combined vs Ambient"),
+                TvC = sig_genes(all_res, "PP: Temperature - Combined"))
+orig_RE <- list(TvA = sig_genes(all_res, "RE: Temperature vs Ambient"),
+                NvA = sig_genes(all_res, "RE: Nutrients vs Ambient"),
+                CvA = sig_genes(all_res, "RE: Combined vs Ambient"),
+                TvC = sig_genes(all_res, "RE: Temperature - Combined"))
+sapply(orig_PP, length); sapply(orig_RE, length)
+```
+
+### Tank as Random Effect
+```{r}
+con_P <- c(TvA = "TreatmentTemperature", NvA = "TreatmentNutrients",
+           CvA = "TreatmentCombined",   TvC = "TreatmentTemperature - TreatmentCombined")
+
+s_PP <- rownames(cd_all)[cd_all$Timepoint == "PP"]
+cd_all$Treatment <- relevel(factor(cd_all$Treatment), "Ambient")
+
+PP_notank <- fit_dream(s_PP, ~ Genotype + Treatment, con_P)
+PP_tank   <- fit_dream(s_PP, ~ Genotype + Treatment + (1|Tank_Pr), con_P)
+
+s_RE <- rownames(cd_all)[cd_all$Timepoint == "RE"]
+RE_notank <- fit_dream(s_RE, ~ Genotype + Treatment, con_P)
+RE_tank   <- fit_dream(s_RE, ~ Genotype + Treatment + (1|Tank_Pr) + (1|Tank_Rc), con_P)
+
+rn <- function(x) x %>% dplyr::rename(padj = adj.P.Val)
+prime_tab <- bind_rows(
+  summ(rn(PP_notank$res), orig_PP, "Post-priming (PP)", "limma-voom, no tank"),
+  summ(rn(PP_tank$res),   orig_PP, "Post-priming (PP)", "dream, (1|Priming tank)"),
+  summ(rn(RE_notank$res), orig_RE, "Recovery (RE)", "limma-voom, no tank"),
+  summ(rn(RE_tank$res),   orig_RE, "Recovery (RE)", "dream, (1|Priming tank) + (1|Recovery tank)"))
+prime_tab
+```
+
+### Tank-level Pseudobulk
+```{r}
+PP_pb <- pseudobulk_deseq(s_PP, "Tank_Pr", "Ambient",
+          list(TvA = c("Temperature", "Ambient"), NvA = c("Nutrients", "Ambient"),
+               CvA = c("Combined", "Ambient"),   TvC = c("Temperature", "Combined")))
+PP_pb$units
+prime_tab <- bind_rows(prime_tab,
+  summ(PP_pb$res, orig_PP, "Post-priming (PP)", "pseudobulk by priming tank (DESeq2)"))
+```
+
+### Variance Explained by Tank
+```{r}
+vp_PP <- fitExtractVarPartModel(PP_tank$vobj, ~ (1|Genotype) + (1|Treatment) + (1|Tank_Pr),
+                                PP_tank$info, BPPARAM = bp)
+summary(as.data.frame(vp_PP))
+apply(as.data.frame(vp_PP), 2, median)
+```
+
+# Challenge Phase
+Time points C1-C6 for the Ambient, Naive, and Temperature-primed treatments, and C6 with all five treatments (as in 06_GE_Challenge_C6.Rmd).
+
+### Original DEGs
+```{r}
+tps <- paste0("C", 1:6)
+orig_ts <- lapply(tps, function(tp) list(
+  TvN = sig_genes(all_res_Chal, paste0(tp, ": Temperature - Naive")),
+  NvA = sig_genes(all_res_Chal, paste0(tp, ": Naive vs Ambient")),
+  TvA = sig_genes(all_res_Chal, paste0(tp, ": Temperature vs Ambient"))))
+names(orig_ts) <- tps
+orig_C6 <- list(TvN = sig_genes(all_res_C6, "Naive vs Temperature"),
+                NuvN = sig_genes(all_res_C6, "Naive vs Nutrients"),
+                CvN = sig_genes(all_res_C6, "Naive vs Combined"),
+                NvA = sig_genes(all_res_C6, "Naive vs Ambient"),
+                TvA = sig_genes(all_res_C6, "Temperature vs Ambient"))
+sapply(orig_ts, function(x) sapply(x, length)); sapply(orig_C6, length)
+```
+
+### Tank as Random Effect by Time Point
+```{r}
+con_C <- c(TvN = "TreatmentTemperature - TreatmentNaive",
+           NvA = "TreatmentNaive", TvA = "TreatmentTemperature")
+
+chal_tab <- list()
+for (tp in tps) {
+  s <- rownames(cd_all)[cd_all$Timepoint == tp & cd_all$Treatment %in% c("Ambient", "Naive", "Temperature")]
+  f0 <- fit_dream(s, ~ Genotype + Treatment, con_C)
+  f1 <- fit_dream(s, ~ Genotype + Treatment + (1|Tank_Ch), con_C)
+  chal_tab[[tp]] <- bind_rows(
+    summ(rn(f0$res), orig_ts[[tp]], tp, "limma-voom, no tank"),
+    summ(rn(f1$res), orig_ts[[tp]], tp, "dream, (1|Challenge tank)"))
+}
+chal_tab <- bind_rows(chal_tab)
+chal_tab
+```
+
+### Tank as Fixed Effect by Time Point
+Tank is crossed with treatment among heated corals, so it can be included as a fixed effect when only Naive and Temperature-primed samples are used.
+```{r}
+block_tab <- list()
+for (tp in tps) {
+  s <- rownames(cd_all)[cd_all$Timepoint == tp & cd_all$Treatment %in% c("Naive", "Temperature")]
+  dds <- TAGdds[, s]; colData(dds) <- droplevels(colData(dds))
+  dds$Treatment <- relevel(factor(dds$Treatment), "Naive")
+  dds <- dds[keep_genes(counts(dds)), ]
+  out <- list()
+  for (blk in c(FALSE, TRUE)) {
+    design(dds) <- if (blk) ~ Genotype + Tank_Ch + Treatment else ~ Genotype + Treatment
+    d <- DESeq(dds, quiet = TRUE)
+    r <- as.data.frame(results(d, contrast = c("Treatment", "Temperature", "Naive"))) %>%
+         rownames_to_column("gene") %>% mutate(contrast = "TvN")
+    out[[as.character(blk)]] <- summ(r, orig_ts[[tp]], tp,
+         if (blk) "DESeq2, Tank fixed block (heated only)" else "DESeq2, no tank (heated only)")
+  }
+  block_tab[[tp]] <- bind_rows(out)
+}
+block_tab <- bind_rows(block_tab)
+block_tab
+```
+
+### C6 with All Treatments
+```{r}
+s_C6 <- rownames(cd_all)[cd_all$Timepoint == "C6"]
+con_C6 <- c(TvN  = "TreatmentTemperature - TreatmentNaive",
+            NuvN = "TreatmentNutrients - TreatmentNaive",
+            CvN  = "TreatmentCombined - TreatmentNaive",
+            NvA  = "TreatmentNaive", TvA = "TreatmentTemperature")
+C6_notank <- fit_dream(s_C6, ~ Genotype + Treatment, con_C6)
+C6_tank   <- fit_dream(s_C6, ~ Genotype + Treatment + (1|Tank_Ch), con_C6)
+c6_tab <- bind_rows(
+  summ(rn(C6_notank$res), orig_C6, "C6 (all treatments)", "limma-voom, no tank"),
+  summ(rn(C6_tank$res),   orig_C6, "C6 (all treatments)", "dream, (1|Challenge tank)"))
+c6_tab
+```
+
+### Tank-level Pseudobulk by Time Point
+```{r}
+pb_tab <- list(); pb_units <- list()
+for (tp in tps) {
+  s <- rownames(cd_all)[cd_all$Timepoint == tp & cd_all$Treatment %in% c("Naive", "Temperature")]
+  pb <- pseudobulk_deseq(s, "Tank_Ch", "Naive", list(TvN = c("Temperature", "Naive")))
+  pb_units[[tp]] <- pb$units %>% mutate(Timepoint = tp)
+  pb_tab[[tp]] <- summ(pb$res, orig_ts[[tp]], tp, "pseudobulk by challenge tank (DESeq2)")
+}
+bind_rows(pb_units)
+pb_tab <- bind_rows(pb_tab)
+pb_tab
+```
+
+### Variance Explained by Tank at C6
+```{r}
+vp_C6 <- fitExtractVarPartModel(C6_tank$vobj, ~ (1|Genotype) + (1|Treatment) + (1|Tank_Ch),
+                                C6_tank$info, BPPARAM = bp)
+apply(as.data.frame(vp_C6), 2, median)
+```
+
+### Save Results
+```{r}
+lab <- c(TvA = "Temperature vs Ambient", NvA = "Nutrients vs Ambient (PP/RE) / Naive vs Ambient (challenge)",
+         CvA = "Combined vs Ambient", TvC = "Temperature vs Combined",
+         TvN = "Temperature-primed vs Naive", NuvN = "Nutrients-primed vs Naive", CvN = "Combined-primed vs Naive")
+all_tab <- bind_rows(prime_tab, chal_tab, block_tab, c6_tab, pb_tab) %>%
+  mutate(contrast_label = lab[contrast]) %>%
+  relocate(contrast_label, .after = contrast)
+all_tab
+
+write.csv(all_tab, "Tables/TableSX_TankEffects_DEG_Counts.csv", row.names = FALSE)
+write.csv(bind_rows(PP_pb$units %>% mutate(Timepoint = "PP"), bind_rows(pb_units)),
+          "Tables/TableSX_TankEffects_Pseudobulk_Units.csv", row.names = FALSE)
+vp_med <- rbind(PP = apply(as.data.frame(vp_PP), 2, median), C6 = apply(as.data.frame(vp_C6), 2, median))
+write.csv(round(100 * vp_med, 2), "Tables/TableSX_TankEffects_VariancePartition_Median.csv")
+save(prime_tab, chal_tab, block_tab, c6_tab, pb_tab, all_tab, vp_PP, vp_C6,
+     PP_tank, PP_notank, RE_tank, RE_notank, C6_tank, C6_notank,
+     file = "Outputs/TankEffects_Revision.RData")
+```
+
+
+# Full Model Comparisons
+Subset models use fewer samples than the main models. Here the main model structures are refit on the same samples with and without tank so that the only difference is the tank term.
+
+### Priming Model with Priming Tank
+Same structure as 05_GE_Priming.Rmd (PP and RE samples)
+```{r}
+s_PR <- rownames(cd_all)[cd_all$Timepoint %in% c("PP", "RE")]
+cd_all$Timepoint <- factor(cd_all$Timepoint)
+cd_all$Timepoint <- relevel(cd_all$Timepoint, "PP")
+con_J <- c(TvA = "TreatmentTemperature", NvA = "TreatmentNutrients", CvA = "TreatmentCombined",
+           TvC = "TreatmentTemperature - TreatmentCombined")
+J0 <- fit_dream(s_PR, ~ Genotype + Timepoint * Treatment, con_J)
+J1 <- fit_dream(s_PR, ~ Genotype + Timepoint * Treatment + (1|Tank_Pr), con_J)
+full_prime_tab <- bind_rows(
+  summ(rn(J0$res), orig_PP, "Post-priming (PP), PP+RE joint model", "limma-voom, no tank"),
+  summ(rn(J1$res), orig_PP, "Post-priming (PP), PP+RE joint model", "dream, (1|Priming tank)"))
+full_prime_tab
+```
+
+### Timeseries Model with Challenge Tank
+Same structure as 07_GE_Challenge_Timeseries.Rmd (C1-C6)
+```{r}
+s_TS <- rownames(cd_all)[cd_all$Phase == "Challenge" & cd_all$Treatment %in% c("Ambient", "Naive", "Temperature")]
+cd_all$Timepoint <- relevel(factor(as.character(cd_all$Timepoint)), "C1")
+con_TS <- c(TvN_C1 = "TreatmentTemperature - TreatmentNaive")
+for (tp in paste0("C", 2:6))
+  con_TS[paste0("TvN_", tp)] <- sprintf("(TreatmentTemperature + Timepoint%s:TreatmentTemperature) - (TreatmentNaive + Timepoint%s:TreatmentNaive)", tp, tp)
+for (tp in paste0("C", 1:6)) {
+  con_TS[paste0("NvA_", tp)] <- if (tp == "C1") "TreatmentNaive" else sprintf("TreatmentNaive + Timepoint%s:TreatmentNaive", tp)
+  con_TS[paste0("TvA_", tp)] <- if (tp == "C1") "TreatmentTemperature" else sprintf("TreatmentTemperature + Timepoint%s:TreatmentTemperature", tp)
+}
+T0 <- fit_dream(s_TS, ~ Genotype + Timepoint * Treatment, con_TS)
+T1 <- fit_dream(s_TS, ~ Genotype + Timepoint * Treatment + (1|Tank_Ch), con_TS)
+
+split_ts <- function(x, method) {
+  x <- rn(x) %>% separate(contrast, c("ct", "tp"), sep = "_")
+  bind_rows(lapply(paste0("C", 1:6), function(tp)
+    summ(x %>% filter(tp == !!tp) %>% mutate(contrast = ct), orig_ts[[tp]],
+         paste0(tp, ", C1-C6 full model"), method)))
+}
+full_chal_tab <- bind_rows(split_ts(T0$res, "limma-voom, no tank"),
+                           split_ts(T1$res, "dream, (1|Challenge tank)"))
+full_chal_tab %>% arrange(contrast, analysis)
+```
+
+### Heated Timeseries Model with Challenge Tank as Fixed Effect
+Naive and Temperature-primed samples only (C1-C6)
+```{r}
+s_H <- rownames(cd_all)[cd_all$Phase == "Challenge" & cd_all$Treatment %in% c("Naive", "Temperature")]
+ddsH <- TAGdds[, s_H]; colData(ddsH) <- droplevels(colData(ddsH))
+ddsH$Treatment <- relevel(factor(ddsH$Treatment), "Naive")
+ddsH$Timepoint <- relevel(factor(ddsH$Timepoint), "C1")
+ddsH$Tank_Ch   <- factor(ddsH$Tank_Ch)
+ddsH <- ddsH[keep_genes(counts(ddsH)), ]
+deseq_ts <- function(dds, form) {
+  design(dds) <- form; d <- DESeq(dds, quiet = TRUE)
+  bind_rows(lapply(paste0("C", 1:6), function(tp) {
+    ctr <- if (tp == "C1") list("Treatment_Temperature_vs_Naive") else
+             list(c("Treatment_Temperature_vs_Naive", paste0("Timepoint", tp, ".TreatmentTemperature")))
+    as.data.frame(results(d, contrast = ctr)) %>% rownames_to_column("gene") %>%
+      mutate(contrast = "TvN", tp = tp)
+  }))
+}
+H0 <- deseq_ts(ddsH, ~ Genotype + Timepoint * Treatment)
+H1 <- deseq_ts(ddsH, ~ Genotype + Tank_Ch + Timepoint * Treatment)
+full_block_tab <- bind_rows(lapply(paste0("C", 1:6), function(tp) bind_rows(
+  summ(H0 %>% filter(tp == !!tp), orig_ts[[tp]], paste0(tp, ", C1-C6 heated-only model"), "DESeq2, no tank"),
+  summ(H1 %>% filter(tp == !!tp), orig_ts[[tp]], paste0(tp, ", C1-C6 heated-only model"), "DESeq2, Tank fixed block"))))
+full_block_tab
+```
+
+### Tank Variance among Original DEGs
+```{r}
+vp_PPdf <- as.data.frame(vp_PP); vp_C6df <- as.data.frame(vp_C6)
+tank_var <- bind_rows(
+  tibble(set = "PP: all genes",                tank = vp_PPdf$Tank_Pr),
+  tibble(set = "PP: original Temp vs Ambient DEGs", tank = vp_PPdf[intersect(orig_PP$TvA, rownames(vp_PPdf)), "Tank_Pr"]),
+  tibble(set = "PP: original Comb vs Ambient DEGs", tank = vp_PPdf[intersect(orig_PP$CvA, rownames(vp_PPdf)), "Tank_Pr"]),
+  tibble(set = "C6: all genes",                tank = vp_C6df$Tank_Ch),
+  tibble(set = "C6: original Temp vs Naive DEGs", tank = vp_C6df[intersect(orig_C6$TvN, rownames(vp_C6df)), "Tank_Ch"])) %>%
+  group_by(set) %>% summarise(n = n(), median_pct = round(100 * median(tank), 2),
+                              mean_pct = round(100 * mean(tank), 2), pct_genes_tank_gt10 = round(100 * mean(tank > 0.1), 1))
+tank_var
+
+##Agreement of PP log2FC between original DESeq2 and tank-level pseudobulk for original DEGs
+agree <- function(orig_cmp, pb_ct) {
+  o <- all_res %>% filter(comparison == orig_cmp, padj < 0.05) %>% dplyr::select(gene, lfc_o = log2FoldChange)
+  p <- PP_pb$res %>% filter(contrast == pb_ct) %>% dplyr::select(gene, lfc_p = log2FoldChange)
+  j <- inner_join(o, p, by = "gene")
+  tibble(contrast = orig_cmp, n = nrow(j), r = round(cor(j$lfc_o, j$lfc_p), 3),
+         same_sign_pct = round(100 * mean(sign(j$lfc_o) == sign(j$lfc_p)), 1))
+}
+lfc_agree <- bind_rows(agree("PP: Temperature vs Ambient", "TvA"), agree("PP: Combined vs Ambient", "CvA"))
+lfc_agree
+```
+
+### Save Full Model Results
+```{r}
+all_tab2 <- bind_rows(all_tab, full_prime_tab, full_chal_tab, full_block_tab) %>%
+  mutate(contrast_label = lab[contrast])
+write.csv(all_tab2, "Tables/TableSX_TankEffects_DEG_Counts.csv", row.names = FALSE)
+write.csv(tank_var, "Tables/TableSX_TankEffects_TankVariance_DEGs.csv", row.names = FALSE)
+write.csv(lfc_agree, "Tables/TableSX_TankEffects_Pseudobulk_LFC_Agreement.csv", row.names = FALSE)
+save(full_prime_tab, full_chal_tab, full_block_tab, tank_var, lfc_agree, file = "Outputs/TankEffects_Revision_full.RData")
+```
+
+### Session Info
+```{r}
+sessionInfo()
+```

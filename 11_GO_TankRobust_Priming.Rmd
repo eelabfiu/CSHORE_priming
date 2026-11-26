@@ -1,0 +1,224 @@
+---
+title: "Functional Enrichment of Tank-Robust DEGs after Stress Priming"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "11/25/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+GO enrichment of the shared response to temperature and combined priming at post-priming (Figure 2E-F, Table S6) is repeated with gene sets that account for priming tank:
+
+A) Original DESeq2 model (~ Genotype + Timepoint * Treatment, 05_GE_Priming.Rmd), reproducing Table S6
+B) Same model fit with dream and priming tank as a random effect
+C) Tank-level pseudobulk (counts summed per priming tank, DESeq2 ~ Treatment)
+D) Original shared response genes that were also significant in B
+
+Shared response genes are significant in the Temperature or Combined vs Ambient contrast with no significant Temperature vs Combined difference (NA adjusted p values treated as non-significant). Direction follows the Temperature vs Ambient log2 fold change. Enrichment settings follow 05_GE_Priming.Rmd (clusterProfiler::enricher, Biological Process terms, BH, q < 0.05, tested genes as universe).
+
+# Setup
+
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("edgeR")) BiocManager::install("edgeR")
+if (!require("variancePartition")) BiocManager::install("variancePartition")
+if (!require("BiocParallel")) BiocManager::install("BiocParallel")
+if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
+if (!require("enrichplot")) BiocManager::install("enrichplot")
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+
+##Load Packages
+library(DESeq2) #Required for Differential Expression Analysis
+library(edgeR) #Required for TMM normalization
+library(variancePartition) #Required for dream mixed models
+library(BiocParallel) #Required for parallel model fitting
+library(clusterProfiler) #Required for GO term enrichment
+library(enrichplot) #Required for dotplots of GO terms
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+
+bp <- SnowParam(4, progressbar = FALSE)
+```
+
+
+# Load and Organize Data
+Note: DESeq Dataset, priming results, and GO annotation were created in 05_GE_Priming.Rmd
+```{r}
+##DESeq Data Set, Priming Results, and Annotation
+load("Outputs/DESeqDataSet.rda")
+load("Outputs/DE_Prime.RData")
+load("Outputs/Acer_GO_annot.rda")
+
+##Sample Meta Data
+cd_all <- as.data.frame(colData(TAGdds))
+cd_all$Treatment <- relevel(factor(cd_all$Treatment), "Ambient")
+keep_genes <- function(counts) rowSums(counts > 10) >= 3
+
+##GO Biological Process Terms
+T2G <- go.all[go.all$ontology == "BP", c("go_id", "gene")]
+T2N <- go.all[go.all$ontology == "BP", c("go_id", "term")]
+```
+
+### Functions
+```{r}
+##Classify shared response genes (padj_T: Temperature vs Ambient, padj_C: Combined vs Ambient, padj_D: Temperature vs Combined, lfc_T: direction)
+classify_shared <- function(x) {
+  x %>% mutate(pT = coalesce(padj_T, 1), pC = coalesce(padj_C, 1), pD = coalesce(padj_D, 1),
+               Shared = (pT < 0.05 | pC < 0.05) & pD >= 0.05,
+               Dir = ifelse(lfc_T > 0, "Up", "Down"))
+}
+##GO enrichment
+run_go <- function(genes, universe) {
+  enricher(gene = genes, universe = universe, pAdjustMethod = "BH", qvalueCutoff = 0.05,
+           TERM2GENE = T2G, TERM2NAME = T2N)
+}
+##Enrichment of shared upregulated and downregulated genes
+go_sets <- function(cl, label) {
+  up <- cl$gene[cl$Shared & cl$Dir == "Up"]; dn <- cl$gene[cl$Shared & cl$Dir == "Down"]
+  uni <- unique(cl$gene)
+  gu <- run_go(up, uni); gd <- run_go(dn, uni)
+  list(n = c(up = length(up), down = length(dn), universe = length(uni)),
+       up = gu, down = gd,
+       tab = bind_rows(data.frame(gu) %>% mutate(Response = "Shared Upregulated"),
+                       data.frame(gd) %>% mutate(Response = "Shared Downregulated")) %>%
+             mutate(GeneSet = label))
+}
+```
+
+# Gene Sets
+
+### A) Original DESeq2
+```{r}
+wideA <- all_res %>%
+  filter(comparison %in% c("PP: Temperature vs Ambient", "PP: Combined vs Ambient", "PP: Temperature - Combined")) %>%
+  dplyr::select(gene, comparison, padj, log2FoldChange) %>%
+  pivot_wider(names_from = comparison, values_from = c(padj, log2FoldChange)) %>%
+  transmute(gene, padj_T = `padj_PP: Temperature vs Ambient`, padj_C = `padj_PP: Combined vs Ambient`,
+            padj_D = `padj_PP: Temperature - Combined`, lfc_T = `log2FoldChange_PP: Temperature vs Ambient`)
+clA <- classify_shared(wideA)
+GA <- go_sets(clA, "A. Original (DESeq2)")
+GA$n
+```
+
+### B) Priming Tank as Random Effect
+```{r}
+s_PR <- rownames(cd_all)[cd_all$Timepoint %in% c("PP", "RE")]
+info <- droplevels(cd_all[s_PR, ]); info$Timepoint <- relevel(factor(info$Timepoint), "PP")
+cnt  <- counts(TAGdds)[, s_PR]; cnt <- cnt[keep_genes(cnt), ]
+form <- ~ Genotype + Timepoint * Treatment + (1|Tank_Pr)
+vobj <- voomWithDreamWeights(calcNormFactors(DGEList(cnt)), form, info, BPPARAM = bp)
+L    <- makeContrastsDream(form, info, contrasts = c(TvA = "TreatmentTemperature",
+                                                     CvA = "TreatmentCombined",
+                                                     TvC = "TreatmentTemperature - TreatmentCombined"))
+fitB <- eBayes(dream(vobj, form, info, L, BPPARAM = bp))
+tt <- function(k) topTable(fitB, coef = k, number = Inf, sort.by = "none") %>% rownames_to_column("gene")
+wideB <- tt("TvA") %>% transmute(gene, padj_T = adj.P.Val, lfc_T = logFC) %>%
+  left_join(tt("CvA") %>% transmute(gene, padj_C = adj.P.Val), by = "gene") %>%
+  left_join(tt("TvC") %>% transmute(gene, padj_D = adj.P.Val), by = "gene")
+clB <- classify_shared(wideB)
+GB <- go_sets(clB, "B. Tank random effect (dream)")
+GB$n
+```
+
+### C) Tank-level Pseudobulk
+```{r}
+s_PP <- rownames(cd_all)[cd_all$Timepoint == "PP"]
+cdp  <- droplevels(cd_all[s_PP, ])
+grp  <- paste(cdp$Treatment, cdp$Tank_Pr, sep = "__")
+pb   <- sapply(split(s_PP, grp), function(s) rowSums(counts(TAGdds)[, s, drop = FALSE]))
+meta <- data.frame(row.names = colnames(pb), Treatment = sub("__.*", "", colnames(pb)))
+meta$Treatment <- relevel(factor(meta$Treatment), "Ambient")
+ddsC <- DESeqDataSetFromMatrix(pb, meta, ~ Treatment)
+ddsC <- DESeq(ddsC[rowSums(counts(ddsC) >= 10) >= 2, ], quiet = TRUE)
+rc <- function(a, b) as.data.frame(results(ddsC, contrast = c("Treatment", a, b))) %>% rownames_to_column("gene")
+wideC <- rc("Temperature", "Ambient") %>% transmute(gene, padj_T = padj, lfc_T = log2FoldChange) %>%
+  left_join(rc("Combined", "Ambient") %>% transmute(gene, padj_C = padj), by = "gene") %>%
+  left_join(rc("Temperature", "Combined") %>% transmute(gene, padj_D = padj), by = "gene")
+clC <- classify_shared(wideC)
+GC <- go_sets(clC, "C. Tank-level pseudobulk")
+GC$n
+```
+
+### D) Original Shared Response Genes Significant with Tank
+```{r}
+robust <- clB$gene[clB$pT < 0.05 | clB$pC < 0.05]
+clD <- clA %>% mutate(Shared = Shared & gene %in% robust)
+GD <- go_sets(clD, "D. Original and tank-robust")
+GD$n
+```
+
+# Compare GO Terms
+Comparison with original terms in Table S6
+```{r}
+gene_counts <- rbind(A = GA$n, B = GB$n, C = GC$n, D = GD$n)
+gene_counts
+
+allGO <- bind_rows(GA$tab, GB$tab, GC$tab, GD$tab)
+orig_terms <- GA$tab %>% dplyr::select(Response, ID, Description, p.adjust_A = p.adjust, GeneRatio_A = GeneRatio)
+
+term_cmp <- orig_terms
+for (k in c("B", "C", "D")) {
+  g <- get(paste0("G", k))$tab %>% dplyr::select(Response, ID, p.adjust)
+  names(g)[3] <- paste0("p.adjust_", k)
+  term_cmp <- left_join(term_cmp, g, by = c("Response", "ID"))
+}
+term_cmp <- term_cmp %>%
+  mutate(across(starts_with("p.adjust"), ~ signif(., 3)),
+         retained_B = !is.na(p.adjust_B), retained_C = !is.na(p.adjust_C), retained_D = !is.na(p.adjust_D)) %>%
+  arrange(Response, p.adjust_A)
+term_cmp
+
+##Terms enriched with tank-robust gene sets but not in the original
+new_terms <- allGO %>% filter(GeneSet != "A. Original (DESeq2)") %>%
+  anti_join(orig_terms, by = c("Response", "ID")) %>%
+  dplyr::select(GeneSet, Response, ID, Description, GeneRatio, p.adjust)
+new_terms
+
+summary_tab <- term_cmp %>% group_by(Response) %>%
+  summarise(original_terms = n(), retained_B_dream = sum(retained_B),
+            retained_C_pseudobulk = sum(retained_C), retained_D_subset = sum(retained_D))
+summary_tab
+```
+
+# Figures
+
+### GO Terms of Tank-Robust Gene Sets
+```{r fig.width=14, fig.height=10}
+dp <- function(x, ttl) if (!is.null(x) && nrow(data.frame(x)) > 0)
+  dotplot(x, showCategory = 25, label_format = 50) + ggtitle(ttl) else ggplot() + ggtitle(paste(ttl, "(no enriched terms)"))
+figB <- plot_grid(dp(GB$up, "B. dream: shared upregulated"), dp(GB$down, "B. dream: shared downregulated"), ncol = 2)
+figD <- plot_grid(dp(GD$up, "D. original and tank-robust: up"), dp(GD$down, "D. original and tank-robust: down"), ncol = 2)
+figB; figD
+ggsave("Figures/03_GeneExp/FigSX_GO_Priming_TankRobust_dream.png", figB, dpi = 300, width = 16, height = 9, units = "in", bg = "white")
+ggsave("Figures/03_GeneExp/FigSX_GO_Priming_TankRobust_subset.png", figD, dpi = 300, width = 16, height = 9, units = "in", bg = "white")
+```
+
+# Tables
+
+### Save Results
+```{r}
+write.csv(term_cmp, "Tables/TableSX_GO_Priming_TankRobust_TermComparison.csv", row.names = FALSE)
+write.csv(allGO %>% dplyr::select(GeneSet, Response, ID, Description, GeneRatio, BgRatio, pvalue, p.adjust, qvalue),
+          "Tables/TableSX_GO_Priming_TankRobust_AllTerms.csv", row.names = FALSE)
+write.csv(as.data.frame(gene_counts) %>% rownames_to_column("GeneSet"),
+          "Tables/TableSX_GO_Priming_TankRobust_GeneCounts.csv", row.names = FALSE)
+save(clA, clB, clC, clD, GA, GB, GC, GD, term_cmp, new_terms, file = "Outputs/GO_Priming_TankRobust.RData")
+```
+
+### Session Info
+```{r}
+sessionInfo()
+```
