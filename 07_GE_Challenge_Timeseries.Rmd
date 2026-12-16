@@ -455,12 +455,12 @@ DES_Chal_wide <- DES_Chal_wide %>%
   left_join(padj_delta_tbl, by = c("gene","Timepoint")) %>%
   mutate(
     CompareDEG = case_when(
-      padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "Shared SigDE, Same Response",
-      padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta < 0.05  ~ "Shared SigDE, Different Response",
-      padj_Temperature < 0.05 & (is.na(padj_Naive) | padj_Naive > 0.05) & padj_delta < 0.05 ~ "SigDE in Temperature, Different Response",
-      (is.na(padj_Temperature) | padj_Temperature > 0.05) & padj_Naive < 0.05 & padj_delta < 0.05 ~ "SigDE in Naive, Different Response",
-      padj_Temperature < 0.05 & (is.na(padj_Naive) | padj_Naive > 0.05) & padj_delta >= 0.05 ~ "SigDE in Temperature, Same Response",
-      (is.na(padj_Temperature) | padj_Temperature > 0.05) & padj_Naive < 0.05 & padj_delta >= 0.05 ~ "SigDE in Naive, Same Response",
+      coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta, 1) >= 0.05 ~ "Shared SigDE, Same Response",
+      coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta, 1) < 0.05  ~ "Shared SigDE, Different Response",
+      coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta, 1) < 0.05 ~ "SigDE in Temperature, Different Response",
+      coalesce(padj_Temperature, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta, 1) < 0.05 ~ "SigDE in Naive, Different Response",
+      coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta, 1) >= 0.05 ~ "SigDE in Temperature, Same Response",
+      coalesce(padj_Temperature, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta, 1) >= 0.05 ~ "SigDE in Naive, Same Response",
       TRUE ~ "NotDE"
     ),
     CompareCases = case_when(
@@ -557,7 +557,7 @@ Overall
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)))])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)))])))
 
 ```
 
@@ -567,7 +567,7 @@ C1
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C1")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C1")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C1")])))
 
 ```
 
@@ -578,7 +578,7 @@ C2
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C2")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C2")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C2")])))
 
 ```
 
@@ -589,7 +589,7 @@ C3
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C3")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C3")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C3")])))
 
 ```
 
@@ -600,7 +600,7 @@ C4
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C4")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C4")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C4")])))
 
 ```
 
@@ -611,7 +611,7 @@ C5
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C5")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C5")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C5")])))
 
 ```
 
@@ -622,7 +622,7 @@ C6
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C6")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C6")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C6")])))
 
 ```
 
@@ -635,7 +635,7 @@ Overall
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)))])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)))])))
 
 ```
 
@@ -646,7 +646,7 @@ C1
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C1")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C1")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C1")])))
 
 ```
 
@@ -657,7 +657,7 @@ C2
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C2")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C2")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C2")])))
 
 ```
 
@@ -668,7 +668,7 @@ C3
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C3")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C3")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C3")])))
 
 ```
 
@@ -679,7 +679,7 @@ C4
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C4")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C4")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C4")])))
 
 ```
 
@@ -690,7 +690,7 @@ C5
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C5")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C5")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C5")])))
 
 ```
 
@@ -701,7 +701,7 @@ C6
 length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C6")])))
 
 #Stronger
-length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & DES_Chal_wide$Timepoint=="C6")])))
+length(unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & DES_Chal_wide$Timepoint=="C6")])))
 
 ```
 
@@ -772,24 +772,24 @@ Genes_Chal_TvA.dn_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Temperature < 
                                           DES_Chal_wide$Timepoint=="C6")]
 
 ##Unique to or Stronger in Temperature-Primed
-Genes_Chal_Temp<-unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)))]))
+Genes_Chal_Temp<-unique(c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)))]))
 
-Genes_Chal_Temp_C1<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C1")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Temp_C1<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C1")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C1")])
 
-Genes_Chal_Temp_C2<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C2")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Temp_C2<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C2")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C2")])
 
-Genes_Chal_Temp_C3<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C3")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Temp_C3<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C3")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C3")])
 
-Genes_Chal_Temp_C4<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C4")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Temp_C4<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C4")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C4")])
 
-Genes_Chal_Temp_C5<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C5")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Temp_C5<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C5")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C5")])
 
-Genes_Chal_Temp_C6<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C6")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) < abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Temp_C6<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Temperature, Different Response" & DES_Chal_wide$Timepoint=="C6")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) < abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C6")])
 
 ```
@@ -849,24 +849,24 @@ Genes_Chal_VvA.dn_C6<-DES_Chal_wide$gene[which(DES_Chal_wide$padj_Naive < 0.05 &
                                           DES_Chal_wide$Timepoint=="C6")]
 
 ##Unique to or Stronger in Naive
-Genes_Chal_Naive<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)))])
+Genes_Chal_Naive<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)))])
 
-Genes_Chal_Naive_C1<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C1")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Naive_C1<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C1")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C1")])
 
-Genes_Chal_Naive_C2<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C2")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Naive_C2<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C2")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C2")])
 
-Genes_Chal_Naive_C3<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C3")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Naive_C3<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C3")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C3")])
 
-Genes_Chal_Naive_C4<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C4")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Naive_C4<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C4")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C4")])
 
-Genes_Chal_Naive_C5<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C5")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Naive_C5<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C5")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C5")])
 
-Genes_Chal_Naive_C6<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C6")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$L2FC_Naive) > abs(DES_Chal_wide$L2FC_Temperature)) & 
+Genes_Chal_Naive_C6<-c(DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="SigDE in Naive, Different Response" & DES_Chal_wide$Timepoint=="C6")], DES_Chal_wide$gene[which(DES_Chal_wide$CompareDEG=="Shared SigDE, Different Response" & (abs(DES_Chal_wide$lfc_shrunk_Naive) > abs(DES_Chal_wide$lfc_shrunk_Temperature)) & 
                                           DES_Chal_wide$Timepoint=="C6")])
 ```
 
@@ -1568,11 +1568,13 @@ unique(GO_Terms_Chal$Description)
 #### Set Process Categories
 ```{r}
 
-GO_Terms_Chal$Group<-"Proteolysis"
+##Assign each GO term to a process group
+GO_Terms_Chal$Group<-NA_character_
 
 ##Protein Degradation
 Protein_Degradation2<-c("proteasome-mediated ubiquitin-dependent protein catabolic process", "proteolysis involved in protein catabolic process", "ubiquitin-dependent protein catabolic process", "proteasomal protein catabolic process", "ubiquitin-dependent ERAD pathway", "protein ubiquitination", "proteolysis", "endoplasmic reticulum unfolded protein response", "response to endoplasmic reticulum stress", "positive regulation of proteasomal ubiquitin-dependent protein catabolic process", "regulation of proteolysis") 
 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in% Protein_Degradation2)]<-"Proteolysis"
 ##DNA Repair
 DNA_Repair2<-c("DNA repair", "double-strand break repair via break-induced replication", "double-strand break repair", "double-strand break repair via homologous recombination", "protein K63-linked ubiquitination", "telomere maintenance", "mismatch repair", "base-excision repair"  ) 
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  DNA_Repair2)]<-"DNA Repair"
@@ -1601,6 +1603,9 @@ GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Metabolism2)]<-"Metabo
 Organization2<-c("cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", "membrane organization", "cell migration", "vacuolar transport", "spindle assembly", "anatomical structure morphogenesis",  "microtubule cytoskeleton organization", "microtubule-based process", "establishment or maintenance of cell polarity")
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Organization2)]<-"Organization"
 
+
+##Check for GO terms without a process group
+if(any(is.na(GO_Terms_Chal$Group))) warning("GO terms without a process group: ", paste(unique(GO_Terms_Chal$Description[is.na(GO_Terms_Chal$Group)]), collapse="; "))
 
 GO_Terms_Chal$Group<-factor(GO_Terms_Chal$Group, levels=c("Defense", "Proteolysis", "DNA Repair", 
                                                       "Synthesis", "Cell Cycle", "Metabolism", 
@@ -1645,7 +1650,27 @@ GO_Chal_Compare.plot<-ggplot(data=GO_Terms_Chal, aes(x=Treatment, y=Description)
 
 ### Figure 5 
 ```{r}
-ggsave(filename="Figures/03_GeneExp/Fig5_DEG_Challenge_Prime_Naive.plot.png", plot=DEG_Cross_Chal.plot, dpi=300, width=12, height=8, units="in")
+##Acute heating temperature at each timepoint
+Chal_Temp_labs<-c(C1="C1 (29 \u00B0C)", C2="C2 (31 \u00B0C)", C3="C3 (32 \u00B0C)",
+                  C4="C4 (33 \u00B0C)", C5="C5 (29 \u00B0C)", C6="C6 (26 \u00B0C)")
+
+##Number of treatment-specific (unique or stronger) response genes at each timepoint
+Chal_Resp_n<-DES_Chal_wide %>%
+  dplyr::group_by(Timepoint) %>%
+  dplyr::summarise(Naive=sum(SumCases=="Naive", na.rm=TRUE), Primed=sum(SumCases=="Temperature-Primed", na.rm=TRUE)) %>%
+  mutate(Naive_lab=paste0("Naive\nv. Temperature-\nPrimed Response:\n", Naive, ifelse(Naive==1, " DEG", " DEGs")),
+         Primed_lab=paste0("Temperature-Primed\nv. Naive Response:\n", Primed, ifelse(Primed==1, " DEG", " DEGs")))
+
+##Add text boxes and temperature labels to panels
+DEG_Cross_Chal_fig<-DEG_Cross_Chal.plot+
+  geom_label(data=Chal_Resp_n, aes(x=-25, y=25, label=Naive_lab), inherit.aes=FALSE, hjust=0, vjust=1,
+             size=sig.sz-1.5, label.r=unit(0, "lines"), label.padding=unit(0.5, "lines"), lineheight=1)+
+  geom_label(data=Chal_Resp_n, aes(x=25, y=-25, label=Primed_lab), inherit.aes=FALSE, hjust=1, vjust=0,
+             size=sig.sz-1.5, label.r=unit(0, "lines"), label.padding=unit(0.5, "lines"), lineheight=1)+
+  facet_wrap(~Timepoint, nrow=2, labeller=labeller(Timepoint=Chal_Temp_labs))
+
+##Save File
+ggsave(filename="Figures/03_GeneExp/Fig5_DEG_Challenge_Prime_Naive.plot.png", plot=DEG_Cross_Chal_fig, dpi=300, width=12, height=8, units="in")
 ```
 
 
@@ -1673,7 +1698,10 @@ GO_Enrich_Chal<-GO_Enrich_Chal %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term 
 GO_Enrich_Chal<-GO_Enrich_Chal[,c("Timepoint", "Treatment", "Regulation" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
 
 ##Decimals
-GO_Enrich_Chal<-GO_Enrich_Chal %>% mutate(across(where(is.numeric), ~round(.,3)))
+##Significant figures for p values
+##p Adj. is the Benjamini-Hochberg adjusted p value and q is the Storey q value from clusterProfiler
+GO_Enrich_Chal<-GO_Enrich_Chal %>% mutate(across(c("p", "p Adj.", "q"), ~signif(., 3))) %>%
+  dplyr::rename("p (raw)" = p, "p Adj. (BH)" = "p Adj.", "q (Storey)" = q)
   
 ##Save
 write.csv(GO_Enrich_Chal, "Tables/TableS9_GO_Enrichment_Challenge_Timeseries.csv", row.names=FALSE)

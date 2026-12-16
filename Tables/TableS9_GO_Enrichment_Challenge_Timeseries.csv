@@ -1,188 +1,188 @@
-"Timepoint","Treatment","Regulation","ID","Description","Gene Ratio","Term Ratio","p","p Adj.","q"
-"C1","Temperature","Induced","GO:0061024","membrane organization","2/19","26/13081",0.001,0.029,0.019
-"C1","Temperature","Repressed","GO:0006355","regulation of DNA-templated transcription","10/87","386/13081",0,0.026,0.022
-"C2","Temperature","Induced","GO:0006457","protein folding","12/319","78/13081",0,0,0
-"C2","Temperature","Induced","GO:0016567","protein ubiquitination","13/319","131/13081",0,0.003,0.003
-"C2","Temperature","Induced","GO:0034976","response to endoplasmic reticulum stress","4/319","11/13081",0,0.01,0.01
-"C2","Temperature","Induced","GO:0042981","regulation of apoptotic process","10/319","116/13081",0.001,0.042,0.039
-"C3","Temperature","Induced","GO:0006457","protein folding","18/723","78/13081",0,0,0
-"C3","Temperature","Induced","GO:0007266","Rho protein signal transduction","9/723","28/13081",0,0.002,0.002
-"C3","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","46/723","430/13081",0,0.002,0.002
-"C3","Temperature","Induced","GO:0016567","protein ubiquitination","19/723","131/13081",0,0.011,0.011
-"C3","Temperature","Induced","GO:0016477","cell migration","10/723","45/13081",0,0.012,0.011
-"C3","Temperature","Induced","GO:0034976","response to endoplasmic reticulum stress","5/723","11/13081",0,0.013,0.012
-"C3","Temperature","Induced","GO:0042981","regulation of apoptotic process","17/723","116/13081",0,0.013,0.012
-"C3","Temperature","Induced","GO:0032970","regulation of actin filament-based process","6/723","20/13081",0.001,0.03,0.029
-"C4","Temperature","Induced","GO:0006355","regulation of DNA-templated transcription","102/1963","386/13081",0,0,0
-"C4","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","104/1963","430/13081",0,0,0
-"C4","Temperature","Induced","GO:0007266","Rho protein signal transduction","16/1963","28/13081",0,0,0
-"C4","Temperature","Induced","GO:0016567","protein ubiquitination","40/1963","131/13081",0,0.001,0.001
-"C4","Temperature","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","30/1963","92/13081",0,0.002,0.002
-"C4","Temperature","Induced","GO:0006468","protein phosphorylation","90/1963","407/13081",0,0.006,0.006
-"C4","Temperature","Induced","GO:0035556","intracellular signal transduction","40/1963","150/13081",0,0.011,0.011
-"C4","Temperature","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","27/1963","92/13081",0,0.022,0.021
-"C4","Temperature","Induced","GO:0007034","vacuolar transport","8/1963","15/13081",0.001,0.034,0.032
-"C4","Temperature","Induced","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","10/1963","22/13081",0.001,0.034,0.032
-"C4","Temperature","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","19/1963","59/13081",0.001,0.034,0.032
-"C4","Temperature","Repressed","GO:0006412","translation","72/3913","132/13081",0,0,0
-"C4","Temperature","Repressed","GO:0006260","DNA replication","34/3913","50/13081",0,0,0
-"C4","Temperature","Repressed","GO:0051225","spindle assembly","13/3913","14/13081",0,0,0
-"C4","Temperature","Repressed","GO:0006281","DNA repair","56/3913","113/13081",0,0.001,0.001
-"C4","Temperature","Repressed","GO:0000727","double-strand break repair via break-induced replication","11/3913","12/13081",0,0.002,0.002
-"C4","Temperature","Repressed","GO:0000712","resolution of meiotic recombination intermediates","10/3913","11/13081",0,0.005,0.004
-"C4","Temperature","Repressed","GO:0007099","centriole replication","9/3913","10/13081",0,0.012,0.011
-"C4","Temperature","Repressed","GO:0006635","fatty acid beta-oxidation","15/3913","22/13081",0,0.017,0.017
-"C4","Temperature","Repressed","GO:0000278","mitotic cell cycle","24/3913","43/13081",0,0.023,0.022
-"C4","Temperature","Repressed","GO:0006302","double-strand break repair","19/3913","32/13081",0.001,0.03,0.029
-"C5","Temperature","Induced","GO:0007266","Rho protein signal transduction","15/1782","28/13081",0,0,0
-"C5","Temperature","Induced","GO:0016567","protein ubiquitination","35/1782","131/13081",0,0.008,0.008
-"C5","Temperature","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","20/1782","59/13081",0,0.008,0.008
-"C5","Temperature","Induced","GO:0006355","regulation of DNA-templated transcription","80/1782","386/13081",0,0.008,0.008
-"C5","Temperature","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","26/1782","92/13081",0,0.015,0.015
-"C5","Temperature","Induced","GO:0034976","response to endoplasmic reticulum stress","7/1782","11/13081",0,0.015,0.015
-"C5","Temperature","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","13/1782","33/13081",0,0.016,0.016
-"C5","Temperature","Induced","GO:0006886","intracellular protein transport","33/1782","135/13081",0,0.032,0.031
-"C5","Temperature","Induced","GO:0006457","protein folding","22/1782","78/13081",0.001,0.032,0.031
-"C5","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","82/1782","430/13081",0.001,0.045,0.044
-"C5","Temperature","Repressed","GO:0006260","DNA replication","33/3779","50/13081",0,0,0
-"C5","Temperature","Repressed","GO:0006281","DNA repair","57/3779","113/13081",0,0,0
-"C5","Temperature","Repressed","GO:0006270","DNA replication initiation","13/3779","17/13081",0,0.013,0.013
-"C5","Temperature","Repressed","GO:0007099","centriole replication","9/3779","10/13081",0,0.015,0.015
-"C5","Temperature","Repressed","GO:0000727","double-strand break repair via break-induced replication","10/3779","12/13081",0,0.015,0.015
-"C5","Temperature","Repressed","GO:0006635","fatty acid beta-oxidation","15/3779","22/13081",0,0.015,0.015
-"C5","Temperature","Repressed","GO:0055085","transmembrane transport","164/3779","451/13081",0,0.025,0.024
-"C5","Temperature","Repressed","GO:0000723","telomere maintenance","14/3779","21/13081",0,0.027,0.026
-"C5","Temperature","Repressed","GO:0009653","anatomical structure morphogenesis","43/3779","95/13081",0,0.033,0.032
-"C5","Temperature","Repressed","GO:0006508","proteolysis","119/3779","319/13081",0.001,0.038,0.037
-"C6","Temperature","Induced","GO:0007266","Rho protein signal transduction","15/1436","28/13081",0,0,0
-"C6","Temperature","Induced","GO:0006355","regulation of DNA-templated transcription","72/1436","386/13081",0,0.001,0.001
-"C6","Temperature","Induced","GO:0035556","intracellular signal transduction","34/1436","150/13081",0,0.004,0.004
-"C6","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","75/1436","430/13081",0,0.004,0.004
-"C6","Temperature","Induced","GO:0006413","translational initiation","10/1436","24/13081",0,0.012,0.011
-"C6","Temperature","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","11/1436","33/13081",0.001,0.045,0.044
-"C6","Temperature","Repressed","GO:0006260","DNA replication","29/2600","50/13081",0,0,0
-"C6","Temperature","Repressed","GO:0006412","translation","54/2600","132/13081",0,0,0
-"C6","Temperature","Repressed","GO:0006281","DNA repair","43/2600","113/13081",0,0.001,0.001
-"C6","Temperature","Repressed","GO:0006508","proteolysis","93/2600","319/13081",0,0.005,0.005
-"C6","Temperature","Repressed","GO:0055085","transmembrane transport","124/2600","451/13081",0,0.005,0.005
-"C6","Temperature","Repressed","GO:0098655","monoatomic cation transmembrane transport","10/2600","15/13081",0,0.009,0.008
-"C6","Temperature","Repressed","GO:0032508","DNA duplex unwinding","17/2600","35/13081",0,0.009,0.008
-"C6","Temperature","Repressed","GO:0006302","double-strand break repair","16/2600","32/13081",0,0.009,0.008
-"C6","Temperature","Repressed","GO:0032970","regulation of actin filament-based process","11/2600","20/13081",0.001,0.032,0.029
-"C6","Temperature","Repressed","GO:0000727","double-strand break repair via break-induced replication","8/2600","12/13081",0.001,0.032,0.029
-"C6","Temperature","Repressed","GO:0060415","muscle tissue morphogenesis","7/2600","10/13081",0.001,0.043,0.039
-"C1","Naive","Repressed","GO:0006355","regulation of DNA-templated transcription","17/206","386/13081",0,0.016,0.015
-"C1","Naive","Repressed","GO:0006357","regulation of transcription by RNA polymerase II","18/206","430/13081",0,0.016,0.015
-"C1","Naive","Repressed","GO:0035556","intracellular signal transduction","9/206","150/13081",0.001,0.041,0.038
-"C2","Naive","Induced","GO:0006457","protein folding","12/329","78/13081",0,0,0
-"C2","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","26/329","430/13081",0,0.005,0.005
-"C2","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","4/329","11/13081",0,0.011,0.011
-"C2","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","6/329","33/13081",0,0.011,0.011
-"C2","Naive","Induced","GO:0016567","protein ubiquitination","11/329","131/13081",0,0.028,0.026
-"C2","Naive","Induced","GO:0000226","microtubule cytoskeleton organization","7/329","59/13081",0.001,0.033,0.03
-"C2","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","21/329","386/13081",0.001,0.033,0.03
-"C2","Naive","Induced","GO:0007017","microtubule-based process","6/329","45/13081",0.001,0.033,0.03
-"C3","Naive","Induced","GO:0007266","Rho protein signal transduction","12/912","28/13081",0,0,0
-"C3","Naive","Induced","GO:0016567","protein ubiquitination","24/912","131/13081",0,0.002,0.002
-"C3","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","50/912","386/13081",0,0.002,0.002
-"C3","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","54/912","430/13081",0,0.002,0.002
-"C3","Naive","Induced","GO:0016477","cell migration","12/912","45/13081",0,0.004,0.004
-"C3","Naive","Induced","GO:0006457","protein folding","15/912","78/13081",0,0.019,0.018
-"C3","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","9/912","33/13081",0,0.019,0.018
-"C3","Naive","Induced","GO:0007163","establishment or maintenance of cell polarity","6/912","15/13081",0,0.019,0.018
-"C3","Naive","Induced","GO:0033209","tumor necrosis factor-mediated signaling pathway","10/912","41/13081",0,0.02,0.019
-"C3","Naive","Induced","GO:0070534","protein K63-linked ubiquitination","10/912","42/13081",0,0.022,0.021
-"C3","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","5/912","11/13081",0.001,0.022,0.021
-"C3","Naive","Induced","GO:0030162","regulation of proteolysis","5/912","12/13081",0.001,0.033,0.031
-"C3","Naive","Induced","GO:0042981","regulation of apoptotic process","18/912","116/13081",0.001,0.038,0.036
-"C4","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","102/2051","386/13081",0,0,0
-"C4","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","104/2051","430/13081",0,0,0
-"C4","Naive","Induced","GO:0016567","protein ubiquitination","42/2051","131/13081",0,0,0
-"C4","Naive","Induced","GO:0007266","Rho protein signal transduction","15/2051","28/13081",0,0.001,0.001
-"C4","Naive","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","32/2051","92/13081",0,0.001,0.001
-"C4","Naive","Induced","GO:0035556","intracellular signal transduction","44/2051","150/13081",0,0.001,0.001
-"C4","Naive","Induced","GO:0006468","protein phosphorylation","93/2051","407/13081",0,0.006,0.006
-"C4","Naive","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","29/2051","92/13081",0,0.007,0.007
-"C4","Naive","Induced","GO:0006886","intracellular protein transport","38/2051","135/13081",0,0.009,0.009
-"C4","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","14/2051","33/13081",0,0.012,0.012
-"C4","Naive","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","20/2051","59/13081",0,0.019,0.019
-"C4","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","7/2051","11/13081",0,0.019,0.019
-"C4","Naive","Induced","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","10/2051","22/13081",0.001,0.039,0.037
-"C4","Naive","Repressed","GO:0006412","translation","72/3976","132/13081",0,0,0
-"C4","Naive","Repressed","GO:0006260","DNA replication","33/3976","50/13081",0,0,0
-"C4","Naive","Repressed","GO:0006281","DNA repair","58/3976","113/13081",0,0,0
-"C4","Naive","Repressed","GO:0006284","base-excision repair","13/3976","16/13081",0,0.006,0.006
-"C4","Naive","Repressed","GO:0007099","centriole replication","9/3976","10/13081",0,0.017,0.016
-"C4","Naive","Repressed","GO:0006302","double-strand break repair","20/3976","32/13081",0,0.017,0.016
-"C4","Naive","Repressed","GO:0000727","double-strand break repair via break-induced replication","10/3976","12/13081",0,0.02,0.019
-"C4","Naive","Repressed","GO:0006635","fatty acid beta-oxidation","15/3976","22/13081",0,0.021,0.021
-"C4","Naive","Repressed","GO:0000712","resolution of meiotic recombination intermediates","9/3976","11/13081",0.001,0.043,0.041
-"C5","Naive","Induced","GO:0007266","Rho protein signal transduction","16/1878","28/13081",0,0,0
-"C5","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","91/1878","386/13081",0,0,0
-"C5","Naive","Induced","GO:0016567","protein ubiquitination","40/1878","131/13081",0,0,0
-"C5","Naive","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","31/1878","92/13081",0,0,0
-"C5","Naive","Induced","GO:0070534","protein K63-linked ubiquitination","17/1878","42/13081",0,0.003,0.003
-"C5","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","92/1878","430/13081",0,0.003,0.003
-"C5","Naive","Induced","GO:0033209","tumor necrosis factor-mediated signaling pathway","16/1878","41/13081",0,0.007,0.007
-"C5","Naive","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","20/1878","59/13081",0,0.009,0.008
-"C5","Naive","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","27/1878","92/13081",0,0.009,0.009
-"C5","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","7/1878","11/13081",0,0.013,0.012
-"C5","Naive","Induced","GO:0006886","intracellular protein transport","35/1878","135/13081",0,0.014,0.013
-"C5","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","13/1878","33/13081",0,0.016,0.016
-"C5","Naive","Induced","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","10/1878","22/13081",0,0.019,0.018
-"C5","Naive","Induced","GO:0035556","intracellular signal transduction","37/1878","150/13081",0.001,0.021,0.02
-"C5","Naive","Induced","GO:0006468","protein phosphorylation","82/1878","407/13081",0.001,0.027,0.026
-"C5","Naive","Induced","GO:0006457","protein folding","22/1878","78/13081",0.001,0.037,0.035
-"C5","Naive","Repressed","GO:0006412","translation","67/3636","132/13081",0,0,0
-"C5","Naive","Repressed","GO:0006260","DNA replication","33/3636","50/13081",0,0,0
-"C5","Naive","Repressed","GO:0006281","DNA repair","53/3636","113/13081",0,0.002,0.002
-"C5","Naive","Repressed","GO:0007099","centriole replication","9/3636","10/13081",0,0.011,0.01
-"C5","Naive","Repressed","GO:1902476","chloride transmembrane transport","20/3636","34/13081",0,0.017,0.016
-"C5","Naive","Repressed","GO:0055085","transmembrane transport","159/3636","451/13081",0,0.02,0.019
-"C5","Naive","Repressed","GO:0006508","proteolysis","117/3636","319/13081",0,0.02,0.019
-"C5","Naive","Repressed","GO:0006270","DNA replication initiation","12/3636","17/13081",0,0.02,0.019
-"C5","Naive","Repressed","GO:0002684","positive regulation of immune system process","9/3636","11/13081",0,0.02,0.019
-"C5","Naive","Repressed","GO:0030198","extracellular matrix organization","24/3636","46/13081",0,0.024,0.022
-"C5","Naive","Repressed","GO:0006635","fatty acid beta-oxidation","14/3636","22/13081",0,0.026,0.024
-"C5","Naive","Repressed","GO:0006298","mismatch repair","12/3636","18/13081",0.001,0.033,0.03
-"C5","Naive","Repressed","GO:0000727","double-strand break repair via break-induced replication","9/3636","12/13081",0.001,0.042,0.039
-"C5","Naive","Repressed","GO:0000723","telomere maintenance","13/3636","21/13081",0.001,0.048,0.044
-"C6","Naive","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","32/1689","92/13081",0,0,0
-"C6","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","85/1689","386/13081",0,0,0
-"C6","Naive","Induced","GO:0007266","Rho protein signal transduction","14/1689","28/13081",0,0,0
-"C6","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","88/1689","430/13081",0,0.001,0.001
-"C6","Naive","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","27/1689","92/13081",0,0.003,0.002
-"C6","Naive","Induced","GO:0016567","protein ubiquitination","34/1689","131/13081",0,0.004,0.003
-"C6","Naive","Induced","GO:0010498","proteasomal protein catabolic process","8/1689","13/13081",0,0.004,0.004
-"C6","Naive","Induced","GO:0051603","proteolysis involved in protein catabolic process","17/1689","50/13081",0,0.007,0.007
-"C6","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","13/1689","33/13081",0,0.007,0.007
-"C6","Naive","Induced","GO:0035556","intracellular signal transduction","36/1689","150/13081",0,0.007,0.007
-"C6","Naive","Induced","GO:0006468","protein phosphorylation","77/1689","407/13081",0,0.015,0.015
-"C6","Naive","Induced","GO:0006413","translational initiation","10/1689","24/13081",0,0.02,0.019
-"C6","Naive","Induced","GO:0006886","intracellular protein transport","31/1689","135/13081",0.001,0.036,0.035
-"C6","Naive","Induced","GO:0006906","vesicle fusion","9/1689","22/13081",0.001,0.038,0.037
-"C6","Naive","Repressed","GO:0006260","DNA replication","32/3272","50/13081",0,0,0
-"C6","Naive","Repressed","GO:0006508","proteolysis","120/3272","319/13081",0,0,0
-"C6","Naive","Repressed","GO:0006281","DNA repair","52/3272","113/13081",0,0,0
-"C6","Naive","Repressed","GO:0055085","transmembrane transport","155/3272","451/13081",0,0.001,0.001
-"C6","Naive","Repressed","GO:0006412","translation","55/3272","132/13081",0,0.002,0.002
-"C6","Naive","Repressed","GO:0030198","extracellular matrix organization","25/3272","46/13081",0,0.002,0.002
-"C6","Naive","Repressed","GO:0032970","regulation of actin filament-based process","14/3272","20/13081",0,0.002,0.002
-"C6","Naive","Repressed","GO:0006302","double-strand break repair","19/3272","32/13081",0,0.002,0.002
-"C6","Naive","Repressed","GO:0000727","double-strand break repair via break-induced replication","10/3272","12/13081",0,0.002,0.002
-"C6","Naive","Repressed","GO:0060341","regulation of cellular localization","18/3272","32/13081",0,0.009,0.008
-"C6","Naive","Repressed","GO:0032508","DNA duplex unwinding","19/3272","35/13081",0,0.011,0.009
-"C6","Naive","Repressed","GO:1903566","positive regulation of protein localization to cilium","9/3272","12/13081",0,0.017,0.015
-"C6","Naive","Repressed","GO:0007099","centriole replication","8/3272","10/13081",0,0.017,0.015
-"C6","Naive","Repressed","GO:0060415","muscle tissue morphogenesis","8/3272","10/13081",0,0.017,0.015
-"C6","Naive","Repressed","GO:1902476","chloride transmembrane transport","18/3272","34/13081",0,0.017,0.015
-"C6","Naive","Repressed","GO:0006635","fatty acid beta-oxidation","13/3272","22/13081",0.001,0.023,0.021
-"C6","Naive","Repressed","GO:0051493","regulation of cytoskeleton organization","13/3272","22/13081",0.001,0.023,0.021
-"C6","Naive","Repressed","GO:0007015","actin filament organization","19/3272","38/13081",0.001,0.023,0.021
-"C6","Naive","Repressed","GO:0006261","DNA-templated DNA replication","10/3272","15/13081",0.001,0.023,0.021
-"C6","Naive","Repressed","GO:0098655","monoatomic cation transmembrane transport","10/3272","15/13081",0.001,0.023,0.021
-"C6","Naive","Repressed","GO:0050896","response to stimulus","115/3272","355/13081",0.001,0.026,0.023
-"C6","Naive","Repressed","GO:0000724","double-strand break repair via homologous recombination","26/3272","60/13081",0.001,0.039,0.035
-"C6","Naive","Repressed","GO:0009103","lipopolysaccharide biosynthetic process","14/3272","26/13081",0.002,0.039,0.035
-"C6","Naive","Repressed","GO:0000723","telomere maintenance","12/3272","21/13081",0.002,0.041,0.037
-"C6","Naive","Repressed","GO:0006950","response to stress","53/3272","147/13081",0.002,0.042,0.038
+"Timepoint","Treatment","Regulation","ID","Description","Gene Ratio","Term Ratio","p (raw)","p Adj. (BH)","q (Storey)"
+"C1","Temperature","Induced","GO:0061024","membrane organization","2/19","26/13081",0.000636,0.0286,0.0188
+"C1","Temperature","Repressed","GO:0006355","regulation of DNA-templated transcription","10/87","386/13081",0.000236,0.0264,0.0221
+"C2","Temperature","Induced","GO:0006457","protein folding","12/319","78/13081",3.7e-07,0.000116,0.000107
+"C2","Temperature","Induced","GO:0016567","protein ubiquitination","13/319","131/13081",1.85e-05,0.00291,0.00268
+"C2","Temperature","Induced","GO:0034976","response to endoplasmic reticulum stress","4/319","11/13081",1e-04,0.0105,0.00965
+"C2","Temperature","Induced","GO:0042981","regulation of apoptotic process","10/319","116/13081",0.000537,0.0421,0.0388
+"C3","Temperature","Induced","GO:0006457","protein folding","18/723","78/13081",1.74e-07,7.56e-05,7.25e-05
+"C3","Temperature","Induced","GO:0007266","Rho protein signal transduction","9/723","28/13081",1.22e-05,0.00182,0.00174
+"C3","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","46/723","430/13081",1.26e-05,0.00182,0.00174
+"C3","Temperature","Induced","GO:0016567","protein ubiquitination","19/723","131/13081",0.000103,0.0112,0.0107
+"C3","Temperature","Induced","GO:0016477","cell migration","10/723","45/13081",0.000137,0.0119,0.0114
+"C3","Temperature","Induced","GO:0034976","response to endoplasmic reticulum stress","5/723","11/13081",0.000178,0.0128,0.0123
+"C3","Temperature","Induced","GO:0042981","regulation of apoptotic process","17/723","116/13081",0.000207,0.0128,0.0123
+"C3","Temperature","Induced","GO:0032970","regulation of actin filament-based process","6/723","20/13081",0.000555,0.0301,0.0288
+"C4","Temperature","Induced","GO:0006355","regulation of DNA-templated transcription","102/1963","386/13081",2.6e-09,1.41e-06,1.35e-06
+"C4","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","104/1963","430/13081",2.52e-07,5.66e-05,5.41e-05
+"C4","Temperature","Induced","GO:0007266","Rho protein signal transduction","16/1963","28/13081",3.13e-07,5.66e-05,5.41e-05
+"C4","Temperature","Induced","GO:0016567","protein ubiquitination","40/1963","131/13081",4.65e-06,0.00063,0.000602
+"C4","Temperature","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","30/1963","92/13081",1.71e-05,0.00186,0.00177
+"C4","Temperature","Induced","GO:0006468","protein phosphorylation","90/1963","407/13081",6.79e-05,0.00613,0.00586
+"C4","Temperature","Induced","GO:0035556","intracellular signal transduction","40/1963","150/13081",0.000143,0.0111,0.0106
+"C4","Temperature","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","27/1963","92/13081",0.000323,0.0219,0.0209
+"C4","Temperature","Induced","GO:0007034","vacuolar transport","8/1963","15/13081",0.000606,0.034,0.0324
+"C4","Temperature","Induced","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","10/1963","22/13081",0.000646,0.034,0.0324
+"C4","Temperature","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","19/1963","59/13081",0.000689,0.034,0.0324
+"C4","Temperature","Repressed","GO:0006412","translation","72/3913","132/13081",2.77e-09,1.65e-06,1.56e-06
+"C4","Temperature","Repressed","GO:0006260","DNA replication","34/3913","50/13081",2.92e-08,8.73e-06,8.26e-06
+"C4","Temperature","Repressed","GO:0051225","spindle assembly","13/3913","14/13081",1.53e-06,0.000305,0.000289
+"C4","Temperature","Repressed","GO:0006281","DNA repair","56/3913","113/13081",8.58e-06,0.00128,0.00121
+"C4","Temperature","Repressed","GO:0000727","double-strand break repair via break-induced replication","11/3913","12/13081",1.48e-05,0.00177,0.00167
+"C4","Temperature","Repressed","GO:0000712","resolution of meiotic recombination intermediates","10/3913","11/13081",4.56e-05,0.00454,0.0043
+"C4","Temperature","Repressed","GO:0007099","centriole replication","9/3913","10/13081",0.000139,0.0119,0.0113
+"C4","Temperature","Repressed","GO:0006635","fatty acid beta-oxidation","15/3913","22/13081",0.000234,0.0175,0.0166
+"C4","Temperature","Repressed","GO:0000278","mitotic cell cycle","24/3913","43/13081",0.00035,0.0232,0.022
+"C4","Temperature","Repressed","GO:0006302","double-strand break repair","19/3913","32/13081",0.000505,0.0301,0.0285
+"C5","Temperature","Induced","GO:0007266","Rho protein signal transduction","15/1782","28/13081",6.34e-07,0.000342,0.000337
+"C5","Temperature","Induced","GO:0016567","protein ubiquitination","35/1782","131/13081",5e-05,0.00836,0.00823
+"C5","Temperature","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","20/1782","59/13081",5.99e-05,0.00836,0.00823
+"C5","Temperature","Induced","GO:0006355","regulation of DNA-templated transcription","80/1782","386/13081",6.21e-05,0.00836,0.00823
+"C5","Temperature","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","26/1782","92/13081",0.000168,0.0154,0.0152
+"C5","Temperature","Induced","GO:0034976","response to endoplasmic reticulum stress","7/1782","11/13081",0.000172,0.0154,0.0152
+"C5","Temperature","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","13/1782","33/13081",0.000213,0.0164,0.0162
+"C5","Temperature","Induced","GO:0006886","intracellular protein transport","33/1782","135/13081",0.000488,0.032,0.0315
+"C5","Temperature","Induced","GO:0006457","protein folding","22/1782","78/13081",0.000534,0.032,0.0315
+"C5","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","82/1782","430/13081",0.000836,0.0451,0.0444
+"C5","Temperature","Repressed","GO:0006260","DNA replication","33/3779","50/13081",5.62e-08,3.38e-05,3.26e-05
+"C5","Temperature","Repressed","GO:0006281","DNA repair","57/3779","113/13081",1.05e-06,0.000316,0.000305
+"C5","Temperature","Repressed","GO:0006270","DNA replication initiation","13/3779","17/13081",6.61e-05,0.0133,0.0128
+"C5","Temperature","Repressed","GO:0007099","centriole replication","9/3779","10/13081",0.000103,0.0152,0.0147
+"C5","Temperature","Repressed","GO:0000727","double-strand break repair via break-induced replication","10/3779","12/13081",0.000144,0.0152,0.0147
+"C5","Temperature","Repressed","GO:0006635","fatty acid beta-oxidation","15/3779","22/13081",0.000152,0.0152,0.0147
+"C5","Temperature","Repressed","GO:0055085","transmembrane transport","164/3779","451/13081",0.000287,0.0246,0.0238
+"C5","Temperature","Repressed","GO:0000723","telomere maintenance","14/3779","21/13081",0.000365,0.0274,0.0265
+"C5","Temperature","Repressed","GO:0009653","anatomical structure morphogenesis","43/3779","95/13081",0.00049,0.0327,0.0316
+"C5","Temperature","Repressed","GO:0006508","proteolysis","119/3779","319/13081",0.000631,0.0379,0.0366
+"C6","Temperature","Induced","GO:0007266","Rho protein signal transduction","15/1436","28/13081",3.52e-08,1.81e-05,1.77e-05
+"C6","Temperature","Induced","GO:0006355","regulation of DNA-templated transcription","72/1436","386/13081",3.98e-06,0.00102,0.000999
+"C6","Temperature","Induced","GO:0035556","intracellular signal transduction","34/1436","150/13081",2.78e-05,0.00379,0.0037
+"C6","Temperature","Induced","GO:0006357","regulation of transcription by RNA polymerase II","75/1436","430/13081",2.95e-05,0.00379,0.0037
+"C6","Temperature","Induced","GO:0006413","translational initiation","10/1436","24/13081",0.000113,0.0117,0.0114
+"C6","Temperature","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","11/1436","33/13081",0.000525,0.045,0.0439
+"C6","Temperature","Repressed","GO:0006260","DNA replication","29/2600","50/13081",3.19e-09,1.82e-06,1.66e-06
+"C6","Temperature","Repressed","GO:0006412","translation","54/2600","132/13081",2.18e-08,6.23e-06,5.67e-06
+"C6","Temperature","Repressed","GO:0006281","DNA repair","43/2600","113/13081",5.61e-06,0.00107,0.000972
+"C6","Temperature","Repressed","GO:0006508","proteolysis","93/2600","319/13081",3.84e-05,0.00509,0.00463
+"C6","Temperature","Repressed","GO:0055085","transmembrane transport","124/2600","451/13081",4.45e-05,0.00509,0.00463
+"C6","Temperature","Repressed","GO:0098655","monoatomic cation transmembrane transport","10/2600","15/13081",0.000106,0.00929,0.00846
+"C6","Temperature","Repressed","GO:0032508","DNA duplex unwinding","17/2600","35/13081",0.000128,0.00929,0.00846
+"C6","Temperature","Repressed","GO:0006302","double-strand break repair","16/2600","32/13081",0.00013,0.00929,0.00846
+"C6","Temperature","Repressed","GO:0032970","regulation of actin filament-based process","11/2600","20/13081",0.000527,0.0315,0.0287
+"C6","Temperature","Repressed","GO:0000727","double-strand break repair via break-induced replication","8/2600","12/13081",0.000552,0.0315,0.0287
+"C6","Temperature","Repressed","GO:0060415","muscle tissue morphogenesis","7/2600","10/13081",0.000827,0.0429,0.0391
+"C1","Naive","Repressed","GO:0006355","regulation of DNA-templated transcription","17/206","386/13081",0.00013,0.0157,0.0146
+"C1","Naive","Repressed","GO:0006357","regulation of transcription by RNA polymerase II","18/206","430/13081",0.000156,0.0157,0.0146
+"C1","Naive","Repressed","GO:0035556","intracellular signal transduction","9/206","150/13081",0.000612,0.041,0.0382
+"C2","Naive","Induced","GO:0006457","protein folding","12/329","78/13081",5.14e-07,0.000156,0.000146
+"C2","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","26/329","430/13081",3.32e-05,0.00504,0.00471
+"C2","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","4/329","11/13081",0.000113,0.0114,0.0106
+"C2","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","6/329","33/13081",0.000151,0.0114,0.0107
+"C2","Naive","Induced","GO:0016567","protein ubiquitination","11/329","131/13081",0.000466,0.0282,0.0264
+"C2","Naive","Induced","GO:0000226","microtubule cytoskeleton organization","7/329","59/13081",0.000663,0.0326,0.0305
+"C2","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","21/329","386/13081",0.000775,0.0326,0.0305
+"C2","Naive","Induced","GO:0007017","microtubule-based process","6/329","45/13081",0.000861,0.0326,0.0305
+"C3","Naive","Induced","GO:0007266","Rho protein signal transduction","12/912","28/13081",1.31e-07,6.04e-05,5.69e-05
+"C3","Naive","Induced","GO:0016567","protein ubiquitination","24/912","131/13081",1.09e-05,0.00192,0.00181
+"C3","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","50/912","386/13081",1.49e-05,0.00192,0.00181
+"C3","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","54/912","430/13081",1.67e-05,0.00192,0.00181
+"C3","Naive","Induced","GO:0016477","cell migration","12/912","45/13081",4.11e-05,0.00378,0.00356
+"C3","Naive","Induced","GO:0006457","protein folding","15/912","78/13081",0.000274,0.0188,0.0177
+"C3","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","9/912","33/13081",0.000314,0.0188,0.0177
+"C3","Naive","Induced","GO:0007163","establishment or maintenance of cell polarity","6/912","15/13081",0.000327,0.0188,0.0177
+"C3","Naive","Induced","GO:0033209","tumor necrosis factor-mediated signaling pathway","10/912","41/13081",0.000397,0.0202,0.0191
+"C3","Naive","Induced","GO:0070534","protein K63-linked ubiquitination","10/912","42/13081",0.000488,0.022,0.0208
+"C3","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","5/912","11/13081",0.000528,0.022,0.0208
+"C3","Naive","Induced","GO:0030162","regulation of proteolysis","5/912","12/13081",0.000853,0.0326,0.0308
+"C3","Naive","Induced","GO:0042981","regulation of apoptotic process","18/912","116/13081",0.00108,0.0381,0.0359
+"C4","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","102/2051","386/13081",2.73e-08,1.49e-05,1.43e-05
+"C4","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","104/2051","430/13081",2.09e-06,0.000383,0.000367
+"C4","Naive","Induced","GO:0016567","protein ubiquitination","42/2051","131/13081",2.1e-06,0.000383,0.000367
+"C4","Naive","Induced","GO:0007266","Rho protein signal transduction","15/2051","28/13081",3.95e-06,0.00054,0.000518
+"C4","Naive","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","32/2051","92/13081",4.98e-06,0.000545,0.000522
+"C4","Naive","Induced","GO:0035556","intracellular signal transduction","44/2051","150/13081",1.61e-05,0.00147,0.0014
+"C4","Naive","Induced","GO:0006468","protein phosphorylation","93/2051","407/13081",7.52e-05,0.00587,0.00563
+"C4","Naive","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","29/2051","92/13081",0.000107,0.00733,0.00703
+"C4","Naive","Induced","GO:0006886","intracellular protein transport","38/2051","135/13081",0.000155,0.00942,0.00902
+"C4","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","14/2051","33/13081",0.000221,0.0121,0.0116
+"C4","Naive","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","20/2051","59/13081",0.000423,0.0193,0.0185
+"C4","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","7/2051","11/13081",0.000424,0.0193,0.0185
+"C4","Naive","Induced","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","10/2051","22/13081",0.000922,0.0388,0.0372
+"C4","Naive","Repressed","GO:0006412","translation","72/3976","132/13081",5.9e-09,3.53e-06,3.4e-06
+"C4","Naive","Repressed","GO:0006260","DNA replication","33/3976","50/13081",2.14e-07,6.41e-05,6.16e-05
+"C4","Naive","Repressed","GO:0006281","DNA repair","58/3976","113/13081",2.5e-06,0.000499,0.00048
+"C4","Naive","Repressed","GO:0006284","base-excision repair","13/3976","16/13081",3.88e-05,0.00581,0.00559
+"C4","Naive","Repressed","GO:0007099","centriole replication","9/3976","10/13081",0.00016,0.0171,0.0164
+"C4","Naive","Repressed","GO:0006302","double-strand break repair","20/3976","32/13081",0.000171,0.0171,0.0164
+"C4","Naive","Repressed","GO:0000727","double-strand break repair via break-induced replication","10/3976","12/13081",0.000231,0.0198,0.019
+"C4","Naive","Repressed","GO:0006635","fatty acid beta-oxidation","15/3976","22/13081",0.000285,0.0214,0.0205
+"C4","Naive","Repressed","GO:0000712","resolution of meiotic recombination intermediates","9/3976","11/13081",0.00064,0.0426,0.041
+"C5","Naive","Induced","GO:0007266","Rho protein signal transduction","16/1878","28/13081",1.67e-07,9.06e-05,8.65e-05
+"C5","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","91/1878","386/13081",6.57e-07,0.000178,0.00017
+"C5","Naive","Induced","GO:0016567","protein ubiquitination","40/1878","131/13081",1.51e-06,0.000273,0.00026
+"C5","Naive","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","31/1878","92/13081",2.28e-06,0.000309,0.000295
+"C5","Naive","Induced","GO:0070534","protein K63-linked ubiquitination","17/1878","42/13081",3.09e-05,0.00334,0.00319
+"C5","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","92/1878","430/13081",3.84e-05,0.00346,0.00331
+"C5","Naive","Induced","GO:0033209","tumor necrosis factor-mediated signaling pathway","16/1878","41/13081",8.9e-05,0.00688,0.00657
+"C5","Naive","Induced","GO:0006888","endoplasmic reticulum to Golgi vesicle-mediated transport","20/1878","59/13081",0.000126,0.00854,0.00816
+"C5","Naive","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","27/1878","92/13081",0.000154,0.00927,0.00886
+"C5","Naive","Induced","GO:0034976","response to endoplasmic reticulum stress","7/1878","11/13081",0.000241,0.013,0.0125
+"C5","Naive","Induced","GO:0006886","intracellular protein transport","35/1878","135/13081",0.000276,0.0136,0.013
+"C5","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","13/1878","33/13081",0.000363,0.0164,0.0156
+"C5","Naive","Induced","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","10/1878","22/13081",0.000449,0.0187,0.0179
+"C5","Naive","Induced","GO:0035556","intracellular signal transduction","37/1878","150/13081",0.000536,0.0207,0.0198
+"C5","Naive","Induced","GO:0006468","protein phosphorylation","82/1878","407/13081",0.000742,0.0268,0.0256
+"C5","Naive","Induced","GO:0006457","protein folding","22/1878","78/13081",0.0011,0.037,0.0354
+"C5","Naive","Repressed","GO:0006412","translation","67/3636","132/13081",1.75e-08,5.98e-06,5.47e-06
+"C5","Naive","Repressed","GO:0006260","DNA replication","33/3636","50/13081",2e-08,5.98e-06,5.47e-06
+"C5","Naive","Repressed","GO:0006281","DNA repair","53/3636","113/13081",1.09e-05,0.00217,0.00199
+"C5","Naive","Repressed","GO:0007099","centriole replication","9/3636","10/13081",7.38e-05,0.011,0.0101
+"C5","Naive","Repressed","GO:1902476","chloride transmembrane transport","20/3636","34/13081",0.000144,0.0172,0.0157
+"C5","Naive","Repressed","GO:0055085","transmembrane transport","159/3636","451/13081",0.000259,0.0202,0.0185
+"C5","Naive","Repressed","GO:0006508","proteolysis","117/3636","319/13081",0.000295,0.0202,0.0185
+"C5","Naive","Repressed","GO:0006270","DNA replication initiation","12/3636","17/13081",0.000298,0.0202,0.0185
+"C5","Naive","Repressed","GO:0002684","positive regulation of immune system process","9/3636","11/13081",0.000305,0.0202,0.0185
+"C5","Naive","Repressed","GO:0030198","extracellular matrix organization","24/3636","46/13081",4e-04,0.0239,0.0219
+"C5","Naive","Repressed","GO:0006635","fatty acid beta-oxidation","14/3636","22/13081",0.000478,0.0259,0.0237
+"C5","Naive","Repressed","GO:0006298","mismatch repair","12/3636","18/13081",0.000668,0.0333,0.0304
+"C5","Naive","Repressed","GO:0000727","double-strand break repair via break-induced replication","9/3636","12/13081",0.000917,0.0421,0.0385
+"C5","Naive","Repressed","GO:0000723","telomere maintenance","13/3636","21/13081",0.00111,0.0475,0.0435
+"C6","Naive","Induced","GO:0043161","proteasome-mediated ubiquitin-dependent protein catabolic process","32/1689","92/13081",6.01e-08,3.21e-05,3.12e-05
+"C6","Naive","Induced","GO:0006355","regulation of DNA-templated transcription","85/1689","386/13081",3.52e-07,9.41e-05,9.13e-05
+"C6","Naive","Induced","GO:0007266","Rho protein signal transduction","14/1689","28/13081",2.32e-06,0.000413,0.000401
+"C6","Naive","Induced","GO:0006357","regulation of transcription by RNA polymerase II","88/1689","430/13081",5.55e-06,0.000742,0.00072
+"C6","Naive","Induced","GO:0006511","ubiquitin-dependent protein catabolic process","27/1689","92/13081",2.4e-05,0.00257,0.00249
+"C6","Naive","Induced","GO:0016567","protein ubiquitination","34/1689","131/13081",4.02e-05,0.00358,0.00348
+"C6","Naive","Induced","GO:0010498","proteasomal protein catabolic process","8/1689","13/13081",5.35e-05,0.00409,0.00397
+"C6","Naive","Induced","GO:0051603","proteolysis involved in protein catabolic process","17/1689","50/13081",0.000104,0.00695,0.00674
+"C6","Naive","Induced","GO:0030433","ubiquitin-dependent ERAD pathway","13/1689","33/13081",0.000123,0.00731,0.00709
+"C6","Naive","Induced","GO:0035556","intracellular signal transduction","36/1689","150/13081",0.00014,0.0075,0.00727
+"C6","Naive","Induced","GO:0006468","protein phosphorylation","77/1689","407/13081",0.000309,0.015,0.0146
+"C6","Naive","Induced","GO:0006413","translational initiation","10/1689","24/13081",0.00044,0.0196,0.019
+"C6","Naive","Induced","GO:0006886","intracellular protein transport","31/1689","135/13081",0.000879,0.0362,0.0351
+"C6","Naive","Induced","GO:0006906","vesicle fusion","9/1689","22/13081",0.000999,0.0382,0.037
+"C6","Naive","Repressed","GO:0006260","DNA replication","32/3272","50/13081",6.32e-09,3.71e-06,3.32e-06
+"C6","Naive","Repressed","GO:0006508","proteolysis","120/3272","319/13081",3.1e-07,9.09e-05,8.15e-05
+"C6","Naive","Repressed","GO:0006281","DNA repair","52/3272","113/13081",9.34e-07,0.000183,0.000164
+"C6","Naive","Repressed","GO:0055085","transmembrane transport","155/3272","451/13081",3.94e-06,0.000579,0.000519
+"C6","Naive","Repressed","GO:0006412","translation","55/3272","132/13081",1.87e-05,0.00189,0.0017
+"C6","Naive","Repressed","GO:0030198","extracellular matrix organization","25/3272","46/13081",1.94e-05,0.00189,0.0017
+"C6","Naive","Repressed","GO:0032970","regulation of actin filament-based process","14/3272","20/13081",2.93e-05,0.00244,0.00219
+"C6","Naive","Repressed","GO:0006302","double-strand break repair","19/3272","32/13081",3.74e-05,0.00244,0.00219
+"C6","Naive","Repressed","GO:0000727","double-strand break repair via break-induced replication","10/3272","12/13081",3.75e-05,0.00244,0.00219
+"C6","Naive","Repressed","GO:0060341","regulation of cellular localization","18/3272","32/13081",0.000158,0.00929,0.00833
+"C6","Naive","Repressed","GO:0032508","DNA duplex unwinding","19/3272","35/13081",0.000197,0.0105,0.00942
+"C6","Naive","Repressed","GO:1903566","positive regulation of protein localization to cilium","9/3272","12/13081",0.000391,0.0171,0.0153
+"C6","Naive","Repressed","GO:0007099","centriole replication","8/3272","10/13081",0.000415,0.0171,0.0153
+"C6","Naive","Repressed","GO:0060415","muscle tissue morphogenesis","8/3272","10/13081",0.000415,0.0171,0.0153
+"C6","Naive","Repressed","GO:1902476","chloride transmembrane transport","18/3272","34/13081",0.000436,0.0171,0.0153
+"C6","Naive","Repressed","GO:0006635","fatty acid beta-oxidation","13/3272","22/13081",0.000697,0.0233,0.0209
+"C6","Naive","Repressed","GO:0051493","regulation of cytoskeleton organization","13/3272","22/13081",0.000697,0.0233,0.0209
+"C6","Naive","Repressed","GO:0007015","actin filament organization","19/3272","38/13081",0.000773,0.0233,0.0209
+"C6","Naive","Repressed","GO:0006261","DNA-templated DNA replication","10/3272","15/13081",0.000793,0.0233,0.0209
+"C6","Naive","Repressed","GO:0098655","monoatomic cation transmembrane transport","10/3272","15/13081",0.000793,0.0233,0.0209
+"C6","Naive","Repressed","GO:0050896","response to stimulus","115/3272","355/13081",0.000917,0.0256,0.023
+"C6","Naive","Repressed","GO:0000724","double-strand break repair via homologous recombination","26/3272","60/13081",0.00145,0.0386,0.0346
+"C6","Naive","Repressed","GO:0009103","lipopolysaccharide biosynthetic process","14/3272","26/13081",0.00152,0.0388,0.0348
+"C6","Naive","Repressed","GO:0000723","telomere maintenance","12/3272","21/13081",0.00168,0.0411,0.0369
+"C6","Naive","Repressed","GO:0006950","response to stress","53/3272","147/13081",0.0018,0.0423,0.0379

@@ -228,7 +228,7 @@ Gene_modules<-data.frame(
 
 ##Genes per Module
 Gene_modules %>%
-  count(Module)
+  dplyr::count(Module)
 
 ```
 
@@ -317,7 +317,7 @@ Chal_EigData_sub<-Chal_EigData_sub%>%
  Gene_modules_sub<-
   subset(Gene_modules, Module %in% c("ME6", "ME2", "ME9", 
                                                        "ME1", "ME18", "ME15")) %>%
-  count(Module) %>%
+  dplyr::count(Module) %>%
   mutate(ME_Label=paste(paste(paste(Module, "(n= ", sep=" "), n, sep=""), ")", sep="")) %>%
    mutate(Module=factor(Module, levels=c("ME6", "ME2", "ME9", 
                                                        "ME1", "ME18", "ME15"))) %>%
@@ -429,7 +429,7 @@ emmeans(ME6_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
 
 ##Save results
 ME6_inc_res<-data.frame(summary(ME6_inc_lmr)$coefficients)
-ME6_inc_res$Predictor<-gsub("Treatment", "", rownames(ME6_dec_res))
+ME6_inc_res$Predictor<-gsub("Treatment", "", rownames(ME6_inc_res))
 ME6_inc_res$Module<-"ME6"
 ME6_inc_res$Ramp<-"Increase"
 
@@ -1218,8 +1218,41 @@ GO_BP_ME15$Module<-"ME15"
 
 ### Figure 6 A
 ```{r}
+##Treatment differences at each timepoint (Benjamini-Hochberg adjusted, as in Table S10)
+Mod_Time_p<-rbind(ME6_inc_res.time, ME6_dec_res.time, ME2_inc_res.time, ME2_dec_res.time,
+                  ME9_inc_res.time, ME9_dec_res.time, ME1_inc_res.time, ME1_dec_res.time,
+                  ME18_inc_res.time, ME18_dec_res.time, ME15_inc_res.time, ME15_dec_res.time) %>%
+  group_by(Ramp) %>% mutate(p_BH=p.adjust(p.value, "BH")) %>% ungroup() %>%
+  group_by(Module, Time) %>% summarize(p_BH=min(p_BH), .groups="drop") %>%
+  filter(p_BH < 0.05)
+
+##Position asterisks above the highest point at each significant timepoint
+Mod_Time_sig<-Chal_EigData_sub %>%
+  mutate(Module=as.character(Module), Time=as.numeric(Timepoint)) %>%
+  group_by(Module, Time) %>% summarize(y=max(Eig_avg+SE), .groups="drop") %>%
+  inner_join(Mod_Time_p, by=c("Module", "Time")) %>%
+  mutate(Module=factor(Module, levels=levels(Chal_EigData_sub$Module)))
+
+##Temperature-primed closer to Ambient at C6 (Benjamini-Hochberg adjusted, as in Table S11)
+Mod_C6_p<-rbind(ME6_dif_res, ME2_dif_res, ME9_dif_res, ME1_dif_res, ME18_dif_res, ME15_dif_res) %>%
+  filter(Predictor=="Temperature") %>%
+  mutate(p_BH=p.adjust(Pr...t.., "BH")) %>%
+  filter(p_BH < 0.05, Estimate < 0)
+
+##Arrows at C6 from the Naive to the Temperature-primed eigengene
+Mod_C6_arrow<-Chal_EigData_sub %>%
+  filter(as.numeric(Timepoint)==6, Module %in% Mod_C6_p$Module) %>%
+  dplyr::select(Module, TreatGroup, Eig_avg) %>%
+  pivot_wider(names_from=TreatGroup, values_from=Eig_avg)
+
+##Add significance to panels
+Chal_WGCNA_Mod_Eig_fig<-Chal_WGCNA_Mod_Eig+
+  geom_text(data=Mod_Time_sig, aes(x=Time, y=y+0.015, label="*"), inherit.aes=FALSE, size=sig.sz+3)+
+  geom_segment(data=Mod_C6_arrow, aes(x=6.35, xend=6.35, y=Naive, yend=Primed), inherit.aes=FALSE,
+               linewidth=bar.sz, arrow=arrow(length=unit(0.25, "cm")))
+
 ##Save File
-ggsave(filename="Figures/03_GeneExp/Fig6A_Challenge_WGCNA_Focal_Modules.png", plot=Chal_WGCNA_Mod_Eig, dpi=300, width=12, height=8, units="in")
+ggsave(filename="Figures/03_GeneExp/Fig6A_Challenge_WGCNA_Focal_Modules.png", plot=Chal_WGCNA_Mod_Eig_fig, dpi=300, width=12, height=8, units="in")
 ```
 
 
@@ -1277,8 +1310,15 @@ WGCNAmodules_LME<-WGCNAmodules_LME %>% dplyr::rename(SE= "Std..Error" , DF = df,
 ##Organize
 WGCNAmodules_LME<-WGCNAmodules_LME[,c("Module", "Predictor", "Ramp", "Estimate", "SE", "DF", "t", "p" )]
 
+##Benjamini-Hochberg correction across modules for each model term and ramp phase
+##Temperature and Time:Temperature coefficients are Temperature-primed minus Naive (Naive is the reference)
+WGCNAmodules_LME<-WGCNAmodules_LME %>% group_by(Predictor, Ramp) %>%
+  mutate(p_BH = ifelse(Predictor == "(Intercept)", NA, p.adjust(p, "BH"))) %>% ungroup() %>%
+  mutate(Contrast = ifelse(grepl("Temperature", Predictor), "Temperature-primed - Naive", NA)) %>%
+  dplyr::select(Module, Predictor, Contrast, Ramp, Estimate, SE, DF, t, p, p_BH)
+
 ##Decimals
-WGCNAmodules_LME<-WGCNAmodules_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+WGCNAmodules_LME<-WGCNAmodules_LME %>% mutate(across(c(Estimate, SE, DF, t), ~round(.,3)), across(c(p, p_BH), ~signif(.,3)))
   
 ##Save
 write.csv(WGCNAmodules_LME, "Tables/TableS10_WGCNA_Modules_LME.csv", row.names=FALSE)
@@ -1298,10 +1338,21 @@ WGCNAmodules_LME.time<-rbind(ME6_inc_res.time, ME6_dec_res.time, ME2_inc_res.tim
 WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% dplyr::rename(Estimate = "estimate", DF = df, p = "p.value", Timepoint = "Time")
   
 ##Organize
-WGCNAmodules_LME.time<-WGCNAmodules_LME.time[,c("Module", "Timepoint", "Ramp", "Estimate", "SE", "DF", "t.ratio", "p" )]
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time[,c("Module", "Timepoint", "Ramp", "contrast", "Estimate", "SE", "DF", "t.ratio", "p" )]
+
+##Pairwise contrasts from emmeans are Naive - Temperature
+##Reverse sign so that estimates are Temperature-primed - Naive, as for the model coefficients
+stopifnot(all(WGCNAmodules_LME.time$contrast == "Naive - Temperature"))
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>%
+  mutate(Estimate = -Estimate, t.ratio = -t.ratio, Contrast = "Temperature-primed - Naive",
+         Timepoint = paste0("C", Timepoint)) %>% dplyr::select(-contrast)
+
+##Benjamini-Hochberg correction across modules and timepoints within each ramp phase
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% group_by(Ramp) %>% mutate(p_BH = p.adjust(p, "BH")) %>% ungroup() %>%
+  dplyr::select(Module, Timepoint, Ramp, Contrast, Estimate, SE, DF, t.ratio, p, p_BH)
 
 ##Decimals
-WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% mutate(across(where(is.numeric), ~round(.,3)))
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% mutate(across(c(Estimate, SE, DF, t.ratio), ~round(.,3)), across(c(p, p_BH), ~signif(.,3)))
   
 ##Save
 write.csv(WGCNAmodules_LME.time, "Tables/TableS10_WGCNA_Modules_LME_Timepoint.csv", row.names=FALSE)
@@ -1321,8 +1372,15 @@ WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% dplyr::rename(SE= "Std..Error" , DF = df,
 ##Organize
 WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME[,c("Timepoint", "Module", "Predictor", "Response", "Estimate", "SE", "DF", "t", "p" )]
 
+##Benjamini-Hochberg correction across modules
+##Temperature coefficient is Temperature-primed - Naive (negative: Temperature-primed closer to the Ambient baseline)
+WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% group_by(Predictor) %>%
+  mutate(p_BH = ifelse(Predictor == "(Intercept)", NA, p.adjust(p, "BH"))) %>% ungroup() %>%
+  mutate(Contrast = ifelse(Predictor == "Temperature", "Temperature-primed - Naive", NA)) %>%
+  dplyr::select(Timepoint, Module, Predictor, Contrast, Response, Estimate, SE, DF, t, p, p_BH)
+
 ##Decimals
-WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% mutate(across(where(is.numeric), ~round(.,3)))
+WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% mutate(across(c(Estimate, SE, DF, t), ~round(.,3)), across(c(p, p_BH), ~signif(.,3)))
   
 ##Save
 write.csv(WGCNA_C6_Dif_LME, "Tables/TableS11_WGCNA_C6_Return_LME.csv", row.names=FALSE)
@@ -1342,7 +1400,10 @@ GO_Chal_Resil<-GO_Chal_Resil %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ra
 GO_Chal_Resil<-GO_Chal_Resil[,c("Timepoint", "Response" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
 
 ##Decimals
-GO_Chal_Resil<-GO_Chal_Resil %>% mutate(across(where(is.numeric), ~round(.,3)))
+##Significant figures for p values
+##p Adj. is the Benjamini-Hochberg adjusted p value and q is the Storey q value from clusterProfiler
+GO_Chal_Resil<-GO_Chal_Resil %>% mutate(across(c("p", "p Adj.", "q"), ~signif(., 3))) %>%
+  dplyr::rename("p (raw)" = p, "p Adj. (BH)" = "p Adj.", "q (Storey)" = q)
   
 ##Save
 write.csv(GO_Chal_Resil, "Tables/TableS12_GO_Enrichment_Challenge_Primed_Resilience.csv", row.names=FALSE)

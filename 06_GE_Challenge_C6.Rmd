@@ -325,20 +325,20 @@ res_delta_Temp <- results(DES_C6, contrast=list(
   c("Treatment_Naive_vs_Ambient"),
   c("Treatment_Temperature_vs_Ambient")))
 
-DES_C6_wide$padj_delta_TvV <- res_delta_Temp$padj
+##Add adjusted p value of the difference between treatments (matched by gene)
+DES_C6_wide <- DES_C6_wide %>% left_join(data.frame(gene = rownames(res_delta_Temp), padj_delta_TvV = res_delta_Temp$padj), by = "gene")
 
 
 ##Add Compare column for Naive vs Temperature
 DES_C6_wide <- DES_C6_wide %>%
   mutate(CompareDEG_Temp = case_when(
-    padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta_TvV >= 0.05 ~ "Shared SigDE, Same Response", 
-    padj_Temperature < 0.05 & padj_Naive < 0.05 & padj_delta_TvV < 0.05 ~ "Shared SigDE, Different Response",  
-    padj_Temperature < 0.05 & padj_Naive > 0.05 & padj_delta_TvV < 0.05 ~ "SigDE in Temperature, Different Response",
-    padj_Temperature > 0.05 & padj_Naive < 0.05  & padj_delta_TvV < 0.05 ~ "SigDE in Naive, Different Response", 
-    padj_Temperature < 0.05 & padj_Naive > 0.05 & padj_delta_TvV >= 0.05 ~ "SigDE in Temperature, Same Response",
-    padj_Temperature > 0.05 & padj_Naive < 0.05 & padj_delta_TvV >= 0.05 ~ "SigDE in Naive, Same Response", 
-    padj_Temperature > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Temperature) | is.na(padj_Naive) ~ "NotDE"))
+    coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_TvV, 1) >= 0.05 ~ "Shared SigDE, Same Response", 
+    coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_TvV, 1) < 0.05 ~ "Shared SigDE, Different Response",  
+    coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta_TvV, 1) < 0.05 ~ "SigDE in Temperature, Different Response",
+    coalesce(padj_Temperature, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05  & coalesce(padj_delta_TvV, 1) < 0.05 ~ "SigDE in Naive, Different Response", 
+    coalesce(padj_Temperature, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta_TvV, 1) >= 0.05 ~ "SigDE in Temperature, Same Response",
+    coalesce(padj_Temperature, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_TvV, 1) >= 0.05 ~ "SigDE in Naive, Same Response", 
+    TRUE ~ "NotDE"))
 
 ##Check frequency of each Comparison case
 table(DES_C6_wide$CompareDEG_Temp)
@@ -418,13 +418,13 @@ DEG_Cross_C6_T.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Temperature, y = L2FC_Naiv
 length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="SigDE in Naive, Different Response")])
 
 ##Stronger in Naive
-length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) > abs(DES_C6_wide$L2FC_Temperature)))])
+length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) > abs(DES_C6_wide$lfc_shrunk_Temperature)))])
 
 ##Unique to Temperature
 length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="SigDE in Temperature, Different Response")])
 
 ##Stronger in Temperature
-length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) < abs(DES_C6_wide$L2FC_Temperature)))])
+length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) < abs(DES_C6_wide$lfc_shrunk_Temperature)))])
 
 
 ```
@@ -439,19 +439,19 @@ res_delta_Comb <- results(DES_C6, contrast=list(
   c("Treatment_Naive_vs_Ambient"),
   c("Treatment_Combined_vs_Ambient")))
 
-DES_C6_wide$padj_delta_CvV <- res_delta_Comb$padj
+##Add adjusted p value of the difference between treatments (matched by gene)
+DES_C6_wide <- DES_C6_wide %>% left_join(data.frame(gene = rownames(res_delta_Comb), padj_delta_CvV = res_delta_Comb$padj), by = "gene")
 
 ##Add Compare column for Naive vs Combined
 DES_C6_wide <- DES_C6_wide %>%
   mutate(CompareDEG_Comb = case_when(
-    padj_Combined < 0.05 & padj_Naive < 0.05 & padj_delta_CvV >= 0.05 ~ "Shared SigDE, Same Response", 
-    padj_Combined < 0.05 & padj_Naive < 0.05 & padj_delta_CvV < 0.05 ~ "Shared SigDE, Different Response",  
-    padj_Combined < 0.05 & padj_Naive > 0.05 & padj_delta_CvV < 0.05 ~ "SigDE in Combined, Different Response",
-    padj_Combined > 0.05 & padj_Naive < 0.05  & padj_delta_CvV < 0.05 ~ "SigDE in Naive, Different Response", 
-    padj_Combined < 0.05 & padj_Naive > 0.05 & padj_delta_CvV >= 0.05 ~ "SigDE in Combined, Same Response",
-    padj_Combined > 0.05 & padj_Naive < 0.05 & padj_delta_CvV >= 0.05 ~ "SigDE in Naive, Same Response", 
-    padj_Combined > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Combined) | is.na(padj_Naive) ~ "NotDE"))
+    coalesce(padj_Combined, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_CvV, 1) >= 0.05 ~ "Shared SigDE, Same Response", 
+    coalesce(padj_Combined, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_CvV, 1) < 0.05 ~ "Shared SigDE, Different Response",  
+    coalesce(padj_Combined, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta_CvV, 1) < 0.05 ~ "SigDE in Combined, Different Response",
+    coalesce(padj_Combined, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05  & coalesce(padj_delta_CvV, 1) < 0.05 ~ "SigDE in Naive, Different Response", 
+    coalesce(padj_Combined, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta_CvV, 1) >= 0.05 ~ "SigDE in Combined, Same Response",
+    coalesce(padj_Combined, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_CvV, 1) >= 0.05 ~ "SigDE in Naive, Same Response", 
+    TRUE ~ "NotDE"))
 
 ##Check frequency of each Comparison case
 table(DES_C6_wide$CompareDEG_Comb)
@@ -531,13 +531,13 @@ DEG_Cross_C6_C.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Combined, y = L2FC_Naive, 
 length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="SigDE in Naive, Different Response")])
 
 ##Stronger in Naive
-length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) > abs(DES_C6_wide$L2FC_Combined)))])
+length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) > abs(DES_C6_wide$lfc_shrunk_Combined)))])
 
 ##Unique to Combined
 length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="SigDE in Combined, Different Response")])
 
 ##Stronger in Combined
-length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) < abs(DES_C6_wide$L2FC_Combined)))])
+length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) < abs(DES_C6_wide$lfc_shrunk_Combined)))])
 
 
 ```
@@ -552,19 +552,19 @@ res_delta_Nutr <- results(DES_C6, contrast=list(
   c("Treatment_Naive_vs_Ambient"),
   c("Treatment_Nutrients_vs_Ambient")))
 
-DES_C6_wide$padj_delta_NvV <- res_delta_Nutr$padj
+##Add adjusted p value of the difference between treatments (matched by gene)
+DES_C6_wide <- DES_C6_wide %>% left_join(data.frame(gene = rownames(res_delta_Nutr), padj_delta_NvV = res_delta_Nutr$padj), by = "gene")
 
 ##Add Compare column for Naive vs Nutrients
 DES_C6_wide <- DES_C6_wide %>%
   mutate(CompareDEG_Nutr = case_when(
-    padj_Nutrients < 0.05 & padj_Naive < 0.05 & padj_delta_NvV >= 0.05 ~ "Shared SigDE, Same Response", 
-    padj_Nutrients < 0.05 & padj_Naive < 0.05 & padj_delta_NvV < 0.05 ~ "Shared SigDE, Different Response",  
-    padj_Nutrients < 0.05 & padj_Naive > 0.05 & padj_delta_NvV < 0.05 ~ "SigDE in Nutrients, Different Response",
-    padj_Nutrients > 0.05 & padj_Naive < 0.05  & padj_delta_NvV < 0.05 ~ "SigDE in Naive, Different Response", 
-    padj_Nutrients < 0.05 & padj_Naive > 0.05 & padj_delta_NvV >= 0.05 ~ "SigDE in Nutrients, Same Response",
-    padj_Nutrients > 0.05 & padj_Naive < 0.05 & padj_delta_NvV >= 0.05 ~ "SigDE in Naive, Same Response", 
-    padj_Nutrients > 0.05 & padj_Naive > 0.05 ~ "NotDE", 
-    is.na(padj_Nutrients) | is.na(padj_Naive) ~ "NotDE"))
+    coalesce(padj_Nutrients, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_NvV, 1) >= 0.05 ~ "Shared SigDE, Same Response", 
+    coalesce(padj_Nutrients, 1) < 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_NvV, 1) < 0.05 ~ "Shared SigDE, Different Response",  
+    coalesce(padj_Nutrients, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta_NvV, 1) < 0.05 ~ "SigDE in Nutrients, Different Response",
+    coalesce(padj_Nutrients, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05  & coalesce(padj_delta_NvV, 1) < 0.05 ~ "SigDE in Naive, Different Response", 
+    coalesce(padj_Nutrients, 1) < 0.05 & coalesce(padj_Naive, 1) >= 0.05 & coalesce(padj_delta_NvV, 1) >= 0.05 ~ "SigDE in Nutrients, Same Response",
+    coalesce(padj_Nutrients, 1) >= 0.05 & coalesce(padj_Naive, 1) < 0.05 & coalesce(padj_delta_NvV, 1) >= 0.05 ~ "SigDE in Naive, Same Response", 
+    TRUE ~ "NotDE"))
 
 ##Check frequency of each Comparison case
 table(DES_C6_wide$CompareDEG_Nutr)
@@ -643,13 +643,13 @@ DEG_Cross_C6_N.plot<-ggplot(DES_C6_wide, aes(x = L2FC_Nutrients, y = L2FC_Naive,
 length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="SigDE in Naive, Different Response")])
 
 ##Stronger in Naive
-length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) > abs(DES_C6_wide$L2FC_Nutrients)))])
+length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) > abs(DES_C6_wide$lfc_shrunk_Nutrients)))])
 
 ##Unique to Nutrients
 length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="SigDE in Nutrients, Different Response")])
 
 ##Stronger in Nutrients
-length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) < abs(DES_C6_wide$L2FC_Nutrients)))])
+length(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) < abs(DES_C6_wide$lfc_shrunk_Nutrients)))])
 
 
 ```
@@ -683,7 +683,7 @@ Genes_C6_T.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Temperature < 0.05 &
 #### Temperature vs Naive
 ```{r}
 #### Unique or Stronger in Primed
-Temp_Naive_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="SigDE in Temperature, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) < abs(DES_C6_wide$L2FC_Temperature)))])
+Temp_Naive_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="SigDE in Temperature, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) < abs(DES_C6_wide$lfc_shrunk_Temperature)))])
 
 ##Up-regulated
 Genes_C6_TvV.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Temperature < 0.05 &
@@ -696,7 +696,7 @@ Genes_C6_TvV.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Temperature < 0.05 &
                                         DES_C6_wide$gene %in% Temp_Naive_Genes)]
 
 #### Unique or Stronger in Naive
-Naive_Temp_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="SigDE in Naive, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) > abs(DES_C6_wide$L2FC_Temperature)))])
+Naive_Temp_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="SigDE in Naive, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Temp=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) > abs(DES_C6_wide$lfc_shrunk_Temperature)))])
 
 ##Up-regulated
 Genes_C6_VvT.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Naive < 0.05 &
@@ -727,7 +727,7 @@ Genes_C6_N.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Nutrients < 0.05 &
 #### Nutrients vs Naive
 ```{r}
 #### Unique or Stronger in Primed
-Nutr_Naive_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="SigDE in Nutrients, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) < abs(DES_C6_wide$L2FC_Nutrients)))])
+Nutr_Naive_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="SigDE in Nutrients, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) < abs(DES_C6_wide$lfc_shrunk_Nutrients)))])
 
 ##Up-regulated
 Genes_C6_NvV.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Nutrients < 0.05 &
@@ -740,7 +740,7 @@ Genes_C6_NvV.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Nutrients < 0.05 &
                                         DES_C6_wide$gene %in% Nutr_Naive_Genes)]
 
 #### Unique or Stronger in Naive
-Naive_Nutr_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="SigDE in Naive, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) > abs(DES_C6_wide$L2FC_Nutrients)))])
+Naive_Nutr_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="SigDE in Naive, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Nutr=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) > abs(DES_C6_wide$lfc_shrunk_Nutrients)))])
 
 ##Up-regulated
 Genes_C6_VvN.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Naive < 0.05 &
@@ -771,7 +771,7 @@ Genes_C6_C.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Combined < 0.05 &
 #### Combined vs Naive
 ```{r}
 #### Unique or Stronger in Primed
-Comb_Naive_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="SigDE in Combined, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) < abs(DES_C6_wide$L2FC_Combined)))])
+Comb_Naive_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="SigDE in Combined, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) < abs(DES_C6_wide$lfc_shrunk_Combined)))])
 
 ##Up-regulated
 Genes_C6_CvV.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Combined < 0.05 &
@@ -784,7 +784,7 @@ Genes_C6_CvV.dn<-DES_C6_wide$gene[which(DES_C6_wide$padj_Combined < 0.05 &
                                         DES_C6_wide$gene %in% Comb_Naive_Genes)]
 
 #### Unique or Stronger in Naive
-Naive_Comb_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="SigDE in Naive, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$L2FC_Naive) > abs(DES_C6_wide$L2FC_Combined)))])
+Naive_Comb_Genes<-c(DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="SigDE in Naive, Different Response")], DES_C6_wide$gene[which(DES_C6_wide$CompareDEG_Comb=="Shared SigDE, Different Response" & (abs(DES_C6_wide$lfc_shrunk_Naive) > abs(DES_C6_wide$lfc_shrunk_Combined)))])
 
 ##Up-regulated
 Genes_C6_VvC.up<-DES_C6_wide$gene[which(DES_C6_wide$padj_Naive < 0.05 &
@@ -1126,11 +1126,13 @@ unique(GO_Terms_C6$Description)
 
 #### Set Process Categories
 ```{r}
-GO_Terms_C6$Group<-"Proteolysis"
+##Assign each GO term to a process group
+GO_Terms_C6$Group<-NA_character_
 
 ##Protein Degradation
 Protein_Degradation<-c("proteasome-mediated ubiquitin-dependent protein catabolic process", "proteolysis involved in protein catabolic process", "ubiquitin-dependent protein catabolic process", "proteasomal protein catabolic process", "ubiquitin-dependent ERAD pathway", "protein ubiquitination", "proteolysis", "endoplasmic reticulum unfolded protein response") 
 
+GO_Terms_C6$Group[which(GO_Terms_C6$Description %in% Protein_Degradation)]<-"Proteolysis"
 ##DNA Repair
 DNA_Repair<-c("DNA repair", "double-strand break repair via break-induced replication", "double-strand break repair", "double-strand break repair via homologous recombination", "protein K63-linked ubiquitination", "telomere maintenance", "mismatch repair") 
 GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  DNA_Repair)]<-"DNA Repair"
@@ -1159,6 +1161,9 @@ GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Metabolism)]<-"Metabolism"
 Organization<-c("cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", 
 "homophilic cell adhesion via plasma membrane adhesion molecules")
 GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Organization)]<-"Organization"
+
+##Check for GO terms without a process group
+if(any(is.na(GO_Terms_C6$Group))) warning("GO terms without a process group: ", paste(unique(GO_Terms_C6$Description[is.na(GO_Terms_C6$Group)]), collapse="; "))
 
 GO_Terms_C6$Group<-factor(GO_Terms_C6$Group, levels=c("Defense", "Proteolysis", "DNA Repair", 
                                                       "Synthesis", "Cell Cycle", "Metabolism", 
@@ -1353,6 +1358,38 @@ GO_C6_Compare_Diff_Terms2.plot<-ggplot(data=GO_Terms_C6_Diff_Group2, aes(x=Treat
 
 #### Figure 4A-C
 ```{r}
+##Number of DEGs [up, down] relative to Ambient
+DEG_n<-function(cmp){
+  x<-all_res_C6[which(all_res_C6$comparison==cmp & all_res_C6$padj<0.05),]
+  paste0(nrow(x), "\n[", sum(x$log2FoldChange>0), ", ", sum(x$log2FoldChange<0), "] DEGs")
+}
+
+##Number of treatment-specific (unique or stronger) response genes
+Resp_n<-function(cases, group){
+  n<-sum(DES_C6_wide[[cases]]==group, na.rm=TRUE)
+  paste0(n, ifelse(n==1, " DEG", " DEGs"))
+}
+
+##Add text boxes to panels
+Box_C6<-function(p, top, bottom){
+  p+
+    annotate(geom="label", x=-11, y=11, hjust=0, vjust=1, label=top, size=sig.sz,
+             label.r=unit(0, "lines"), label.padding=unit(0.6, "lines"), lineheight=1)+
+    annotate(geom="label", x=0.6, y=-11, hjust=0, vjust=0, label=bottom, size=sig.sz,
+             label.r=unit(0, "lines"), label.padding=unit(0.6, "lines"), lineheight=1)
+}
+
+DEG_Cross_C6_T.plot<-Box_C6(DEG_Cross_C6_T.plot,
+  top=paste0("Naive\nv. Ambient: ", DEG_n("Naive vs Ambient"), "\nv. Temperature-\nPrimed Response:\n", Resp_n("SumCases_Temp", "Naive")),
+  bottom=paste0("Temperature-Primed\nv. Ambient: ", DEG_n("Temperature vs Ambient"), "\nv. Naive Response:\n", Resp_n("SumCases_Temp", "Temperature-Primed")))
+
+DEG_Cross_C6_N.plot<-Box_C6(DEG_Cross_C6_N.plot,
+  top=paste0("Naive\nv. Nutrient-Primed\nResponse: ", Resp_n("SumCases_Nutr", "Naive")),
+  bottom=paste0("Nutrient-Primed\nv. Ambient: ", DEG_n("Nutrients vs Ambient"), "\nv. Naive Response:\n", Resp_n("SumCases_Nutr", "Nutrient-Primed")))
+
+DEG_Cross_C6_C.plot<-Box_C6(DEG_Cross_C6_C.plot,
+  top=paste0("Naive\nv. Combined-Primed\nResponse: ", Resp_n("SumCases_Comb", "Naive")),
+  bottom=paste0("Combined-Primed\nv. Ambient: ", DEG_n("Combined vs Ambient"), "\nv. Naive Response:\n", Resp_n("SumCases_Comb", "Combined-Primed")))
 
 ##Create Panels
 DEG_Cross_C6_fig<-plot_grid(DEG_Cross_C6_T.plot, DEG_Cross_C6_N.plot,
@@ -1416,7 +1453,10 @@ GO_Enrich_C6<-GO_Enrich_C6 %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Rati
 GO_Enrich_C6<-GO_Enrich_C6[,c("Timepoint", "Response" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
 
 ##Decimals
-GO_Enrich_C6<-GO_Enrich_C6 %>% mutate(across(where(is.numeric), ~round(.,3)))
+##Significant figures for p values
+##p Adj. is the Benjamini-Hochberg adjusted p value and q is the Storey q value from clusterProfiler
+GO_Enrich_C6<-GO_Enrich_C6 %>% mutate(across(c("p", "p Adj.", "q"), ~signif(., 3))) %>%
+  dplyr::rename("p (raw)" = p, "p Adj. (BH)" = "p Adj.", "q (Storey)" = q)
   
 ##Save
 write.csv(GO_Enrich_C6, "Tables/TableS8_GO_Enrichment_Challenge_C6.csv", row.names=FALSE)
