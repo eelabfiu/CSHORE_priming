@@ -121,9 +121,9 @@ resultsNames(DES_C6)
 #### Extract Contrasts
 ```{r}
 
-## Wrapper to extract results for all contrasts 
+##Functions to extract results for all contrasts
 
-# -- Helper to uniquely match a coef name from resultsNames() --
+##Find model coefficient name
 .find_coef <- function(nn, pattern) {
   hits <- grep(pattern, nn, value = TRUE)
   if (length(hits) != 1L) {
@@ -133,18 +133,18 @@ resultsNames(DES_C6)
   hits
 }
 
-# -- Core: run a comparison and attach shrunken LFC correctly --
+##Results for one contrast with shrunken log2 fold change
 .results_with_shrink <- function(dds, contrast_or_name, label) {
-  # 1) Unshrunken results (for p/padj)
+  ##Results for p values
   if (is.character(contrast_or_name) && length(contrast_or_name) == 1L) {
-    # single coefficient -> use name=
+    ##Single coefficient
     res <- results(dds, name = contrast_or_name)
-    # 2) Shrink with apeglm (only valid for coef/name)
+    ##Shrink log2 fold change with apeglm
     lfc_shr <- lfcShrink(dds, coef = contrast_or_name, type = "apeglm")$log2FoldChange
   } else {
-    # list / linear contrast -> use contrast=
+    ##Combination of coefficients
     res <- results(dds, contrast = contrast_or_name)
-    # 2) Shrink with ashr (supports contrasts)
+    ##Shrink log2 fold change with ashr
     lfc_shr <- lfcShrink(dds, contrast = contrast_or_name, type = "ashr")$log2FoldChange
   }
 
@@ -155,33 +155,33 @@ resultsNames(DES_C6)
   out
 }
 
-# -- Public wrapper using Treatment (Ambient ref) --
+##Results for all contrasts (Ambient as reference level)
 run_all_DESeq2_contrasts_C6 <- function(dds,
                                      treatments = c("Naive", "Temperature","Nutrients","Combined"),
                                      treatment_ref = "Ambient") {
   stopifnot(inherits(dds, "DESeqDataSet"))
   nn <- resultsNames(dds)
 
-  # Coef name resolvers (adjust regex if your names differ slightly)
+  ##Coefficient names
   trt_coef  <- function(trt)
     .find_coef(nn, sprintf("^Treatment_%s[_]*vs[_]*%s$", trt, treatment_ref))
   
   out <- list()
 
-  # A) Treatment vs Ambient: single coef -> name=
+  ##Treatment vs Ambient
   for (trt in treatments) {
     lab <- sprintf("%s vs %s", trt, treatment_ref)
     out[[lab]] <- .results_with_shrink(dds, contrast_or_name = trt_coef(trt), label = lab)
   }
 
 
-  # D) Direct treatment vs treatment comparisons
+  ##Direct treatment comparisons
   if (length(treatments) >= 2) {
     for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
       if (i >= j) next
       t1 <- treatments[i]; t2 <- treatments[j]
 
-      # main coefs only
+      ##Main effects
       lab_C6 <- sprintf("%s vs %s", t1, t2)
       out[[lab_C6]] <- .results_with_shrink(
         dds,
@@ -201,7 +201,7 @@ run_all_DESeq2_contrasts_C6 <- function(dds,
 
 ```{r}
 
-# Run all contrasts:
+##Run all contrasts
 all_res_C6 <- run_all_DESeq2_contrasts_C6(DES_C6)
 head(all_res_C6)
 
@@ -213,14 +213,14 @@ unique(all_res_C6$comparison)
 ```{r}
 summarise_DE_counts_C6 <- function(all_res_C6) {
   
-  # --- Parse comparison labels into num / den ---
-  pattern <- "^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$"
+  ##Treatments of each comparison
+  pattern <- "^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$"
 
   parsed <- all_res_C6 %>%
     mutate(num = str_match(comparison, pattern)[, 2],
            den = str_match(comparison, pattern)[, 3]
   )
-  # --- Define contrasts of interest ---
+  ##Contrasts of interest
   wanted <- tibble(
     num = c("Naive", "Temperature","Nutrients","Combined",   
             "Naive", "Naive", "Naive"),
@@ -228,7 +228,7 @@ summarise_DE_counts_C6 <- function(all_res_C6) {
             "Temperature","Nutrients","Combined")
   )
   
-  # --- Summarise significant DE genes per contrast ---
+  ##Number of significant DEGs per contrast
   DE_tab <- parsed %>%
     semi_join(wanted, by = c("num","den")) %>%
     group_by(num, den) %>%

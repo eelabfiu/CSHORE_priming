@@ -1783,9 +1783,9 @@ resultsNames(DES_C6)</code></pre>
 ## [7] &quot;Treatment_Temperature_vs_Ambient&quot;</code></pre>
 <div id="extract-contrasts" class="section level4">
 <h4>Extract Contrasts</h4>
-<pre class="r"><code>## Wrapper to extract results for all contrasts 
+<pre class="r"><code>##Functions to extract results for all contrasts
 
-# -- Helper to uniquely match a coef name from resultsNames() --
+##Find model coefficient name
 .find_coef &lt;- function(nn, pattern) {
   hits &lt;- grep(pattern, nn, value = TRUE)
   if (length(hits) != 1L) {
@@ -1795,18 +1795,18 @@ resultsNames(DES_C6)</code></pre>
   hits
 }
 
-# -- Core: run a comparison and attach shrunken LFC correctly --
+##Results for one contrast with shrunken log2 fold change
 .results_with_shrink &lt;- function(dds, contrast_or_name, label) {
-  # 1) Unshrunken results (for p/padj)
+  ##Results for p values
   if (is.character(contrast_or_name) &amp;&amp; length(contrast_or_name) == 1L) {
-    # single coefficient -&gt; use name=
+    ##Single coefficient
     res &lt;- results(dds, name = contrast_or_name)
-    # 2) Shrink with apeglm (only valid for coef/name)
+    ##Shrink log2 fold change with apeglm
     lfc_shr &lt;- lfcShrink(dds, coef = contrast_or_name, type = &quot;apeglm&quot;)$log2FoldChange
   } else {
-    # list / linear contrast -&gt; use contrast=
+    ##Combination of coefficients
     res &lt;- results(dds, contrast = contrast_or_name)
-    # 2) Shrink with ashr (supports contrasts)
+    ##Shrink log2 fold change with ashr
     lfc_shr &lt;- lfcShrink(dds, contrast = contrast_or_name, type = &quot;ashr&quot;)$log2FoldChange
   }
 
@@ -1817,33 +1817,33 @@ resultsNames(DES_C6)</code></pre>
   out
 }
 
-# -- Public wrapper using Treatment (Ambient ref) --
+##Results for all contrasts (Ambient as reference level)
 run_all_DESeq2_contrasts_C6 &lt;- function(dds,
                                      treatments = c(&quot;Naive&quot;, &quot;Temperature&quot;,&quot;Nutrients&quot;,&quot;Combined&quot;),
                                      treatment_ref = &quot;Ambient&quot;) {
   stopifnot(inherits(dds, &quot;DESeqDataSet&quot;))
   nn &lt;- resultsNames(dds)
 
-  # Coef name resolvers (adjust regex if your names differ slightly)
+  ##Coefficient names
   trt_coef  &lt;- function(trt)
     .find_coef(nn, sprintf(&quot;^Treatment_%s[_]*vs[_]*%s$&quot;, trt, treatment_ref))
   
   out &lt;- list()
 
-  # A) Treatment vs Ambient: single coef -&gt; name=
+  ##Treatment vs Ambient
   for (trt in treatments) {
     lab &lt;- sprintf(&quot;%s vs %s&quot;, trt, treatment_ref)
     out[[lab]] &lt;- .results_with_shrink(dds, contrast_or_name = trt_coef(trt), label = lab)
   }
 
 
-  # D) Direct treatment vs treatment comparisons
+  ##Direct treatment comparisons
   if (length(treatments) &gt;= 2) {
     for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
       if (i &gt;= j) next
       t1 &lt;- treatments[i]; t2 &lt;- treatments[j]
 
-      # main coefs only
+      ##Main effects
       lab_C6 &lt;- sprintf(&quot;%s vs %s&quot;, t1, t2)
       out[[lab_C6]] &lt;- .results_with_shrink(
         dds,
@@ -1856,7 +1856,7 @@ run_all_DESeq2_contrasts_C6 &lt;- function(dds,
   bind_rows(out) %&gt;%
     relocate(gene, comparison, lfc_shrunk, log2FoldChange, lfcSE, stat, pvalue, padj)
 }</code></pre>
-<pre class="r"><code># Run all contrasts:
+<pre class="r"><code>##Run all contrasts
 all_res_C6 &lt;- run_all_DESeq2_contrasts_C6(DES_C6)
 head(all_res_C6)</code></pre>
 <div data-pagedtable="false">
@@ -1876,14 +1876,14 @@ head(all_res_C6)</code></pre>
 <h3>Significant Differential Expression</h3>
 <pre class="r"><code>summarise_DE_counts_C6 &lt;- function(all_res_C6) {
   
-  # --- Parse comparison labels into num / den ---
-  pattern &lt;- &quot;^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$&quot;
+  ##Treatments of each comparison
+  pattern &lt;- &quot;^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$&quot;
 
   parsed &lt;- all_res_C6 %&gt;%
     mutate(num = str_match(comparison, pattern)[, 2],
            den = str_match(comparison, pattern)[, 3]
   )
-  # --- Define contrasts of interest ---
+  ##Contrasts of interest
   wanted &lt;- tibble(
     num = c(&quot;Naive&quot;, &quot;Temperature&quot;,&quot;Nutrients&quot;,&quot;Combined&quot;,   
             &quot;Naive&quot;, &quot;Naive&quot;, &quot;Naive&quot;),
@@ -1891,7 +1891,7 @@ head(all_res_C6)</code></pre>
             &quot;Temperature&quot;,&quot;Nutrients&quot;,&quot;Combined&quot;)
   )
   
-  # --- Summarise significant DE genes per contrast ---
+  ##Number of significant DEGs per contrast
   DE_tab &lt;- parsed %&gt;%
     semi_join(wanted, by = c(&quot;num&quot;,&quot;den&quot;)) %&gt;%
     group_by(num, den) %&gt;%

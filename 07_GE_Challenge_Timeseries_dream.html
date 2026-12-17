@@ -1681,6 +1681,8 @@ DEG</a></li>
 <ul>
 <li><a href="#figure-5" id="toc-figure-5">Figure 5</a></li>
 <li><a href="#figure-s7" id="toc-figure-s7">Figure S7</a></li>
+<li><a href="#figure-x-go-divergence-between-temperature-primed-and-naive" id="toc-figure-x-go-divergence-between-temperature-primed-and-naive">Figure
+X GO Divergence Between Temperature-Primed and Naive</a></li>
 </ul></li>
 <li><a href="#tables" id="toc-tables">Tables</a>
 <ul>
@@ -1823,7 +1825,7 @@ Con_Chal&lt;-bind_rows(
 Con_Chal$Name&lt;-paste0(&quot;K&quot;, seq_len(nrow(Con_Chal)))
 
 ##Extract results for all contrasts
-##lfc_shrunk holds the limma log2 fold change and is used for comparisons of response strength below
+##limma log2 fold change (not shrunk) kept in the lfc_shrunk column used for comparisons of response strength below
 dream_results&lt;-function(fit, contrasts){
   bind_rows(lapply(seq_len(nrow(contrasts)), function(i){
     topTable(fit, coef=contrasts$Name[i], number=Inf, sort.by=&quot;none&quot;) %&gt;%
@@ -1890,22 +1892,22 @@ head(all_res_Chal)</code></pre>
 <h3>Significant Differential Expression</h3>
 <pre class="r"><code>summarise_DE_counts_Chal &lt;- function(all_res_Chal) {
 
-  # Pattern A: treatment contrasts like &quot;C2: Temperature vs Ambient&quot; (or with &quot;-&quot;)
-  rx_comp &lt;- &quot;^(C[1-6])\\s*:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$&quot;
-  # Pattern B: time contrasts like &quot;Time: C2 - C1 within Temperature&quot; (to ignore)
-  rx_time &lt;- &quot;^Time:\\s*(C[1-6])\\s*[-??????]\\s*C1\\s*within\\s*([A-Za-z0-9]+)\\s*$&quot;
+  ##Treatment contrasts (C2: Temperature vs Ambient)
+  rx_comp &lt;- &quot;^(C[1-6])\\s*:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$&quot;
+  ##Time contrasts (Time: C2 - C1 within Temperature), excluded below
+  rx_time &lt;- &quot;^Time:\\s*(C[1-6])\\s*[-]\\s*C1\\s*within\\s*([A-Za-z0-9]+)\\s*$&quot;
 
   df &lt;- all_res_Chal %&gt;%
     dplyr::mutate(comparison = as.character(comparison)) %&gt;%
-    # Try to parse as treatment contrast (A)
+    ##Treatment contrasts
     dplyr::mutate(.mA = str_match(comparison, rx_comp),
            TP_A = .mA[,2], NUM_A = .mA[,3], DEN_A = .mA[,4]) %&gt;%
-    # Try to parse as time contrast (B) just so we can recognize &amp; drop them
+    ##Time contrasts
     dplyr::mutate(.mB = str_match(comparison, rx_time),
            TP_B = .mB[,2], WITHIN_B = .mB[,3]) %&gt;%
     dplyr::select(-.mA, -.mB)
 
-  # Keep ONLY rows parsed as treatment contrasts (A): these have non-NA NUM_A &amp; DEN_A
+  ##Keep treatment contrasts
   parsed &lt;- df %&gt;%
     filter(!is.na(NUM_A), !is.na(DEN_A), !is.na(TP_A)) %&gt;%
     transmute(
@@ -1916,7 +1918,7 @@ head(all_res_Chal)</code></pre>
       log2FoldChange, lfcSE, pvalue, padj
     )
 
-  # Contrasts to report
+  ##Contrasts of interest
   wanted &lt;- tribble(
     ~num,          ~den,
     &quot;Temperature&quot;, &quot;Ambient&quot;,
@@ -2019,7 +2021,7 @@ Delta_Int %&gt;% filter(padj_Int &lt; 0.05) %&gt;% arrange(Timepoint, padj_Int)<
 {"columns":[{"label":["gene"],"name":[1],"type":["chr"],"align":["left"]},{"label":["Timepoint"],"name":[2],"type":["chr"],"align":["left"]},{"label":["padj_Int"],"name":[3],"type":["dbl"],"align":["right"]},{"label":["L2FC_Int"],"name":[4],"type":["dbl"],"align":["right"]}],"data":[{"1":"FUN_000355","2":"C2","3":"0.02510642","4":"-3.667701"},{"1":"FUN_030248","2":"C2","3":"0.02510642","4":"-3.308265"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
   </script>
 </div>
-<pre class="r"><code>##Time-matched differences: difference already present at C1 (p &lt; 0.05, same direction) and interaction p value (unadjusted)
+<pre class="r"><code>##Genes with time-matched differences: difference at C1 (p &lt; 0.05, same direction) and interaction (p &lt; 0.05)
 Delta_TM_C1&lt;-Delta_TM %&gt;% filter(Timepoint!=&quot;C1&quot;, padj_TM &lt; 0.05) %&gt;%
   left_join(all_res_Chal %&gt;% filter(comparison==&quot;C1: Temperature - Naive&quot;) %&gt;%
               transmute(gene, L2FC_C1=log2FoldChange, p_C1=pvalue), by=&quot;gene&quot;) %&gt;%
@@ -2036,12 +2038,11 @@ Delta_TM_C1 %&gt;% group_by(Timepoint) %&gt;%
 {"columns":[{"label":["Timepoint"],"name":[1],"type":["chr"],"align":["left"]},{"label":["TimeMatched"],"name":[2],"type":["int"],"align":["right"]},{"label":["Different_at_C1"],"name":[3],"type":["int"],"align":["right"]},{"label":["Median_L2FC_C1_Ratio"],"name":[4],"type":["dbl"],"align":["right"]},{"label":["Interaction_p05"],"name":[5],"type":["int"],"align":["right"]}],"data":[{"1":"C2","2":"8","3":"0","4":"-0.05","5":"8"},{"1":"C3","2":"18","3":"0","4":"0.04","5":"18"},{"1":"C5","2":"6","3":"0","4":"-0.02","5":"6"},{"1":"C6","2":"32","3":"1","4":"0.01","5":"22"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
   </script>
 </div>
-<p>Differences between Temperature-primed and Naive are not present at
-C1 (median C1 difference ~0% of the time-matched difference), so
-time-matched differences reflect responses induced during the Challenge.
-Most of these genes also have an interaction at p &lt; 0.05 (56 of 64),
-but only 2 genes (C2) remain significant after correction, as the
-interaction includes the variance of both C1 groups.</p>
+<p>Genes with time-matched differences between Temperature-primed and
+Naive do not differ at C1, so these differences develop during the
+Challenge. Most of these genes also have an interaction at p &lt; 0.05
+(56 of 64), but only 2 genes (C2) remain significant after
+correction.</p>
 <p>Save Differential Expression Results</p>
 <pre class="r"><code>save(all_res_Chal, file=&quot;Outputs/DE_Chal_Timeseries_dream.RData&quot;)</code></pre>
 <p>Load Differential Expression Results</p>
@@ -2142,7 +2143,7 @@ DES_Chal_res &lt;- DES_Chal_res %&gt;%
   mutate(Treatment = ifelse(contrast == &quot;Temperature vs Ambient&quot;, &quot;Temperature&quot;, &quot;Naive&quot;)) %&gt;%
   select(Timepoint, gene, Treatment, L2FC, lfcSE, lfc_shrunk, padj)
 
-# Wide table: one row per gene timepoint
+##One row per gene and timepoint
 DES_Chal_wide &lt;- DES_Chal_res %&gt;%
   pivot_wider(
     id_cols    = c(Timepoint, gene),
@@ -2151,16 +2152,16 @@ DES_Chal_wide &lt;- DES_Chal_res %&gt;%
   ) %&gt;%
   arrange(Timepoint, gene)
 
-# Extract Temperature vs Naive FDR directly from all_res_Chal
+##Adjusted p value of the difference between Temperature and Naive
 padj_delta_tbl &lt;- all_res_Chal %&gt;%
-  filter(str_detect(comparison, &quot;^C[1-6]:\\s*Temperature\\s*[-??????]\\s*Naive$&quot;)) %&gt;%
+  filter(str_detect(comparison, &quot;^C[1-6]:\\s*Temperature\\s*[-]\\s*Naive$&quot;)) %&gt;%
   transmute(
     gene,
     Timepoint = str_extract(comparison, &quot;^C[1-6]&quot;),
     padj_delta = padj
   )
 
-# Join FDR and classify
+##Add adjusted p value of the difference and classify
 DES_Chal_wide &lt;- DES_Chal_wide %&gt;%
   left_join(padj_delta_tbl, by = c(&quot;gene&quot;,&quot;Timepoint&quot;)) %&gt;%
   mutate(
@@ -3250,6 +3251,87 @@ ggsave(filename=&quot;Figures/03_GeneExp/Fig5_DEG_Challenge_Prime_Naive.plot_dre
 <pre class="r"><code>##Figure height from number of terms
 FigS7_height&lt;-sum(pmax(GO_Terms_Chal_Group_Sizes$count, 6))*0.5/2.54+6
 ggsave(filename=&quot;Figures/03_GeneExp/FigS7_GO_Enrich_Challenge_Prime_Naive.plot_dream.png&quot;, plot=GO_Chal_Compare.plot, dpi=300, width=16, height=FigS7_height, units=&quot;in&quot;, limitsize=FALSE)</code></pre>
+</div>
+<div id="figure-x-go-divergence-between-temperature-primed-and-naive" class="section level3">
+<h3>Figure X GO Divergence Between Temperature-Primed and Naive</h3>
+<p>Summary of Figure S7. Treatment-specific terms are enriched in one
+heated treatment but not the other at the same Timepoint and
+Regulation.</p>
+<pre class="r"><code>##Treatment-specific terms: enriched in one heated treatment but not the other (same Timepoint and Regulation)
+GO_Div&lt;-GO_Terms_Chal %&gt;%
+  dplyr::group_by(Timepoint, Regulation, Description) %&gt;%
+  dplyr::mutate(Specificity=ifelse(n_distinct(Treatment)==2, &quot;Shared&quot;, paste(as.character(Treatment), &quot;only&quot;))) %&gt;%
+  dplyr::ungroup()
+
+##Heating temperature at each timepoint
+Chal_Temp_x&lt;-c(C1=&quot;C1\n29 °C&quot;, C2=&quot;C2\n31 °C&quot;, C3=&quot;C3\n32 °C&quot;, C4=&quot;C4\n33 °C&quot;, C5=&quot;C5\n29 °C&quot;, C6=&quot;C6\n26 °C&quot;)
+
+##Panel A: number of shared and treatment-specific terms
+GO_Div_n&lt;-GO_Div %&gt;% dplyr::distinct(Timepoint, Regulation, Description, Specificity) %&gt;%
+  dplyr::count(Timepoint, Specificity) %&gt;%
+  complete(Timepoint=paste0(&quot;C&quot;, 1:6), Specificity=c(&quot;Shared&quot;, &quot;Temperature only&quot;, &quot;Naive only&quot;), fill=list(n=0)) %&gt;%
+  mutate(y=case_when(Specificity==&quot;Temperature only&quot; ~ n, Specificity==&quot;Naive only&quot; ~ -n, TRUE ~ NA_real_))
+
+GO_Div_shared&lt;-GO_Div_n %&gt;% filter(Specificity==&quot;Shared&quot;)
+GO_Div_bars&lt;-GO_Div_n %&gt;% filter(Specificity!=&quot;Shared&quot;) %&gt;%
+  mutate(Specificity=factor(Specificity, levels=c(&quot;Temperature only&quot;, &quot;Naive only&quot;),
+                            labels=c(&quot;Temperature-Primed only&quot;, &quot;Naive only&quot;)))
+ymax&lt;-max(abs(GO_Div_bars$y))+6
+
+GO_Div_A.plot&lt;-ggplot(GO_Div_bars, aes(x=Timepoint, y=y, fill=Specificity))+
+  geom_col(width=0.6, color=&quot;black&quot;, linewidth=0.3)+
+  geom_hline(yintercept=0)+
+  geom_text(data=GO_Div_bars %&gt;% filter(n&gt;0), aes(label=n, vjust=ifelse(y&gt;=0, -0.4, 1.4)), size=sig.sz)+
+  geom_label(data=GO_Div_shared, aes(x=Timepoint, y=ymax, label=paste0(&quot;Shared: &quot;, n)), inherit.aes=FALSE,
+             size=sig.sz-1, label.r=unit(0, &quot;lines&quot;))+
+  scale_fill_manual(values=c(&quot;Temperature-Primed only&quot;=Treat.colors.o[3], &quot;Naive only&quot;=Treat.colors.o[2]))+
+  scale_x_discrete(labels=Chal_Temp_x, expand=expansion(add=0.5))+
+  scale_y_continuous(limits=c(-ymax, ymax+2), labels=abs)+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz),
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour=&quot;black&quot;),
+        axis.text.y=element_text(size=axis.txt.sz, colour=&quot;black&quot;),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(x=&quot;Challenge Timepoint&quot;, y=&quot;Treatment-Specific\nEnriched GO Terms&quot;, fill=&quot;Enriched Terms&quot;)
+
+##Panel B: enriched terms by process group, treatment, and regulation
+GO_Div_grp&lt;-GO_Div %&gt;%
+  dplyr::group_by(Group, Timepoint, Treatment, Regulation) %&gt;%
+  dplyr::summarise(Terms=n(), Specific=sum(Specificity!=&quot;Shared&quot;), .groups=&quot;drop&quot;) %&gt;%
+  mutate(Type=ifelse(Specific&gt;0, &quot;Treatment-specific terms&quot;, &quot;Shared terms only&quot;),
+         Treatment=factor(Treatment, levels=c(&quot;Naive&quot;, &quot;Temperature&quot;), labels=c(&quot;Naive&quot;, &quot;Temperature-Primed&quot;)),
+         x=as.numeric(factor(Timepoint, levels=paste0(&quot;C&quot;, 1:6)))+ifelse(Treatment==&quot;Naive&quot;, -0.18, 0.18),
+         y=as.numeric(factor(Group, levels=rev(levels(GO_Terms_Chal$Group))))+ifelse(Regulation==&quot;Induced&quot;, 0.17, -0.17),
+         Fill=ifelse(Specific&gt;0, as.character(Treatment), &quot;Shared&quot;))
+
+GO_Div_B.plot&lt;-ggplot(GO_Div_grp, aes(x=x, y=y))+
+  geom_vline(xintercept=seq(1.5, 5.5, 1), color=&quot;grey85&quot;)+
+  geom_hline(yintercept=seq(1.5, 7.5, 1), color=&quot;grey85&quot;)+
+  geom_point(aes(shape=Regulation, size=Terms, fill=Fill, color=Treatment), stroke=0.9)+
+  scale_shape_manual(values=c(Induced=24, Repressed=25))+
+  scale_fill_manual(values=c(&quot;Naive&quot;=Treat.colors.o[2], &quot;Temperature-Primed&quot;=Treat.colors.o[3], &quot;Shared&quot;=&quot;white&quot;),
+                    breaks=c(&quot;Naive&quot;, &quot;Temperature-Primed&quot;, &quot;Shared&quot;),
+                    labels=c(&quot;Naive-specific&quot;, &quot;Temperature-Primed-specific&quot;, &quot;Shared only&quot;))+
+  scale_color_manual(values=c(&quot;Naive&quot;=Treat.colors.o[2], &quot;Temperature-Primed&quot;=Treat.colors.o[3]), guide=&quot;none&quot;)+
+  scale_size_continuous(range=c(2.5, 8), breaks=c(1, 3, 6, 9))+
+  scale_x_continuous(breaks=1:6, labels=Chal_Temp_x, limits=c(0.5, 6.5), expand=c(0, 0))+
+  scale_y_continuous(breaks=1:8, labels=rev(levels(GO_Terms_Chal$Group)), limits=c(0.5, 8.5), expand=c(0, 0))+
+  theme_bw()+
+  theme(panel.grid=element_blank(),
+        axis.title.x = element_text(size = axis.title.sz),
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour=&quot;black&quot;),
+        axis.text.y=element_text(size=axis.txt.sz, colour=&quot;black&quot;),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(x=&quot;Challenge Timepoint&quot;, y=&quot;Biological Process&quot;, fill=&quot;Enriched Terms&quot;, size=&quot;Number of Terms&quot;, shape=&quot;Regulation&quot;)+
+  guides(fill=guide_legend(override.aes=list(shape=21, size=5, color=c(Treat.colors.o[2], Treat.colors.o[3], &quot;black&quot;))),
+         shape=guide_legend(override.aes=list(size=5, fill=&quot;grey50&quot;)))
+
+GO_Div_fig&lt;-plot_grid(GO_Div_A.plot, GO_Div_B.plot, ncol=1, rel_heights=c(0.75, 1.25), labels=c(&quot;A&quot;, &quot;B&quot;), label_size=panel.lab.sz, align=&quot;v&quot;, axis=&quot;lr&quot;)
+ggsave(filename=&quot;Figures/03_GeneExp/FigX_GO_Divergence_Challenge_Prime_Naive_dream.png&quot;, plot=GO_Div_fig, dpi=300, width=13, height=13, units=&quot;in&quot;)</code></pre>
 </div>
 </div>
 <div id="tables" class="section level1">

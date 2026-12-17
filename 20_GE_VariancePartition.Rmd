@@ -248,7 +248,7 @@ write.csv(VP_DEG_Summary, "Tables/TableSX_VariancePartition_DEG_dream.csv", row.
 
 
 ### Collinearity of Design Factors
-Canonical correlation between factors. Values of 1 indicate factors that cannot be separated (e.g. tanks nested within treatments).
+Canonical correlation between factors. Values of 1 indicate factors that cannot be separated, such as tanks nested within treatments.
 
 ```{r}
 CC_Prime<-canCorPairs(~ Treatment + Timepoint + Genotype + Tank_Pr, as.data.frame(colData(DDS_Prime)))

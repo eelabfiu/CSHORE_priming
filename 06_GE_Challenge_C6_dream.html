@@ -1803,7 +1803,7 @@ Con_C6&lt;-bind_rows(
 Con_C6$Name&lt;-paste0(&quot;K&quot;, seq_len(nrow(Con_C6)))
 
 ##Extract results for all contrasts
-##lfc_shrunk holds the limma log2 fold change and is used for comparisons of response strength below
+##limma log2 fold change (not shrunk) kept in the lfc_shrunk column used for comparisons of response strength below
 dream_results&lt;-function(fit, contrasts){
   bind_rows(lapply(seq_len(nrow(contrasts)), function(i){
     topTable(fit, coef=contrasts$Name[i], number=Inf, sort.by=&quot;none&quot;) %&gt;%
@@ -1837,14 +1837,14 @@ head(all_res_C6)</code></pre>
 <h3>Significant Differential Expression</h3>
 <pre class="r"><code>summarise_DE_counts_C6 &lt;- function(all_res_C6) {
   
-  # --- Parse comparison labels into num / den ---
-  pattern &lt;- &quot;^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$&quot;
+  ##Treatments of each comparison
+  pattern &lt;- &quot;^(?:[^:]+:\\s*)?([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$&quot;
 
   parsed &lt;- all_res_C6 %&gt;%
     mutate(num = str_match(comparison, pattern)[, 2],
            den = str_match(comparison, pattern)[, 3]
   )
-  # --- Define contrasts of interest ---
+  ##Contrasts of interest
   wanted &lt;- tibble(
     num = c(&quot;Naive&quot;, &quot;Temperature&quot;,&quot;Nutrients&quot;,&quot;Combined&quot;,   
             &quot;Naive&quot;, &quot;Naive&quot;, &quot;Naive&quot;),
@@ -1852,7 +1852,7 @@ head(all_res_C6)</code></pre>
             &quot;Temperature&quot;,&quot;Nutrients&quot;,&quot;Combined&quot;)
   )
   
-  # --- Summarise significant DE genes per contrast ---
+  ##Number of significant DEGs per contrast
   DE_tab &lt;- parsed %&gt;%
     semi_join(wanted, by = c(&quot;num&quot;,&quot;den&quot;)) %&gt;%
     group_by(num, den) %&gt;%

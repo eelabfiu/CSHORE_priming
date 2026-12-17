@@ -1952,7 +1952,7 @@ Con_Prime&lt;-bind_rows(
 Con_Prime$Name&lt;-paste0(&quot;K&quot;, seq_len(nrow(Con_Prime)))
 
 ##Extract results for all contrasts
-##lfc_shrunk holds the limma log2 fold change and is used for comparisons of response strength below
+##limma log2 fold change (not shrunk) kept in the lfc_shrunk column used for comparisons of response strength below
 dream_results&lt;-function(fit, contrasts){
   bind_rows(lapply(seq_len(nrow(contrasts)), function(i){
     topTable(fit, coef=contrasts$Name[i], number=Inf, sort.by=&quot;none&quot;) %&gt;%
@@ -1989,7 +1989,7 @@ head(all_res)</code></pre>
 <h3>Significant Differential Expression</h3>
 <pre class="r"><code>summarise_DE_counts &lt;- function(all_res) {
   
-  # --- Parse comparison labels into Timepoint / num / den ---
+  ##Timepoint and treatments of each comparison
   parsed &lt;- all_res %&gt;%
     mutate(
       Timepoint = str_match(comparison, &quot;^(PP|RE)&quot;)[,2],
@@ -1997,7 +1997,7 @@ head(all_res)</code></pre>
       den       = str_match(comparison, &quot;(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$&quot;)[,2]
     )
   
-  # --- Define contrasts of interest ---
+  ##Contrasts of interest
   wanted &lt;- tibble(
     num = c(&quot;Temperature&quot;,&quot;Nutrients&quot;,&quot;Combined&quot;,   
             &quot;Nutrients&quot;,&quot;Temperature&quot;,&quot;Temperature&quot;,
@@ -2007,7 +2007,7 @@ head(all_res)</code></pre>
             &quot;Combined&quot;)
   )
   
-  # --- Summarise significant DE genes per contrast and timepoint ---
+  ##Number of significant DEGs per contrast and timepoint
   DE_tab &lt;- parsed %&gt;%
     semi_join(wanted, by = c(&quot;num&quot;,&quot;den&quot;)) %&gt;%
     filter(Timepoint %in% c(&quot;PP&quot;,&quot;RE&quot;)) %&gt;%

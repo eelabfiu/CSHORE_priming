@@ -257,7 +257,7 @@ Con_Prime<-bind_rows(
 Con_Prime$Name<-paste0("K", seq_len(nrow(Con_Prime)))
 
 ##Extract results for all contrasts
-##lfc_shrunk holds the limma log2 fold change and is used for comparisons of response strength below
+##limma log2 fold change (not shrunk) kept in the lfc_shrunk column used for comparisons of response strength below
 dream_results<-function(fit, contrasts){
   bind_rows(lapply(seq_len(nrow(contrasts)), function(i){
     topTable(fit, coef=contrasts$Name[i], number=Inf, sort.by="none") %>%
@@ -288,7 +288,7 @@ unique(all_res$comparison)
 
 summarise_DE_counts <- function(all_res) {
   
-  # --- Parse comparison labels into Timepoint / num / den ---
+  ##Timepoint and treatments of each comparison
   parsed <- all_res %>%
     mutate(
       Timepoint = str_match(comparison, "^(PP|RE)")[,2],
@@ -296,7 +296,7 @@ summarise_DE_counts <- function(all_res) {
       den       = str_match(comparison, "(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$")[,2]
     )
   
-  # --- Define contrasts of interest ---
+  ##Contrasts of interest
   wanted <- tibble(
     num = c("Temperature","Nutrients","Combined",   
             "Nutrients","Temperature","Temperature",
@@ -306,7 +306,7 @@ summarise_DE_counts <- function(all_res) {
             "Combined")
   )
   
-  # --- Summarise significant DE genes per contrast and timepoint ---
+  ##Number of significant DEGs per contrast and timepoint
   DE_tab <- parsed %>%
     semi_join(wanted, by = c("num","den")) %>%
     filter(Timepoint %in% c("PP","RE")) %>%

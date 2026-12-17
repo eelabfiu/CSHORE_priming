@@ -115,7 +115,7 @@ resultsNames(DES_Chal)
 #### Extract Contrasts
 ```{r}
 
-# --- Helper: uniquely match one coef name from resultsNames() ---
+##Find model coefficient name
 .find_coef <- function(nn, pattern) {
   hits <- grep(pattern, nn, value = TRUE)
   if (length(hits) != 1L) {
@@ -125,12 +125,12 @@ resultsNames(DES_Chal)
   hits
 }
 
-# --- Core: run results() + shrink, returning a tidy data.frame ---
+##Results for one contrast with shrunken log2 fold change
 .results_with_shrink <- function(dds, contrast_or_name, label) {
-  # Unshrunken results for inference
+  ##Results for p values
   if (is.character(contrast_or_name) && length(contrast_or_name) == 1L) {
     res <- results(dds, name = contrast_or_name)
-    # Shrinkage for display
+    ##Shrunken log2 fold change
     lfc_shr <- lfcShrink(dds, coef = contrast_or_name, type = "apeglm")$log2FoldChange
   } else {
     res <- results(dds, contrast = contrast_or_name)
@@ -143,7 +143,7 @@ resultsNames(DES_Chal)
   out
 }
 
-# --- Public wrapper using your coefficient names exactly as shown ---
+##Results for all contrasts (C1 and Ambient as reference levels)
 run_all_DESeq2_contrasts_Chal <- function(dds,
                                           treatments   = c("Temperature","Naive"),
                                           treatment_ref = "Ambient",
@@ -152,7 +152,7 @@ run_all_DESeq2_contrasts_Chal <- function(dds,
   stopifnot(inherits(dds, "DESeqDataSet"))
   nn <- resultsNames(dds)
 
-  # Resolvers for *one* timepoint / treatment at a time
+  ##Coefficient names for each timepoint and treatment
   trt_coef  <- function(trt)
     .find_coef(nn, paste0("^Treatment_", trt, "_vs_", treatment_ref, "$"))
 
@@ -183,14 +183,14 @@ run_all_DESeq2_contrasts_Chal <- function(dds,
   }
 
   ## C) Time change (tp - C1) within each treatment
-  # Ambient: single time coef
+  ##Time change within Ambient
   for (tp in time_alt) {
     lab <- sprintf("Time: %s - %s within %s", tp, time_ref, treatment_ref)
     out_list[[paste0("Time_", tp, "_Ambient")]] <- .results_with_shrink(
       dds, contrast_or_name = time_coef(tp), label = lab
     )
   }
-  # Non-ambient: time main + interaction for each treatment
+  ##Time change within each heated treatment
   for (tp in time_alt) {
     for (trt in treatments) {
       lab <- sprintf("Time: %s - %s within %s", tp, time_ref, trt)
@@ -210,10 +210,10 @@ run_all_DESeq2_contrasts_Chal <- function(dds,
         t1 <- treatments[i]; t2 <- treatments[j]
         lab <- sprintf("%s: %s - %s", tp, t1, t2)
         if (tp == time_ref) {
-          # C1: main effects only
+          ##C1
           contr <- list(c(trt_coef(t1)), c(trt_coef(t2)))
         } else {
-          # C2..C6: (main + interaction) for each
+          ##C2-C6
           contr <- list(
             c(trt_coef(t1), inter_coef(t1, tp)),
             c(trt_coef(t2), inter_coef(t2, tp))
@@ -233,7 +233,7 @@ run_all_DESeq2_contrasts_Chal <- function(dds,
 
 ```{r, using the wrapper above}
 
-# Run all contrasts:
+##Run all contrasts
 all_res_Chal <- run_all_DESeq2_contrasts_Chal(DES_Chal)
 head(all_res_Chal)
 
@@ -248,22 +248,22 @@ unique(all_res_Chal$comparison)
 
 summarise_DE_counts_Chal <- function(all_res_Chal) {
 
-  # Pattern A: treatment contrasts like "C2: Temperature vs Ambient" (or with "-")
-  rx_comp <- "^(C[1-6])\\s*:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-??????])\\s*([A-Za-z0-9]+)\\s*$"
-  # Pattern B: time contrasts like "Time: C2 - C1 within Temperature" (to ignore)
-  rx_time <- "^Time:\\s*(C[1-6])\\s*[-??????]\\s*C1\\s*within\\s*([A-Za-z0-9]+)\\s*$"
+  ##Treatment contrasts (C2: Temperature vs Ambient)
+  rx_comp <- "^(C[1-6])\\s*:\\s*([A-Za-z0-9]+)\\s*(?:vs|[-])\\s*([A-Za-z0-9]+)\\s*$"
+  ##Time contrasts (Time: C2 - C1 within Temperature), excluded below
+  rx_time <- "^Time:\\s*(C[1-6])\\s*[-]\\s*C1\\s*within\\s*([A-Za-z0-9]+)\\s*$"
 
   df <- all_res_Chal %>%
     dplyr::mutate(comparison = as.character(comparison)) %>%
-    # Try to parse as treatment contrast (A)
+    ##Treatment contrasts
     dplyr::mutate(.mA = str_match(comparison, rx_comp),
            TP_A = .mA[,2], NUM_A = .mA[,3], DEN_A = .mA[,4]) %>%
-    # Try to parse as time contrast (B) just so we can recognize & drop them
+    ##Time contrasts
     dplyr::mutate(.mB = str_match(comparison, rx_time),
            TP_B = .mB[,2], WITHIN_B = .mB[,3]) %>%
     dplyr::select(-.mA, -.mB)
 
-  # Keep ONLY rows parsed as treatment contrasts (A): these have non-NA NUM_A & DEN_A
+  ##Keep treatment contrasts
   parsed <- df %>%
     filter(!is.na(NUM_A), !is.na(DEN_A), !is.na(TP_A)) %>%
     transmute(
@@ -274,7 +274,7 @@ summarise_DE_counts_Chal <- function(all_res_Chal) {
       log2FoldChange, lfcSE, pvalue, padj
     )
 
-  # Contrasts to report
+  ##Contrasts of interest
   wanted <- tribble(
     ~num,          ~den,
     "Temperature", "Ambient",
@@ -432,7 +432,7 @@ DES_Chal_res <- DES_Chal_res %>%
   mutate(Treatment = ifelse(contrast == "Temperature vs Ambient", "Temperature", "Naive")) %>%
   select(Timepoint, gene, Treatment, L2FC, lfcSE, lfc_shrunk, padj)
 
-# Wide table: one row per gene timepoint
+##One row per gene and timepoint
 DES_Chal_wide <- DES_Chal_res %>%
   pivot_wider(
     id_cols    = c(Timepoint, gene),
@@ -441,16 +441,16 @@ DES_Chal_wide <- DES_Chal_res %>%
   ) %>%
   arrange(Timepoint, gene)
 
-# Extract Temperature vs Naive FDR directly from all_res_Chal
+##Adjusted p value of the difference between Temperature and Naive
 padj_delta_tbl <- all_res_Chal %>%
-  filter(str_detect(comparison, "^C[1-6]:\\s*Temperature\\s*[-??????]\\s*Naive$")) %>%
+  filter(str_detect(comparison, "^C[1-6]:\\s*Temperature\\s*[-]\\s*Naive$")) %>%
   transmute(
     gene,
     Timepoint = str_extract(comparison, "^C[1-6]"),
     padj_delta = padj
   )
 
-# Join FDR and classify
+##Add adjusted p value of the difference and classify
 DES_Chal_wide <- DES_Chal_wide %>%
   left_join(padj_delta_tbl, by = c("gene","Timepoint")) %>%
   mutate(
