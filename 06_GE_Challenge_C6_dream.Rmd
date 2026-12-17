@@ -107,7 +107,7 @@ To determine the response to thermal stress (C6) across priming treatments, comp
 
 
 ### DEG with dream
-Assessing DEG's across Treatments with linear mixed models (limma-voom with variancePartition::dream), including Priming Tank and Challenge Tank as random effects.
+Assessing DEG's across Treatments with linear mixed models (limma-voom with variancePartition::dream), including Challenge Tank as a random effect.
 
 ```{r}
 ##Ambient as Reference Level
@@ -116,8 +116,8 @@ DDS_C6$Treatment <- relevel(factor(DDS_C6$Treatment), "Ambient")
 ##Sample Meta Data
 Meta_C6<-as.data.frame(colData(DDS_C6))
 
-##Model Formula with Genotype, Priming Tank, and Challenge Tank
-Form_C6<- ~ Genotype + Treatment + (1|Tank_Pr) + (1|Tank_Ch)
+##Model Formula with Genotype and Challenge Tank
+Form_C6<- ~ Genotype + Treatment + (1|Tank_Ch)
 
 ##TMM Normalization and Precision Weights
 DGE_C6<-calcNormFactors(DGEList(counts(DDS_C6)))
@@ -221,7 +221,7 @@ print(DE_C6_tab)
 
 
 
-Large transcriptomic responses to acute thermal stress in all Heated treatments relative to the Ambient control. Few genes differ between Primed treatments and Naive (0-6 DEGs).
+Large transcriptomic responses to acute thermal stress in all Heated treatments relative to the Ambient control. Few genes differ between Temperature or Combined Primed treatments and Naive (0-2 DEGs), with more differences between Nutrients Primed and Naive (95 DEGs).
 
 
 Save Differential Expression Results
@@ -894,7 +894,7 @@ GO_C6_VvN.all <- enricher(gene=Naive_Nutr_Genes, universe=Genes_C6,
 
 GO_C6_VvN.all
 ```
-4 enriched terms (based on 3 genes)
+No enriched terms
 
 
 ### Combined Primed
@@ -1024,7 +1024,7 @@ GO_C6_VvP.all
 
 ```
 
-8 enriched terms (based on 4 genes)
+No enriched terms
 
 ### Build Comparison Plot
 
@@ -1105,7 +1105,7 @@ Cell_Cycle<-c("DNA unwinding involved in DNA replication", "centriole replicatio
 GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Cell_Cycle)]<-"Cell Cycle"
 
 ##Protein Synthesis
-Protein_Synthesis<-c("regulation of DNA-templated transcription", "regulation of transcription by RNA polymerase II", "translation", "translational initiation", "endoplasmic reticulum to Golgi vesicle-mediated transport", "vesicle fusion", "intracellular protein transport", "retrograde vesicle-mediated transport, Golgi to endoplasmic reticulum")
+Protein_Synthesis<-c("regulation of DNA-templated transcription", "regulation of transcription by RNA polymerase II", "translation", "translational initiation", "endoplasmic reticulum to Golgi vesicle-mediated transport", "vesicle fusion", "intracellular protein transport", "retrograde vesicle-mediated transport, Golgi to endoplasmic reticulum", "vesicle-mediated transport")
 GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Protein_Synthesis)]<-"Synthesis"
 
 ##Defense
@@ -1122,7 +1122,7 @@ GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Metabolism)]<-"Metabolism"
 
 ##Organization
 Organization<-c("regulation of actin cytoskeleton organization", "cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", 
-"homophilic cell adhesion via plasma membrane adhesion molecules")
+"homophilic cell adhesion via plasma membrane adhesion molecules", "establishment of localization")
 GO_Terms_C6$Group[which(GO_Terms_C6$Description %in%  Organization)]<-"Organization"
 
 ##Check for GO terms without a process group

@@ -1,0 +1,31 @@
+"Dataset","DEG","Component","Genes","Median","Mean"
+"Priming (PP and RE)","DEG","Treatment",773,24.7,25.3
+"Priming (PP and RE)","DEG","Timepoint",773,4.69,7.68
+"Priming (PP and RE)","DEG","Timepoint x Treatment",773,21.4,21.7
+"Priming (PP and RE)","DEG","Genotype",773,3.47,5.78
+"Priming (PP and RE)","DEG","Priming Tank",773,0,1.35
+"Priming (PP and RE)","Not DEG","Treatment",15418,6.58,7.88
+"Priming (PP and RE)","Not DEG","Timepoint",15418,4.39,8.51
+"Priming (PP and RE)","Not DEG","Timepoint x Treatment",15418,6.72,8.23
+"Priming (PP and RE)","Not DEG","Genotype",15418,5.73,9.63
+"Priming (PP and RE)","Not DEG","Priming Tank",15418,0,3.39
+"Challenge C6","DEG","Treatment",7815,32.8,36.8
+"Challenge C6","DEG","Genotype",7815,5.93,9.2
+"Challenge C6","DEG","Priming Tank",7815,0,1.8
+"Challenge C6","DEG","Challenge Tank",7815,0.27,3.19
+"Challenge C6","Not DEG","Treatment",7769,8.37,9.15
+"Challenge C6","Not DEG","Genotype",7769,7.83,11.8
+"Challenge C6","Not DEG","Priming Tank",7769,0,3.51
+"Challenge C6","Not DEG","Challenge Tank",7769,0.667,5.37
+"Challenge Timeseries","DEG","Treatment",11385,2.33,3.61
+"Challenge Timeseries","DEG","Timepoint",11385,4.61,6.02
+"Challenge Timeseries","DEG","Timepoint x Treatment",11385,31.3,35.4
+"Challenge Timeseries","DEG","Genotype",11385,2.8,5.27
+"Challenge Timeseries","DEG","Priming Tank",11385,0,0.591
+"Challenge Timeseries","DEG","Challenge Tank",11385,7.63e-15,0.889
+"Challenge Timeseries","Not DEG","Treatment",6288,3.09,4.28
+"Challenge Timeseries","Not DEG","Timepoint",6288,5.26,6.65
+"Challenge Timeseries","Not DEG","Timepoint x Treatment",6288,11.2,12
+"Challenge Timeseries","Not DEG","Genotype",6288,4.5,8
+"Challenge Timeseries","Not DEG","Priming Tank",6288,0,0.921
+"Challenge Timeseries","Not DEG","Challenge Tank",6288,0,1.04

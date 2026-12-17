@@ -1,0 +1,306 @@
+---
+title: "Variance Partitioning of Gene Expression by Treatment, Genotype, and Tanks"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "12/17/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("edgeR")) BiocManager::install("edgeR")
+if (!require("variancePartition")) BiocManager::install("variancePartition")
+if (!require("BiocParallel")) BiocManager::install("BiocParallel")
+
+
+##Load Packages
+library(DESeq2) #Required for the DESeq Data Set
+library(edgeR) #Required for TMM normalization
+library(variancePartition) #Required for variance partitioning of gene expression
+library(BiocParallel) #Required for parallel model fitting
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+
+
+##Parallel processing for model fitting
+bp<-SnowParam(4, progressbar=FALSE)
+```
+
+
+### Graphing Parameters
+```{r}
+##Colors by Variance Component
+VP.colors<-c("Treatment"="#BA1E02FF", "Timepoint"="#FABA39FF", "Timepoint x Treatment"="#FE9F2FFF",
+             "Genotype"="#D8456CFF", "Priming Tank"="#3C3184FF", "Challenge Tank"="#28BBECFF",
+             "Residuals"="grey80")
+
+##Plot Feature Sizes
+axis.title.sz=18
+axis.txt.sz=14
+leg.title.sz=15
+leg.txt.sz=12
+panel.lab.sz=25
+```
+
+
+# Load Data
+Note: The DESeq Data Set and dream results were created in 05_GE_Priming_dream.Rmd, 06_GE_Challenge_C6_dream.Rmd, and 07_GE_Challenge_Timeseries_dream.Rmd
+
+```{r}
+##DESeq Data Set
+load(file = "Outputs/DESeqDataSet_dream.rda")
+
+##Differential Expression Results
+load(file = "Outputs/DE_Prime_dream.RData")
+load(file = "Outputs/DE_C6_dream.RData")
+load(file = "Outputs/DE_Chal_Timeseries_dream.RData")
+```
+
+
+# Variance Partitioning
+Percent of variance in expression of each gene explained by each factor of the experimental design. Model structure follows the dream models: Genotype, Timepoint, and Treatment as fixed effects and tanks as random effects. Tank variance therefore represents variation among tanks beyond the treatment effect.
+
+Note: With Treatment as a random effect, the heated vs ambient effect at C6 was absorbed by Challenge Tank (Ambient corals were the only treatment in their Challenge Tanks), and Genotype (three levels) was estimated near zero for most genes. Treatment and Genotype are therefore modeled as fixed effects.
+
+fitExtractVarPartModel requires all categorical variables to be random effects, so models are fit with lme4 (REML, voom precision weights) and variance components are calculated for each gene:
+- Fixed effects: variance of the fitted values of each model term
+- Random effects: variance component of each tank
+- Residuals: residual variance scaled by the mean precision weight
+
+```{r}
+##Function to calculate variance components for one gene
+var_terms<-function(i, E, W, meta, form){
+  d<-meta; d$y<-E[i,]; d$w<-W[i,]
+  fit<-try(lme4::lmer(update(form, y ~ .), data=d, weights=w, REML=TRUE,
+           control=lme4::lmerControl(calc.derivs=FALSE, check.conv.singular="ignore")), silent=TRUE)
+  if(inherits(fit, "try-error")) return(NULL)
+  ##Fixed effects
+  X<-lme4::getME(fit, "X"); b<-lme4::fixef(fit); a<-attr(X, "assign")
+  labs<-attr(terms(lme4::nobars(form)), "term.labels")
+  fixed<-sapply(seq_along(labs), function(k) var(as.vector(X[, a==k, drop=FALSE] %*% b[a==k])))
+  names(fixed)<-labs
+  ##Random effects
+  vc<-as.data.frame(lme4::VarCorr(fit))
+  random<-setNames(vc$vcov[vc$grp!="Residual"], vc$grp[vc$grp!="Residual"])
+  ##Residuals
+  resid<-c(Residuals=sigma(fit)^2*mean(1/d$w))
+  out<-c(fixed, random, resid)
+  out/sum(out)
+}
+
+##Function to filter genes, normalize, and fit variance partitioning models
+##Genes filtered as in the differential expression analyses (more than 10 counts in at least 3 samples)
+fit_varpart<-function(dds, form){
+  dds<-dds[rowSums(counts(dds) > 10 ) >= 3,]
+  meta<-as.data.frame(colData(dds))
+  dge<-calcNormFactors(DGEList(counts(dds)))
+  vobj<-voomWithDreamWeights(dge, form, meta, BPPARAM=bp)
+  vp<-bplapply(seq_len(nrow(vobj)), var_terms, E=vobj$E, W=vobj$weights, meta=meta, form=form, BPPARAM=bp)
+  names(vp)<-rownames(vobj)
+  vp<-vp[!sapply(vp, is.null)]
+  as.data.frame(do.call(rbind, vp)) %>% rownames_to_column("gene")
+}
+
+##Function to label variance components
+label_components<-function(x){
+  recode(x, "Tank_Pr"="Priming Tank", "Tank_Ch"="Challenge Tank",
+         "Timepoint:Treatment"="Timepoint x Treatment")
+}
+```
+
+
+### Priming
+Post-Priming (PP) and Recovery (RE) Timepoints, as in 05_GE_Priming_dream.Rmd
+
+```{r}
+##Subset Post Priming and Recovery Timepoints
+DDS_Prime<-TAGdds[,(colData(TAGdds)$Timepoint=="PP" | colData(TAGdds)$Timepoint=="RE")]
+colData(DDS_Prime) <- droplevels(colData(DDS_Prime))
+
+##Model Formula
+Form_VP_Prime<- ~ Genotype + Timepoint*Treatment + (1|Tank_Pr)
+
+##Fit Models
+VP_Prime<-fit_varpart(DDS_Prime, Form_VP_Prime)
+```
+
+
+### Challenge C6
+All treatments at the end of the Thermal Challenge, as in 06_GE_Challenge_C6_dream.Rmd
+
+```{r}
+##Subset final Challenge Timepoint
+DDS_C6<-TAGdds[,(colData(TAGdds)$Timepoint=="C6")]
+colData(DDS_C6) <- droplevels(colData(DDS_C6))
+
+##Model Formula
+Form_VP_C6<- ~ Genotype + Treatment + (1|Tank_Pr) + (1|Tank_Ch)
+
+##Fit Models
+VP_C6<-fit_varpart(DDS_C6, Form_VP_C6)
+```
+
+
+### Challenge Timeseries
+Ambient, Naive, and Temperature-Primed treatments across Challenge Timepoints, as in 07_GE_Challenge_Timeseries_dream.Rmd
+
+```{r}
+##Subset Challenge Timepoints and Temperature-Primed, Naive, and Ambient treatments
+DDS_Chal<-TAGdds[,(colData(TAGdds)$Phase=="Challenge")]
+DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
+colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
+
+##Model Formula
+Form_VP_Chal<- ~ Genotype + Timepoint*Treatment + (1|Tank_Pr) + (1|Tank_Ch)
+
+##Fit Models
+VP_Chal<-fit_varpart(DDS_Chal, Form_VP_Chal)
+```
+
+
+```{r}
+##Combine Datasets
+VP_All<-bind_rows(VP_Prime %>% mutate(Dataset="Priming (PP and RE)"),
+                  VP_C6 %>% mutate(Dataset="Challenge C6"),
+                  VP_Chal %>% mutate(Dataset="Challenge Timeseries")) %>%
+  pivot_longer(-c(gene, Dataset), names_to="Component", values_to="Variance") %>%
+  filter(!is.na(Variance)) %>%
+  mutate(Component=label_components(Component),
+         Component=factor(Component, levels=names(VP.colors)),
+         Dataset=factor(Dataset, levels=c("Priming (PP and RE)", "Challenge C6", "Challenge Timeseries")))
+
+save(VP_All, file="Outputs/GE_VariancePartition_dream.RData")
+```
+
+
+### Summary of Variance Components
+```{r}
+##Percent variance explained by each component
+VP_Summary<-VP_All %>% group_by(Dataset, Component) %>%
+  summarise(Genes=n(),
+            Median=signif(100*median(Variance), 3),
+            Mean=signif(100*mean(Variance), 3),
+            Q75=signif(100*quantile(Variance, 0.75), 3),
+            Genes_Over10=sum(Variance > 0.10),
+            Percent_Genes_Over10=signif(100*mean(Variance > 0.10), 3)) %>%
+  ungroup()
+VP_Summary
+
+##Number of genes for which each component explains the most variance (excluding Residuals)
+VP_Top<-VP_All %>% filter(Component!="Residuals") %>%
+  group_by(Dataset, gene) %>% slice_max(Variance, n=1, with_ties=FALSE) %>%
+  filter(Variance > 0) %>%
+  group_by(Dataset, Component) %>% summarise(Genes_Largest=n()) %>% ungroup()
+VP_Top
+
+VP_Table<-VP_Summary %>% left_join(VP_Top, by=c("Dataset", "Component")) %>%
+  mutate(Genes_Largest=coalesce(Genes_Largest, 0L))
+
+write.csv(VP_Table, "Tables/TableSX_VariancePartition_dream.csv", row.names=FALSE)
+```
+
+
+### Variance Components of Differentially Expressed Genes
+Comparing the variance explained by treatment and tanks for differentially expressed genes (padj < 0.05 vs Ambient) and the remaining genes
+
+```{r}
+##DEGs at Post-Priming
+DEG_Prime<-all_res %>% filter(grepl("^PP: .* vs Ambient", comparison), padj < 0.05) %>% pull(gene) %>% unique()
+
+##DEGs at C6
+DEG_C6<-all_res_C6 %>% filter(grepl("vs Ambient", comparison), padj < 0.05) %>% pull(gene) %>% unique()
+
+##DEGs across the Challenge Timeseries (vs Ambient and Temperature-Primed vs Naive)
+DEG_Chal<-all_res_Chal %>% filter(grepl("^C[1-6]: ", comparison), padj < 0.05) %>% pull(gene) %>% unique()
+
+VP_DEG<-VP_All %>%
+  mutate(DEG=case_when(Dataset=="Priming (PP and RE)" ~ gene %in% DEG_Prime,
+                       Dataset=="Challenge C6" ~ gene %in% DEG_C6,
+                       Dataset=="Challenge Timeseries" ~ gene %in% DEG_Chal),
+         DEG=ifelse(DEG, "DEG", "Not DEG"))
+
+VP_DEG_Summary<-VP_DEG %>% filter(Component!="Residuals") %>%
+  group_by(Dataset, DEG, Component) %>%
+  summarise(Genes=n(), Median=signif(100*median(Variance), 3), Mean=signif(100*mean(Variance), 3)) %>%
+  ungroup()
+VP_DEG_Summary
+
+write.csv(VP_DEG_Summary, "Tables/TableSX_VariancePartition_DEG_dream.csv", row.names=FALSE)
+```
+
+
+### Collinearity of Design Factors
+Canonical correlation between factors. Values of 1 indicate factors that cannot be separated (e.g. tanks nested within treatments).
+
+```{r}
+CC_Prime<-canCorPairs(~ Treatment + Timepoint + Genotype + Tank_Pr, as.data.frame(colData(DDS_Prime)))
+CC_C6<-canCorPairs(~ Treatment + Genotype + Tank_Pr + Tank_Ch, as.data.frame(colData(DDS_C6)))
+CC_Chal<-canCorPairs(~ Treatment + Timepoint + Genotype + Tank_Pr + Tank_Ch, as.data.frame(colData(DDS_Chal)))
+
+round(CC_Prime, 2)
+round(CC_C6, 2)
+round(CC_Chal, 2)
+```
+
+
+# Figures
+
+### Variance Partitioning
+```{r}
+VP_plot<-ggplot(VP_All, aes(x=Component, y=100*Variance, fill=Component)) +
+  geom_violin(scale="width", color=NA) +
+  geom_boxplot(width=0.08, fill="white", outlier.shape=NA) +
+  facet_wrap(~Dataset, nrow=1, scales="free_x") +
+  scale_fill_manual(values=VP.colors) +
+  ylab("Variance Explained (%)") + xlab("") +
+  theme_classic() +
+  theme(axis.text.x=element_text(angle=45, hjust=1, size=axis.txt.sz-2),
+        axis.text.y=element_text(size=axis.txt.sz),
+        axis.title=element_text(size=axis.title.sz),
+        strip.text=element_text(size=leg.title.sz),
+        strip.background=element_blank(),
+        legend.position="none")
+VP_plot
+
+ggsave("Figures/03_GeneExp/FigSX_VariancePartition_dream.png", VP_plot, width=16, height=6, dpi=300)
+```
+
+
+### Variance Explained by Treatment and Tanks for DEGs
+```{r}
+VP_DEG_plot<-VP_DEG %>% filter(Component %in% c("Treatment", "Timepoint x Treatment", "Priming Tank", "Challenge Tank")) %>%
+  ggplot(aes(x=Component, y=100*Variance, fill=DEG)) +
+  geom_boxplot(outlier.shape=NA) +
+  facet_wrap(~Dataset, nrow=1, scales="free_x") +
+  scale_fill_manual(values=c("DEG"="#BA1E02FF", "Not DEG"="grey80"), name="") +
+  coord_cartesian(ylim=c(0, 60)) +
+  ylab("Variance Explained (%)") + xlab("") +
+  theme_classic() +
+  theme(axis.text.x=element_text(angle=45, hjust=1, size=axis.txt.sz-2),
+        axis.text.y=element_text(size=axis.txt.sz),
+        axis.title=element_text(size=axis.title.sz),
+        strip.text=element_text(size=leg.title.sz),
+        strip.background=element_blank(),
+        legend.text=element_text(size=leg.txt.sz))
+VP_DEG_plot
+
+ggsave("Figures/03_GeneExp/FigSX_VariancePartition_DEG_dream.png", VP_DEG_plot, width=14, height=6, dpi=300)
+```

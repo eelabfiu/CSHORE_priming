@@ -106,7 +106,7 @@ DDS_Chal<-DDS_Chal[Chal_Genes_Keep,]
 Checking for differentially expressed genes at p < 0.05 between contrasts of interest between treatments at each timepoint.
 
 ### DEG with dream
-Assessing DEG's across Treatments for each Challenge Timepoint (C1-C6) with linear mixed models (limma-voom with variancePartition::dream), including Priming Tank and Challenge Tank as random effects.
+Assessing DEG's across Treatments for each Challenge Timepoint (C1-C6) with linear mixed models (limma-voom with variancePartition::dream), including Challenge Tank as a random effect.
 
 ```{r}
 ##Reference Levels
@@ -116,8 +116,8 @@ DDS_Chal$Treatment <- relevel(factor(DDS_Chal$Treatment), "Ambient")
 ##Sample Meta Data
 Meta_Chal<-as.data.frame(colData(DDS_Chal))
 
-##Model Formula with Genotype, Priming Tank, and Challenge Tank
-Form_Chal<- ~ Genotype + Timepoint*Treatment + (1|Tank_Pr) + (1|Tank_Ch)
+##Model Formula with Genotype and Challenge Tank
+Form_Chal<- ~ Genotype + Timepoint*Treatment + (1|Tank_Ch)
 
 ##TMM Normalization and Precision Weights
 DGE_Chal<-calcNormFactors(DGEList(counts(DDS_Chal)))
@@ -145,7 +145,10 @@ Con_Chal<-bind_rows(
                Expr=paste0("(Timepoint", tp, " + Timepoint", tp, ":Treatment", treatments, ")")))),
   ##Temperature-primed vs Naive at each timepoint
   bind_rows(lapply(c("C1", timepoints), function(tp)
-    data.frame(Comparison=paste0(tp, ": Temperature - Naive"), Expr=paste(trt_tp("Temperature", tp), "-", trt_tp("Naive", tp))))))
+    data.frame(Comparison=paste0(tp, ": Temperature - Naive"), Expr=paste(trt_tp("Temperature", tp), "-", trt_tp("Naive", tp))))),
+  ##Interaction: change from C1 to Cx in Temperature-primed vs change from C1 to Cx in Naive
+  data.frame(Comparison=paste0("Interaction: ", timepoints, " - C1, Temperature - Naive"),
+             Expr=paste0("Timepoint", timepoints, ":TreatmentTemperature - Timepoint", timepoints, ":TreatmentNaive")))
 Con_Chal$Name<-paste0("K", seq_len(nrow(Con_Chal)))
 
 ##Extract results for all contrasts
@@ -247,7 +250,72 @@ print(DE_Chal_tab)
 ```
 
 
-Throughout the Challenge, the transcriptional response of both Heated treatments peaks at C4 and remains relatively strong through C6. Temperature primed corals display fewer DEGs than Naive relative to Ambient early in the Challenge (C1-C3), with similar numbers from C4 to C6. Few genes differ directly between Primed and Naive throughout the Challenge (0-6 DEGs per timepoint).
+Throughout the Challenge, the transcriptional response of both Heated treatments peaks at C4 and remains relatively strong through C6. Temperature primed corals display fewer DEGs than Naive relative to Ambient at C1 and C3, with similar numbers at C2 and from C4 to C6. Few genes differ directly between Primed and Naive throughout the Challenge (0-32 DEGs per timepoint).
+
+
+### Primed vs Naive Interaction
+Comparing two tests of differences between Temperature-primed and Naive responses:
+
+Time-matched: (Temperature - Ambient) - (Naive - Ambient) at each Timepoint, equivalent to Temperature - Naive at that Timepoint. Includes differences already present at C1.
+
+Interaction: (Temperature at Cx - Temperature at C1) - (Naive at Cx - Naive at C1). Tests whether the change from the start of the Challenge differs between treatments, excluding differences present at C1.
+
+```{r}
+##Genes with different response between Temperature-primed and Naive (time-matched)
+Delta_TM<-all_res_Chal %>%
+  filter(grepl("^C[1-6]: Temperature - Naive$", comparison)) %>%
+  transmute(gene, Timepoint=substr(comparison, 1, 2), padj_TM=padj, L2FC_TM=log2FoldChange)
+
+##Genes with different change from C1 between Temperature-primed and Naive (interaction)
+Delta_Int<-all_res_Chal %>%
+  filter(grepl("^Interaction: ", comparison)) %>%
+  transmute(gene, Timepoint=str_extract(comparison, "C[2-6]"), padj_Int=padj, L2FC_Int=log2FoldChange)
+
+##Genes different between Temperature-primed and Naive at C1
+Delta_C1<-Delta_TM %>% filter(Timepoint=="C1") %>% transmute(gene, padj_C1=padj_TM)
+
+##Number of significant genes for each test and overlap
+Delta_Compare<-Delta_TM %>% filter(Timepoint!="C1") %>%
+  left_join(Delta_Int, by=c("gene", "Timepoint")) %>%
+  left_join(Delta_C1, by="gene") %>%
+  mutate(across(starts_with("padj"), ~coalesce(.x, 1))) %>%
+  group_by(Timepoint) %>%
+  summarise(TimeMatched=sum(padj_TM < 0.05),
+            Interaction=sum(padj_Int < 0.05),
+            Both=sum(padj_TM < 0.05 & padj_Int < 0.05),
+            TimeMatched_Only=sum(padj_TM < 0.05 & padj_Int >= 0.05),
+            Interaction_Only=sum(padj_TM >= 0.05 & padj_Int < 0.05),
+            TimeMatched_Different_at_C1=sum(padj_TM < 0.05 & padj_C1 < 0.05))
+
+##Add C1 for reference
+Delta_Compare<-bind_rows(
+  Delta_TM %>% filter(Timepoint=="C1") %>%
+    summarise(Timepoint="C1", TimeMatched=sum(coalesce(padj_TM, 1) < 0.05)),
+  Delta_Compare)
+Delta_Compare
+
+write.csv(Delta_Compare, "Tables/TableSX_Challenge_Primed_Naive_Interaction_dream.csv", row.names=FALSE)
+```
+
+```{r}
+##Genes with significant interaction
+Delta_Int %>% filter(padj_Int < 0.05) %>% arrange(Timepoint, padj_Int)
+
+##Time-matched differences: difference already present at C1 (p < 0.05, same direction) and interaction p value (unadjusted)
+Delta_TM_C1<-Delta_TM %>% filter(Timepoint!="C1", padj_TM < 0.05) %>%
+  left_join(all_res_Chal %>% filter(comparison=="C1: Temperature - Naive") %>%
+              transmute(gene, L2FC_C1=log2FoldChange, p_C1=pvalue), by="gene") %>%
+  left_join(all_res_Chal %>% filter(grepl("^Interaction: ", comparison)) %>%
+              transmute(gene, Timepoint=str_extract(comparison, "C[2-6]"), p_Int=pvalue), by=c("gene", "Timepoint"))
+
+Delta_TM_C1 %>% group_by(Timepoint) %>%
+  summarise(TimeMatched=n(),
+            Different_at_C1=sum(p_C1 < 0.05 & sign(L2FC_C1)==sign(L2FC_TM)),
+            Median_L2FC_C1_Ratio=round(median(L2FC_C1/L2FC_TM), 2),
+            Interaction_p05=sum(p_Int < 0.05))
+```
+
+Differences between Temperature-primed and Naive are not present at C1 (median C1 difference ~0% of the time-matched difference), so time-matched differences reflect responses induced during the Challenge. Most of these genes also have an interaction at p < 0.05 (56 of 64), but only 2 genes (C2) remain significant after correction, as the interaction includes the variance of both C1 groups.
 
 
 Save Differential Expression Results
@@ -1533,19 +1601,19 @@ Protein_Synthesis2<-c("regulation of vesicle-mediated transport", "regulation of
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Protein_Synthesis2)]<-"Synthesis"
 
 ##Defense
-Defense2<-c("regulation of response to external stimulus", "regulation of immune response", "positive regulation of response to stimulus", "positive regulation of NF-kappaB transcription factor activity", "lipopolysaccharide-mediated signaling pathway", "regulation of response to stress", "defense response to other organism", "immune system process", "regulation of immune system process", "response to stress", "response to stimulus", "regulation of apoptotic process", "tumor necrosis factor-mediated signaling pathway", "positive regulation of immune system process") 
+Defense2<-c("regulation of response to external stimulus", "regulation of immune response", "positive regulation of response to stimulus", "positive regulation of NF-kappaB transcription factor activity", "lipopolysaccharide-mediated signaling pathway", "regulation of response to stress", "defense response to other organism", "immune system process", "regulation of immune system process", "response to stress", "response to stimulus", "regulation of apoptotic process", "tumor necrosis factor-mediated signaling pathway", "positive regulation of immune system process", "response to biotic stimulus") 
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Defense2)]<-"Defense"
 
 ##Signaling
-Signaling2<-c("negative regulation of canonical Wnt signaling pathway", "cell recognition", "peptidyl-serine phosphorylation", "Rho protein signal transduction", "intracellular signal transduction", "protein phosphorylation", "calcium ion transmembrane transport", "monoatomic cation transmembrane transport", "transmembrane transport", "chloride transmembrane transport" ) 
+Signaling2<-c("negative regulation of canonical Wnt signaling pathway", "cell recognition", "peptidyl-serine phosphorylation", "Rho protein signal transduction", "intracellular signal transduction", "protein phosphorylation", "calcium ion transmembrane transport", "monoatomic cation transmembrane transport", "transmembrane transport", "chloride transmembrane transport", "negative regulation of cell communication", "negative regulation of cellular process") 
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Signaling2)]<-"Signaling"
 
 ##Metabolism
-Metabolism2<-c("fatty acid beta-oxidation", "carbohydrate metabolic process", "lipopolysaccharide biosynthetic process" )
+Metabolism2<-c("fatty acid beta-oxidation", "carbohydrate metabolic process", "lipopolysaccharide biosynthetic process", "glycerophospholipid catabolic process", "glycolytic process")
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Metabolism2)]<-"Metabolism"
 
 ##Organization
-Organization2<-c("positive regulation of developmental process", "positive regulation of multicellular organismal process", "regulation of multicellular organismal development", "cytoskeleton organization", "establishment of localization", "actin cytoskeleton organization", "cilium assembly", "nucleus organization", "regulation of actin cytoskeleton organization", "cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", "membrane organization", "cell migration", "vacuolar transport", "spindle assembly", "anatomical structure morphogenesis",  "microtubule cytoskeleton organization", "microtubule-based process", "establishment or maintenance of cell polarity")
+Organization2<-c("positive regulation of developmental process", "positive regulation of multicellular organismal process", "regulation of multicellular organismal development", "cytoskeleton organization", "establishment of localization", "actin cytoskeleton organization", "cilium assembly", "nucleus organization", "regulation of actin cytoskeleton organization", "cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", "membrane organization", "cell migration", "vacuolar transport", "spindle assembly", "anatomical structure morphogenesis",  "microtubule cytoskeleton organization", "microtubule-based process", "establishment or maintenance of cell polarity", "post-embryonic development", "intraciliary transport")
 GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Organization2)]<-"Organization"
 
 
