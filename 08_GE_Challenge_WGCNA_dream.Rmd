@@ -1,0 +1,1434 @@
+---
+title: "Weighted Gene Correlation Network Analysis (WGCNA) of Expression in Thermal Challenge"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "12/16/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+
+options(stringsAsFactors = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
+if (!require("enrichplot")) BiocManager::install("enrichplot")
+if (!require("impute")) BiocManager::install("impute")
+if (!require("preprocessCore")) BiocManager::install("preprocessCore")
+
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("WGCNA")) install.packages("WGCNA")
+if (!require("plotrix")) install.packages("plotrix")
+if (!require("lme4")) install.packages("lme4")
+if (!require("lmerTest")) install.packages("lmerTest")
+if (!require("emmeans")) install.packages("emmeans")
+if (!require("car")) install.packages("car")
+if (!require("DHARMa")) install.packages("DHARMa")
+if (!require("effectsize")) install.packages("effectsize")
+
+##Load Packages
+library(DESeq2) #Required for Differential Expression Analysis
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+library(WGCNA) #Required for WGCNA Analysis
+library(clusterProfiler) #Required for GO term enrichment
+library(enrichplot) #Required for dotplots of GO terms
+library(plotrix) #Required for std.error function
+library(lme4) #Required for mixed effects modeling
+library(lmerTest) #Required for p values for lmer models
+library(emmeans) #Required for pairwise comparisons 
+library(car) #Required for Anova on glm
+library(DHARMa) #Required to check residuals of mixed effects models
+library(effectsize) #Required for eta_squared effect sizes
+
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+```
+
+
+# Load and Organize Data
+
+### DESeq Data and Annotation
+Note: DESeq Dataset and Annotation files were created in 05_GE_Priming_dream.Rmd
+```{r}
+##DESeq Data Set
+load(file = "Outputs/DESeqDataSet_dream.rda")
+
+##Annotation 
+load(file = "Outputs/Acer_GO_annot.rda")
+
+```
+
+### Subset Dataset
+Note: Same filtering steps as conducted in 07_GR_Challenge_Timeseries.Rmd
+
+#### Effects of Priming on Thermal Response
+Comparing response of temperature primed treatment versus naive (unprimed) throughout Thermal Challenge.
+
+```{r}
+##Subset TAGdds to retain all Challenge Timepoints
+DDS_Chal<-TAGdds[,(colData(TAGdds)$Phase=="Challenge")]
+
+##Focus on Temperature Primed vs Naive and Ambient
+DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
+
+##Drop unused Factor levels #Drops Nutrients and Combined
+colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
+
+```
+
+#### Filter Genes
+Filtering out Genes with less than 10 counts in Minimum number of Samples 
+Minimum number of samples is selected as 3 (Number of replicates within each Treatment and Genotype)
+
+```{r}
+Chal_Genes_Keep <- rowSums(counts(DDS_Chal) > 10 ) >= 3
+table(Chal_Genes_Keep)
+
+##Filter CountsList by Keep
+DDS_Chal<-DDS_Chal[Chal_Genes_Keep,]
+```
+
+
+### Prepare Data for WGCNA
+
+#### Meta Data
+```{r}
+##Add Intuitive Treatment Group
+DDS_Chal$TreatGroup<-ifelse(DDS_Chal$Treatment=="Ambient", "Control",
+                            ifelse(DDS_Chal$Treatment=="Temperature", "Primed", 
+                            ifelse(DDS_Chal$Treatment=="Naive", "Naive", NA)))
+
+DDS_Chal$TreatGroup<- factor(DDS_Chal$TreatGroup, levels = c("Control","Naive","Primed"))
+
+##Update Design Formula
+design(DDS_Chal) <- formula(~ Genotype + TreatGroup*Timepoint)
+
+```
+
+
+#### Normalized Expression Data
+```{r}
+##Variance Stabilizing Transformation
+VSD_Chal<-vst(DDS_Chal, blind=FALSE)
+nExp_Chal<-assay(VSD_Chal)
+
+##Keep Variable Genes (top 70%)
+nExp_Chal_top<-nExp_Chal[(rowVars(nExp_Chal) > quantile(rowVars(nExp_Chal), .3)),]
+
+##Transpose for WGCNA
+nExp_WGCNA<-t(nExp_Chal_top)
+```
+
+
+#### Trait Matrix
+```{r}
+meta_WGCNA<-data.frame(colData(DDS_Chal)) %>%
+  dplyr::transmute(TreatGroup, Timepoint, Genotype, 
+            Challenged = ifelse(TreatGroup=="Control", 0, 1), 
+            Primed = ifelse(TreatGroup=="Primed", 1, 0), 
+            Naive = ifelse(TreatGroup=="Naive", 1, 0), 
+            Time = as.numeric(Timepoint))
+
+rownames(meta_WGCNA)<-rownames(colData(DDS_Chal))
+```
+
+
+# WGCNA
+
+### Threshold Value
+```{r}
+powers <- 1:24
+sft <- pickSoftThreshold(nExp_WGCNA, powerVector = powers,
+                         corFnc = "bicor", corOptions = "maxPOutliers=0.1",
+                         networkType = "signed", verbose = 5)
+```
+
+
+#### Plot Power Options
+```{r}
+plot(sft$fitIndices[, 1],
+     -sign(sft$fitIndices[, 3]) * sft$fitIndices[, 2],
+     xlab = "Soft Threshold (power)",
+     ylab = "Scale Free Topology Model Fit, signed R^2",
+     main = paste("Scale independence")
+)
+text(sft$fitIndices[, 1],
+     -sign(sft$fitIndices[, 3]) * sft$fitIndices[, 2],
+     labels = powers, cex = 0.9, col = "red"
+)
+abline(h = 0.90, col = "red")
+plot(sft$fitIndices[, 1],
+     sft$fitIndices[, 5],
+     xlab = "Soft Threshold (power)",
+     ylab = "Mean Connectivity",
+     type = "n",
+     main = paste("Mean connectivity")
+)
+text(sft$fitIndices[, 1],
+     sft$fitIndices[, 5],
+     labels = powers,
+     cex = 0.9, col = "red")
+
+softPower <- sft$powerEstimate
+softPower
+```
+
+
+
+### Network and Modules
+```{r}
+Chal_network <- blockwiseModules(
+  nExp_WGCNA,
+  power = softPower,
+  corType = "bicor",
+  networkType = "signed",
+  TOMType = "signed",
+  minModuleSize = 30,
+  reassignThreshold = 0,
+  mergeCutHeight = 0.25,
+  pamRespectsDendro = FALSE,
+  maxBlockSize = ncol(nExp_WGCNA),  
+  numericLabels = TRUE,
+  saveTOMs = FALSE,
+  verbose = 3
+)
+```
+
+
+#### Modules and Genes
+```{r}
+##Modules as Colors
+Chal_modules<-orderMEs(Chal_network$MEs)
+
+#ME_colors<-labels2colors(names(Chal_modules))
+
+##Genes in Modules
+Gene_modules<-data.frame(
+  gene=names(Chal_network$colors),
+  Module=paste("ME", Chal_network$colors, sep=""))
+
+##Genes per Module
+Gene_modules %>%
+  dplyr::count(Module)
+
+```
+
+
+#### Save WGCNA Network Data
+```{r}
+save(Chal_network, Chal_modules, Gene_modules, file = "Outputs/DE_Chal_WGCNA_dream.rda")
+```
+
+
+```{r}
+load(file = "Outputs/DE_Chal_WGCNA_dream.rda")  
+```
+
+
+### Modules and Traits
+```{r}
+##Correlations between Modules and Traits
+ME_trait_cor  <- cor(Chal_modules, meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time), use = "p")
+ME_trait_pval <- corPvalueStudent(ME_trait_cor, nrow(nExp_WGCNA))
+
+##Text for Correlation Plot
+ME_trait_mat = paste(signif(ME_trait_cor, 2), "\n(",
+signif(ME_trait_pval, 1), ")", sep = "")
+
+Module_names<-row.names(ME_trait_cor)
+```
+
+
+#### Plot Module Trait Associations
+```{r}
+
+labeledHeatmap(Matrix = ME_trait_cor,
+xLabels = names(meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time)),
+yLabels = Module_names,
+ySymbols = Module_names,
+colorLabels = FALSE,
+colors = blueWhiteRed(50),
+textMatrix = ME_trait_mat,
+setStdMargins = FALSE,
+cex.text = .5,
+cex.lab.x=1,
+cex.lab.y=1,
+zlim = c(-1,1),
+main = "Module-Trait Relationships")
+
+```
+
+Modules where Naive > Primed: 
+  up: ME6, ME2, ME9
+  down: ME1
+
+Modules where Primed > Naive
+  down: ME18
+
+Modules where Naive /= Primed: ME15
+
+
+# Module Patterns
+
+### Eigengene Data
+```{r}
+Chal_EigData<-Chal_modules %>%
+  mutate(RNA_N=row.names(.)) %>%
+  pivot_longer(-RNA_N) %>%
+  rename(Module=name, Eig=value) %>% 
+  left_join(data.frame(colData(DDS_Chal)[,c("RNA_N", "Genotype", "Timepoint", 
+                                            "TreatGroup", "Treatment", "Tank_Pr", "Tank_Ch", "ChalTreat")]))
+
+##Average for each Treatment Group
+Chal_EigData_avg<-Chal_EigData %>%
+  group_by(Module, Timepoint, TreatGroup) %>%
+  summarize(Eig_avg=mean(Eig, na.rm=TRUE), SE=std.error(Eig, na.rm=TRUE))
+```
+
+### Modules of Interest
+```{r}
+##Subset for Modules of Interest
+Chal_EigData_sub<-subset(Chal_EigData_avg, Module %in% c("ME6", "ME2", "ME9", 
+                                                       "ME1", "ME18", "ME15"))
+Chal_EigData_sub<-Chal_EigData_sub%>%
+  mutate(Module=factor(Module, levels=c("ME6", "ME2", "ME9", 
+                                                       "ME1", "ME18", "ME15")))
+
+##Genes per Module
+ Gene_modules_sub<-
+  subset(Gene_modules, Module %in% c("ME6", "ME2", "ME9", 
+                                                       "ME1", "ME18", "ME15")) %>%
+  dplyr::count(Module) %>%
+  mutate(ME_Label=paste(paste(paste(Module, "(n= ", sep=" "), n, sep=""), ")", sep="")) %>%
+   mutate(Module=factor(Module, levels=c("ME6", "ME2", "ME9", 
+                                                       "ME1", "ME18", "ME15"))) %>%
+   arrange(Module)
+
+##Module Labels
+ME_labels<- Gene_modules_sub$ME_Label
+names(ME_labels)<-Gene_modules_sub$Module
+```
+
+
+#### Plot Module Eigengenes
+```{r}
+Chal_WGCNA_Mod_Eig<-ggplot(data=Chal_EigData_sub, aes(x=as.numeric(Timepoint), y=Eig_avg, group=TreatGroup, colour=TreatGroup))+
+  geom_point(size=point.sz-2)+
+  geom_errorbar(aes(ymin=Eig_avg-SE, ymax=Eig_avg+SE), linewidth=bar.sz-.5, width=cap.sz-.05)+
+  geom_line(linewidth=bar.sz)+
+  scale_colour_manual(values=Prime.colors.o, labels=c(
+    "Control" = "Ambient Control", "Naive" = "Naive", "Primed" = "Temperature-Primed"
+  ))+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black"),
+        legend.position = "top",
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"))+
+  labs(x="Challenge Timepoint", y="Module Eigengene", colour="Treatment")+
+  facet_wrap(~Module,
+             labeller=labeller(Module=ME_labels), ncol=3); Chal_WGCNA_Mod_Eig
+```
+
+
+# Timeseries Analysis
+
+### Data Organization
+
+#### Sample-specific data
+Using dataframe with sample-specific module eigengenes rather than summarized in averages
+
+```{r}
+##Add Numeric Time
+Chal_EigData<-Chal_EigData %>% mutate(Time = as.numeric(Timepoint))
+
+##Subset Heated to Compare Primed vs Naive
+Chal_Eig_H<-Chal_EigData %>%
+  dplyr::filter(Treatment !="Ambient") %>%
+  mutate(Treatment = fct_drop(Treatment)) %>%
+  mutate(Treatment = fct_relevel(Treatment, "Naive"))
+
+##Subset modules of interest
+Chal_Eig_H<-subset(Chal_Eig_H, Module %in% c("ME6", "ME2", "ME9", "ME1", "ME18", "ME15"))
+
+```
+
+
+#### Incline vs Decline
+Subset inclining window as C1-C4 ramping up to peak heating
+Subset declining window as C4-C6 after peak heating
+
+```{r}
+##Incline
+Eig_inc<-subset(Chal_Eig_H, Timepoint %in% c("C1", "C2", "C3", "C4"))
+Eig_inc_ME6<-subset(Eig_inc, Module=="ME6")
+Eig_inc_ME2<-subset(Eig_inc, Module=="ME2")
+Eig_inc_ME9<-subset(Eig_inc, Module=="ME9")
+Eig_inc_ME1<-subset(Eig_inc, Module=="ME1")
+Eig_inc_ME18<-subset(Eig_inc, Module=="ME18")
+Eig_inc_ME15<-subset(Eig_inc, Module=="ME15")
+
+
+##Decline
+Eig_dec<-subset(Chal_Eig_H, Timepoint %in% c("C4", "C5", "C6"))
+Eig_dec_ME6<-subset(Eig_dec, Module=="ME6")
+Eig_dec_ME2<-subset(Eig_dec, Module=="ME2")
+Eig_dec_ME9<-subset(Eig_dec, Module=="ME9")
+Eig_dec_ME1<-subset(Eig_dec, Module=="ME1")
+Eig_dec_ME18<-subset(Eig_dec, Module=="ME18")
+Eig_dec_ME15<-subset(Eig_dec, Module=="ME15")
+
+```
+
+
+### ME6
+
+#### Incline
+```{r}
+##Check normality
+hist(Eig_inc_ME6$Eig)
+shapiro.test(Eig_inc_ME6$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME6_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_inc_ME6)
+
+##Check residuals
+ME6_inc_lmr_res <- simulateResiduals(fittedModel = ME6_inc_lmr, plot = F)
+plot(ME6_inc_lmr_res)
+
+##Model results
+summary(ME6_inc_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME6_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
+
+##Save results
+ME6_inc_res<-data.frame(summary(ME6_inc_lmr)$coefficients)
+ME6_inc_res$Predictor<-gsub("Treatment", "", rownames(ME6_inc_res))
+ME6_inc_res$Module<-"ME6"
+ME6_inc_res$Ramp<-"Increase"
+
+ME6_inc_res.time<-data.frame(emmeans(ME6_inc_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(1:4)))$contrasts)
+ME6_inc_res.time$Module<-"ME6"
+ME6_inc_res.time$Ramp<-"Increase"
+```
+
+No difference between increase slopes or timepoints
+
+
+#### Decline
+```{r}
+
+##Check normality
+hist(Eig_dec_ME6$Eig)
+shapiro.test(Eig_dec_ME6$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME6_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_dec_ME6)
+
+##Check residuals
+ME6_dec_lmr_res <- simulateResiduals(fittedModel = ME6_dec_lmr, plot = F)
+plot(ME6_dec_lmr_res)
+
+##Model results
+summary(ME6_dec_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME6_dec_lmr, pairwise~Treatment | Time, at= list(Time=c(4:6)))
+
+##Save results
+ME6_dec_res<-data.frame(summary(ME6_dec_lmr)$coefficients)
+ME6_dec_res$Predictor<-gsub("Treatment", "", rownames(ME6_dec_res))
+ME6_dec_res$Module<-"ME6"
+ME6_dec_res$Ramp<-"Decrease"
+
+ME6_dec_res.time<-data.frame(emmeans(ME6_dec_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(4:6)))$contrasts)
+ME6_dec_res.time$Module<-"ME6"
+ME6_dec_res.time$Ramp<-"Decrease"
+
+```
+
+No significant difference in decline slopes between Naive and Primed (p<0.1), marginal difference at C6
+
+
+### ME2
+
+#### Incline
+```{r}
+##Check normality
+hist(Eig_inc_ME2$Eig)
+shapiro.test(Eig_inc_ME2$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME2_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_inc_ME2)
+
+##Check residuals
+ME2_inc_lmr_res <- simulateResiduals(fittedModel = ME2_inc_lmr, plot = F)
+plot(ME2_inc_lmr_res)
+
+##Model results
+summary(ME2_inc_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME2_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
+
+##Save results
+ME2_inc_res<-data.frame(summary(ME2_inc_lmr)$coefficients)
+ME2_inc_res$Predictor<-gsub("Treatment", "", rownames(ME2_inc_res))
+ME2_inc_res$Module<-"ME2"
+ME2_inc_res$Ramp<-"Increase"
+
+ME2_inc_res.time<-data.frame(emmeans(ME2_inc_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(1:4)))$contrasts)
+ME2_inc_res.time$Module<-"ME2"
+ME2_inc_res.time$Ramp<-"Increase"
+```
+
+No difference between increase slopes or timepoints
+
+
+#### Decline
+```{r}
+
+##Check normality
+hist(Eig_dec_ME2$Eig)
+shapiro.test(Eig_dec_ME2$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME2_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_dec_ME2)
+
+##Check residuals
+ME2_dec_lmr_res <- simulateResiduals(fittedModel = ME2_dec_lmr, plot = F)
+plot(ME2_dec_lmr_res)
+
+##Model results
+summary(ME2_dec_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME2_dec_lmr, pairwise~Treatment | Time, at= list(Time=c(4:6)))
+
+##Save results
+ME2_dec_res<-data.frame(summary(ME2_dec_lmr)$coefficients)
+ME2_dec_res$Predictor<-gsub("Treatment", "", rownames(ME2_dec_res))
+ME2_dec_res$Module<-"ME2"
+ME2_dec_res$Ramp<-"Decrease"
+
+ME2_dec_res.time<-data.frame(emmeans(ME2_dec_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(4:6)))$contrasts)
+ME2_dec_res.time$Module<-"ME2"
+ME2_dec_res.time$Ramp<-"Decrease"
+
+```
+
+No difference in decline slopes or timepoints
+
+
+### ME9
+
+#### Incline
+```{r}
+##Check normality
+hist(Eig_inc_ME9$Eig)
+shapiro.test(Eig_inc_ME9$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME9_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_inc_ME9)
+
+##Check residuals
+ME9_inc_lmr_res <- simulateResiduals(fittedModel = ME9_inc_lmr, plot = F)
+plot(ME9_inc_lmr_res)
+
+##Model results
+summary(ME9_inc_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME9_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
+
+##Save results
+ME9_inc_res<-data.frame(summary(ME9_inc_lmr)$coefficients)
+ME9_inc_res$Predictor<-gsub("Treatment", "", rownames(ME9_inc_res))
+ME9_inc_res$Module<-"ME9"
+ME9_inc_res$Ramp<-"Increase"
+
+ME9_inc_res.time<-data.frame(emmeans(ME9_inc_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(1:4)))$contrasts)
+ME9_inc_res.time$Module<-"ME9"
+ME9_inc_res.time$Ramp<-"Increase"
+```
+
+No difference between increase slopes or timepoints
+
+
+#### Decline
+```{r}
+
+##Check normality
+hist(Eig_dec_ME9$Eig)
+shapiro.test(Eig_dec_ME9$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME9_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_dec_ME9)
+
+##Check residuals
+ME9_dec_lmr_res <- simulateResiduals(fittedModel = ME9_dec_lmr, plot = F)
+plot(ME9_dec_lmr_res)
+
+##Model results
+summary(ME9_dec_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME9_dec_lmr, pairwise~Treatment | Time, at= list(Time=c(4:6)))
+
+##Save results
+ME9_dec_res<-data.frame(summary(ME9_dec_lmr)$coefficients)
+ME9_dec_res$Predictor<-gsub("Treatment", "", rownames(ME9_dec_res))
+ME9_dec_res$Module<-"ME9"
+ME9_dec_res$Ramp<-"Decrease"
+
+ME9_dec_res.time<-data.frame(emmeans(ME9_dec_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(4:6)))$contrasts)
+ME9_dec_res.time$Module<-"ME9"
+ME9_dec_res.time$Ramp<-"Decrease"
+
+```
+
+No difference between decrease slopes or timepoints
+
+
+
+### ME1
+
+#### Incline
+```{r}
+##Check normality
+hist(Eig_inc_ME1$Eig)
+shapiro.test(Eig_inc_ME1$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME1_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_inc_ME1)
+
+##Check residuals
+ME1_inc_lmr_res <- simulateResiduals(fittedModel = ME1_inc_lmr, plot = F)
+plot(ME1_inc_lmr_res)
+
+##Model results
+summary(ME1_inc_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME1_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
+
+##Save results
+ME1_inc_res<-data.frame(summary(ME1_inc_lmr)$coefficients)
+ME1_inc_res$Predictor<-gsub("Treatment", "", rownames(ME1_inc_res))
+ME1_inc_res$Module<-"ME1"
+ME1_inc_res$Ramp<-"Increase"
+
+ME1_inc_res.time<-data.frame(emmeans(ME1_inc_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(1:4)))$contrasts)
+ME1_inc_res.time$Module<-"ME1"
+ME1_inc_res.time$Ramp<-"Increase"
+```
+
+No difference between increase slopes or timepoints
+
+
+#### Decline
+```{r}
+
+##Check normality
+hist(Eig_dec_ME1$Eig)
+shapiro.test(Eig_dec_ME1$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME1_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_dec_ME1)
+
+##Check residuals
+ME1_dec_lmr_res <- simulateResiduals(fittedModel = ME1_dec_lmr, plot = F)
+plot(ME1_dec_lmr_res)
+
+##Model results
+summary(ME1_dec_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME1_dec_lmr, pairwise~Treatment | Time, at= list(Time=c(4:6)))
+
+##Save results
+ME1_dec_res<-data.frame(summary(ME1_dec_lmr)$coefficients)
+ME1_dec_res$Predictor<-gsub("Treatment", "", rownames(ME1_dec_res))
+ME1_dec_res$Module<-"ME1"
+ME1_dec_res$Ramp<-"Decrease"
+
+ME1_dec_res.time<-data.frame(emmeans(ME1_dec_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(4:6)))$contrasts)
+ME1_dec_res.time$Module<-"ME1"
+ME1_dec_res.time$Ramp<-"Decrease"
+
+```
+
+No difference between decline slopes or timepoints
+
+### ME18
+
+#### Incline
+```{r}
+##Check normality
+hist(Eig_inc_ME18$Eig)
+shapiro.test(Eig_inc_ME18$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME18_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_inc_ME18)
+
+##Check residuals
+ME18_inc_lmr_res <- simulateResiduals(fittedModel = ME18_inc_lmr, plot = F)
+plot(ME18_inc_lmr_res)
+
+##Model results
+summary(ME18_inc_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME18_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
+
+##Save results
+ME18_inc_res<-data.frame(summary(ME18_inc_lmr)$coefficients)
+ME18_inc_res$Predictor<-gsub("Treatment", "", rownames(ME18_inc_res))
+ME18_inc_res$Module<-"ME18"
+ME18_inc_res$Ramp<-"Increase"
+
+ME18_inc_res.time<-data.frame(emmeans(ME18_inc_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(1:4)))$contrasts)
+ME18_inc_res.time$Module<-"ME18"
+ME18_inc_res.time$Ramp<-"Increase"
+```
+
+No difference between increase slopes or timepoints
+
+
+#### Decline
+```{r}
+
+##Check normality
+hist(Eig_dec_ME18$Eig)
+shapiro.test(Eig_dec_ME18$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME18_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_dec_ME18)
+
+##Check residuals
+ME18_dec_lmr_res <- simulateResiduals(fittedModel = ME18_dec_lmr, plot = F)
+plot(ME18_dec_lmr_res)
+
+##Model results
+summary(ME18_dec_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME18_dec_lmr, pairwise~Treatment | Time, at= list(Time=c(4:6)))
+
+##Save results
+ME18_dec_res<-data.frame(summary(ME18_dec_lmr)$coefficients)
+ME18_dec_res$Predictor<-gsub("Treatment", "", rownames(ME18_dec_res))
+ME18_dec_res$Module<-"ME18"
+ME18_dec_res$Ramp<-"Decrease"
+
+ME18_dec_res.time<-data.frame(emmeans(ME18_dec_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(4:6)))$contrasts)
+ME18_dec_res.time$Module<-"ME18"
+ME18_dec_res.time$Ramp<-"Decrease"
+
+```
+
+No difference in decline slopes between Naive and Primed, marginal difference at C6
+
+
+### ME15
+
+#### Incline
+```{r}
+##Check normality
+hist(Eig_inc_ME15$Eig)
+shapiro.test(Eig_inc_ME15$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME15_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_inc_ME15)
+
+##Check residuals
+ME15_inc_lmr_res <- simulateResiduals(fittedModel = ME15_inc_lmr, plot = F)
+plot(ME15_inc_lmr_res)
+
+##Model results
+summary(ME15_inc_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME15_inc_lmr, pairwise~Treatment | Time, at= list(Time=c(1:4)))
+
+##Save results
+ME15_inc_res<-data.frame(summary(ME15_inc_lmr)$coefficients)
+ME15_inc_res$Predictor<-gsub("Treatment", "", rownames(ME15_inc_res))
+ME15_inc_res$Module<-"ME15"
+ME15_inc_res$Ramp<-"Increase"
+
+ME15_inc_res.time<-data.frame(emmeans(ME15_inc_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(1:4)))$contrasts)
+ME15_inc_res.time$Module<-"ME15"
+ME15_inc_res.time$Ramp<-"Increase"
+```
+
+No difference between increase slopes or timepoints
+
+
+#### Decline
+```{r}
+
+##Check normality
+hist(Eig_dec_ME15$Eig)
+shapiro.test(Eig_dec_ME15$Eig)
+#Not normal
+
+##Model as a function of Time and Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME15_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch), data=Eig_dec_ME15)
+
+##Check residuals
+ME15_dec_lmr_res <- simulateResiduals(fittedModel = ME15_dec_lmr, plot = F)
+plot(ME15_dec_lmr_res)
+
+##Model results
+summary(ME15_dec_lmr)
+
+##Treatment comparisons by Timepoint
+emmeans(ME15_dec_lmr, pairwise~Treatment | Time, at= list(Time=c(4:6)))
+
+##Save results
+ME15_dec_res<-data.frame(summary(ME15_dec_lmr)$coefficients)
+ME15_dec_res$Predictor<-gsub("Treatment", "", rownames(ME15_dec_res))
+ME15_dec_res$Module<-"ME15"
+ME15_dec_res$Ramp<-"Decrease"
+
+ME15_dec_res.time<-data.frame(emmeans(ME15_dec_lmr, pairwise~Treatment | Time, 
+                                       at= list(Time=c(4:6)))$contrasts)
+ME15_dec_res.time$Module<-"ME15"
+ME15_dec_res.time$Ramp<-"Decrease"
+
+```
+
+No difference in decline slopes between Naive and Primed, difference at C6 (p<0.05, not significant after correction)
+
+
+# Return to Baseline Analysis
+
+### Data Organization
+
+Focusing on final challenge timepoint C6 and quantifying difference from ambient to compare "return to baseline" between naive and temperature-primed treatments 
+
+```{r}
+##Ambient Averages by Genotype
+Chal_Eig_C_avg<-Chal_EigData %>%
+  dplyr::filter(Treatment == "Ambient" & Module %in% c("ME6", "ME2", "ME9", "ME1", "ME18", "ME15")) %>%
+  group_by(Module, Timepoint, Treatment, Genotype) %>%
+  summarize(Eig_C_avg=mean(Eig, na.rm=TRUE))
+
+##Merge with Heated and Calculate Difference
+Chal_Eig_H_C<-Chal_Eig_H %>%
+  left_join(dplyr::select(ungroup(Chal_Eig_C_avg), Module, Timepoint, Genotype, Eig_C_avg)) %>%
+  mutate(Eig_Dif = abs(Eig-Eig_C_avg))
+
+##Focus on final C6 Timepoint
+Chal_Eig_H_C_C6<-Chal_Eig_H_C %>%
+  dplyr::filter(Timepoint == "C6") 
+
+```
+
+
+### ME6
+
+```{r}
+##Check normality
+hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME6")])
+shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME6")])
+#Not normal
+
+##Model as a function of Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME6_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch),
+                  data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME6"),])
+
+##Check residuals
+ME6_dif_lmr_res <- simulateResiduals(fittedModel = ME6_dif_lmr, plot = F)
+plot(ME6_dif_lmr_res)
+
+##Model results
+summary(ME6_dif_lmr)
+
+##Save results
+ME6_dif_res<-data.frame(summary(ME6_dif_lmr)$coefficients)
+ME6_dif_res$Predictor<-gsub("Treatment", "", rownames(ME6_dif_res))
+ME6_dif_res$Module<-"ME6"
+ME6_dif_res$Response<-"Difference to Ambient"
+ME6_dif_res$Timepoint<-"C6"
+```
+
+No difference between Temperature primed and Naive in distance to Ambient control baseline at C6 in Module 6
+
+
+### ME2
+
+```{r}
+##Check normality
+hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME2")])
+shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME2")])
+#Normal
+
+##Model as a function of Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME2_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch),
+                  data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME2"),])
+
+##Check residuals
+ME2_dif_lmr_res <- simulateResiduals(fittedModel = ME2_dif_lmr, plot = F)
+plot(ME2_dif_lmr_res)
+
+##Model results
+summary(ME2_dif_lmr)
+
+##Save results
+ME2_dif_res<-data.frame(summary(ME2_dif_lmr)$coefficients)
+ME2_dif_res$Predictor<-gsub("Treatment", "", rownames(ME2_dif_res))
+ME2_dif_res$Module<-"ME2"
+ME2_dif_res$Response<-"Difference to Ambient"
+ME2_dif_res$Timepoint<-"C6"
+```
+
+
+### ME9
+
+```{r}
+##Check normality
+hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME9")])
+shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME9")])
+#Normal
+
+##Model as a function of Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME9_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch),
+                  data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME9"),])
+
+##Check residuals
+ME9_dif_lmr_res <- simulateResiduals(fittedModel = ME9_dif_lmr, plot = F)
+plot(ME9_dif_lmr_res)
+
+##Model results
+summary(ME9_dif_lmr)
+
+##Save results
+ME9_dif_res<-data.frame(summary(ME9_dif_lmr)$coefficients)
+ME9_dif_res$Predictor<-gsub("Treatment", "", rownames(ME9_dif_res))
+ME9_dif_res$Module<-"ME9"
+ME9_dif_res$Response<-"Difference to Ambient"
+ME9_dif_res$Timepoint<-"C6"
+```
+
+Temperature primed is significantly closer to Ambient control baseline at C6 in Module 9
+
+### ME1
+
+```{r}
+##Check normality
+hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME1")])
+shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME1")])
+#Normal
+
+##Model as a function of Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME1_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch),
+                  data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME1"),])
+
+##Check residuals
+ME1_dif_lmr_res <- simulateResiduals(fittedModel = ME1_dif_lmr, plot = F)
+plot(ME1_dif_lmr_res)
+
+##Model results
+summary(ME1_dif_lmr)
+
+##Save results
+ME1_dif_res<-data.frame(summary(ME1_dif_lmr)$coefficients)
+ME1_dif_res$Predictor<-gsub("Treatment", "", rownames(ME1_dif_res))
+ME1_dif_res$Module<-"ME1"
+ME1_dif_res$Response<-"Difference to Ambient"
+ME1_dif_res$Timepoint<-"C6"
+```
+
+Temperature primed is significantly closer to Ambient control baseline at C6 in Module 1
+
+
+### ME18
+
+```{r}
+##Check normality
+hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME18")])
+shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME18")])
+#Not normal
+
+##Model as a function of Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME18_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch),
+                  data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME18"),])
+
+##Check residuals
+ME18_dif_lmr_res <- simulateResiduals(fittedModel = ME18_dif_lmr, plot = F)
+plot(ME18_dif_lmr_res)
+
+##Model results
+summary(ME18_dif_lmr)
+
+##Save results
+ME18_dif_res<-data.frame(summary(ME18_dif_lmr)$coefficients)
+ME18_dif_res$Predictor<-gsub("Treatment", "", rownames(ME18_dif_res))
+ME18_dif_res$Module<-"ME18"
+ME18_dif_res$Response<-"Difference to Ambient"
+ME18_dif_res$Timepoint<-"C6"
+```
+
+No difference between Temperature primed and Naive in distance to Ambient control baseline at C6 in Module 18
+
+### ME15
+
+```{r}
+##Check normality
+hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME15")])
+shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME15")])
+#Not normal
+
+##Model as a function of Treatment, with Genotype, Priming Tank, and Challenge Tank as Random effects
+ME15_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Pr) + (1|Tank_Ch),
+                  data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME15"),])
+
+##Check residuals
+ME15_dif_lmr_res <- simulateResiduals(fittedModel = ME15_dif_lmr, plot = F)
+plot(ME15_dif_lmr_res)
+
+##Model results
+summary(ME15_dif_lmr)
+
+##Save results
+ME15_dif_res<-data.frame(summary(ME15_dif_lmr)$coefficients)
+ME15_dif_res$Predictor<-gsub("Treatment", "", rownames(ME15_dif_res))
+ME15_dif_res$Module<-"ME15"
+ME15_dif_res$Response<-"Difference to Ambient"
+ME15_dif_res$Timepoint<-"C6"
+```
+
+
+# Functional Enrichment
+
+### GO Dotplot
+```{r}
+##Dotplot of enriched GO terms (blank panel when no terms are enriched)
+go_dotplot<-function(x, showCategory = 25, label_format = 50){
+  if (is.null(x) || nrow(data.frame(x)) == 0) {
+    ggplot()+annotate("text", x=0, y=0, label="No enriched terms", size=6)+
+      scale_x_continuous(breaks=NULL)+scale_y_continuous(breaks=NULL)+labs(x=NULL, y=NULL)+theme_void()
+  } else dotplot(x, showCategory = showCategory, label_format = label_format)
+}
+```
+
+
+### Gene Lists
+
+#### Gene Universes
+```{r}
+##List of all Genes
+Chal_WGCNA_genes<-unique(Gene_modules$gene)
+
+```
+
+
+#### By Module
+```{r}
+Chal_ME6_genes<-unique(Gene_modules$gene[which(Gene_modules$Module=="ME6")])
+
+Chal_ME2_genes<-unique(Gene_modules$gene[which(Gene_modules$Module=="ME2")])
+
+Chal_ME9_genes<-unique(Gene_modules$gene[which(Gene_modules$Module=="ME9")])
+
+Chal_ME1_genes<-unique(Gene_modules$gene[which(Gene_modules$Module=="ME1")])
+
+Chal_ME18_genes<-unique(Gene_modules$gene[which(Gene_modules$Module=="ME18")])
+
+Chal_ME15_genes<-unique(Gene_modules$gene[which(Gene_modules$Module=="ME15")])
+
+```
+
+
+#### By Pattern
+```{r}
+Chal_NoverP_up_genes<-unique(c(Chal_ME6_genes, Chal_ME2_genes, Chal_ME9_genes))
+
+Chal_PoverN_genes<-unique(c(Chal_ME18_genes, Chal_ME15_genes))
+```
+
+
+### Enrichment
+
+#### ME6
+```{r}
+GO_ME6 <- enricher(gene=Chal_ME6_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+go_dotplot(GO_ME6, showCategory = 25, label_format = 50)
+
+```
+
+
+#### ME2
+```{r}
+GO_ME2 <- enricher(gene=Chal_ME2_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_ME2
+#No enriched terms
+
+```
+
+
+#### ME9
+```{r}
+GO_ME9 <- enricher(gene=Chal_ME9_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_ME9
+#No enriched terms
+
+```
+
+
+#### ME1
+```{r}
+GO_ME1 <- enricher(gene=Chal_ME1_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_NoverP_down.plot<-go_dotplot(GO_ME1, showCategory = 25, label_format = 50)
+GO_NoverP_down.plot
+
+##Save Results
+GO_NoverP_down.res<-data.frame(GO_ME1)
+GO_NoverP_down.res<-GO_NoverP_down.res %>% mutate(Timepoint="Challenge")
+GO_NoverP_down.res<-GO_NoverP_down.res %>% mutate(Response="Downregulated")
+```
+
+
+#### ME18
+```{r}
+GO_ME18 <- enricher(gene=Chal_ME18_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+go_dotplot(GO_ME18, showCategory = 25, label_format = 50)
+
+```
+
+
+#### ME15
+```{r}
+GO_ME15 <- enricher(gene=Chal_ME15_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_ME15
+#No enriched terms
+
+```
+
+
+#### Naive > Primed Upregulated
+```{r}
+GO_NoverP <- enricher(gene=Chal_NoverP_up_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_NoverP_up.plot<-go_dotplot(GO_NoverP, showCategory = 25, label_format = 50)
+GO_NoverP_up.plot
+
+##Save Results
+GO_NoverP_up.res<-data.frame(GO_NoverP)
+GO_NoverP_up.res<-GO_NoverP_up.res %>% mutate(Timepoint="Challenge")
+GO_NoverP_up.res<-GO_NoverP_up.res %>% mutate(Response="Upregulated")
+```
+
+
+#### Primed > Naive
+```{r}
+GO_PoverN <- enricher(gene=Chal_PoverN_genes, universe=Chal_WGCNA_genes,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PoverN
+#No enriched terms
+
+```
+
+
+### Gene Functions for Interesting Modules
+List of genes and biological processes for two unique modules of interest: 
+ME18: stronger downregulation in Primed compared to Naive
+ME15: upregulation in Primed but downregulation in Naive
+
+```{r}
+GO_BP_ME18<-subset(go.all, gene %in% Chal_ME18_genes & ontology=="BP")
+GO_BP_ME18<-GO_BP_ME18 %>% mutate(Module="ME18")
+
+GO_BP_ME15<-subset(go.all, gene %in% Chal_ME15_genes & ontology=="BP")
+GO_BP_ME15<-GO_BP_ME15 %>% mutate(Module="ME15")
+
+```
+
+
+# Figures
+
+### Figure 6
+
+### Figure 6 A
+```{r}
+##Treatment differences at each timepoint (Benjamini-Hochberg adjusted, as in Table S10)
+Mod_Time_p<-rbind(ME6_inc_res.time, ME6_dec_res.time, ME2_inc_res.time, ME2_dec_res.time,
+                  ME9_inc_res.time, ME9_dec_res.time, ME1_inc_res.time, ME1_dec_res.time,
+                  ME18_inc_res.time, ME18_dec_res.time, ME15_inc_res.time, ME15_dec_res.time) %>%
+  group_by(Ramp) %>% mutate(p_BH=p.adjust(p.value, "BH")) %>% ungroup() %>%
+  group_by(Module, Time) %>% summarize(p_BH=min(p_BH), .groups="drop") %>%
+  filter(p_BH < 0.05)
+
+##Position asterisks above the highest point at each significant timepoint
+Mod_Time_sig<-Chal_EigData_sub %>%
+  mutate(Module=as.character(Module), Time=as.numeric(Timepoint)) %>%
+  group_by(Module, Time) %>% summarize(y=max(Eig_avg+SE), .groups="drop") %>%
+  inner_join(Mod_Time_p, by=c("Module", "Time")) %>%
+  mutate(Module=factor(Module, levels=levels(Chal_EigData_sub$Module)))
+
+##Temperature-primed closer to Ambient at C6 (Benjamini-Hochberg adjusted, as in Table S11)
+Mod_C6_p<-rbind(ME6_dif_res, ME2_dif_res, ME9_dif_res, ME1_dif_res, ME18_dif_res, ME15_dif_res) %>%
+  filter(Predictor=="Temperature") %>%
+  mutate(p_BH=p.adjust(Pr...t.., "BH")) %>%
+  filter(p_BH < 0.05, Estimate < 0)
+
+##Arrows at C6 from the Naive to the Temperature-primed eigengene
+Mod_C6_arrow<-Chal_EigData_sub %>%
+  filter(as.numeric(Timepoint)==6, Module %in% Mod_C6_p$Module) %>%
+  dplyr::select(Module, TreatGroup, Eig_avg) %>%
+  pivot_wider(names_from=TreatGroup, values_from=Eig_avg)
+
+##Add significance to panels
+Chal_WGCNA_Mod_Eig_fig<-Chal_WGCNA_Mod_Eig+
+  geom_text(data=Mod_Time_sig, aes(x=Time, y=y+0.015, label="*"), inherit.aes=FALSE, size=sig.sz+3)+
+  geom_segment(data=Mod_C6_arrow, aes(x=6.35, xend=6.35, y=Naive, yend=Primed), inherit.aes=FALSE,
+               linewidth=bar.sz, arrow=arrow(length=unit(0.25, "cm")))
+
+##Save File
+ggsave(filename="Figures/03_GeneExp/Fig6A_Challenge_WGCNA_Focal_Modules_dream.png", plot=Chal_WGCNA_Mod_Eig_fig, dpi=300, width=12, height=8, units="in")
+```
+
+
+#### Figure 6BC
+```{r}
+##Create Panels
+GO_Chal_Resil_fig<-plot_grid(GO_NoverP_up.plot, GO_NoverP_down.plot, 
+                          rel_widths=c(1, .8), rel_heights=c(1, 1), 
+                          ncol=2, byrow=T, 
+                          labels = c('B', 'C'), 
+                          label_size=panel.lab.sz)
+
+
+##Save File
+ggsave(filename="Figures/03_GeneExp/Fig6BC_GO_Enrich_Challenge_Primed_Resil_dream.png", plot=GO_Chal_Resil_fig, dpi=300, width=12, height=4, units="in")
+```
+
+
+### Figure S8
+```{r}
+
+png(filename="Figures/03_GeneExp/FigS8_Challenge_WGCNA_Traits_dream.png",res=300, width=8, height=10, units="in")
+
+labeledHeatmap(Matrix = ME_trait_cor,
+xLabels = names(meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time)),
+yLabels = Module_names,
+ySymbols = Module_names,
+colorLabels = FALSE,
+colors = blueWhiteRed(50),
+textMatrix = ME_trait_mat,
+setStdMargins = FALSE,
+cex.text = 1,
+cex.lab.x=1.25,
+cex.lab.y=1.25,
+zlim = c(-1,1),
+main = "Module-Trait Relationships")
+
+dev.off()
+```
+
+
+# Tables
+
+### Table S10 WGCNA Module Timeseries
+
+#### Time and Treatment
+```{r}
+##Merge results
+WGCNAmodules_LME<-rbind(ME6_inc_res, ME6_dec_res, ME2_inc_res, ME2_dec_res, ME9_inc_res, ME9_dec_res, 
+      ME1_inc_res, ME1_dec_res, ME18_inc_res, ME18_dec_res, ME15_inc_res, ME15_dec_res)
+
+##Rename columns
+WGCNAmodules_LME<-WGCNAmodules_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
+  
+##Organize
+WGCNAmodules_LME<-WGCNAmodules_LME[,c("Module", "Predictor", "Ramp", "Estimate", "SE", "DF", "t", "p" )]
+
+##Benjamini-Hochberg correction across modules for each model term and ramp phase
+##Temperature and Time:Temperature coefficients are Temperature-primed minus Naive (Naive is the reference)
+WGCNAmodules_LME<-WGCNAmodules_LME %>% group_by(Predictor, Ramp) %>%
+  mutate(p_BH = ifelse(Predictor == "(Intercept)", NA, p.adjust(p, "BH"))) %>% ungroup() %>%
+  mutate(Contrast = ifelse(grepl("Temperature", Predictor), "Temperature-primed - Naive", NA)) %>%
+  dplyr::select(Module, Predictor, Contrast, Ramp, Estimate, SE, DF, t, p, p_BH)
+
+##Decimals
+WGCNAmodules_LME<-WGCNAmodules_LME %>% mutate(across(c(Estimate, SE, DF, t), ~round(.,3)), across(c(p, p_BH), ~signif(.,3)))
+  
+##Save
+write.csv(WGCNAmodules_LME, "Tables/TableS10_WGCNA_Modules_LME_dream.csv", row.names=FALSE)
+
+```
+
+
+#### Treatment within Timepoint
+```{r}
+##Merge results
+WGCNAmodules_LME.time<-rbind(ME6_inc_res.time, ME6_dec_res.time, ME2_inc_res.time, 
+                        ME2_dec_res.time, ME9_inc_res.time, ME9_dec_res.time, 
+                        ME1_inc_res.time, ME1_dec_res.time, ME18_inc_res.time, 
+                        ME18_dec_res.time, ME15_inc_res.time, ME15_dec_res.time)
+
+##Rename columns
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% dplyr::rename(Estimate = "estimate", DF = df, p = "p.value", Timepoint = "Time")
+  
+##Organize
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time[,c("Module", "Timepoint", "Ramp", "contrast", "Estimate", "SE", "DF", "t.ratio", "p" )]
+
+##Pairwise contrasts from emmeans are Naive - Temperature
+##Reverse sign so that estimates are Temperature-primed - Naive, as for the model coefficients
+stopifnot(all(WGCNAmodules_LME.time$contrast == "Naive - Temperature"))
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>%
+  mutate(Estimate = -Estimate, t.ratio = -t.ratio, Contrast = "Temperature-primed - Naive",
+         Timepoint = paste0("C", Timepoint)) %>% dplyr::select(-contrast)
+
+##Benjamini-Hochberg correction across modules and timepoints within each ramp phase
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% group_by(Ramp) %>% mutate(p_BH = p.adjust(p, "BH")) %>% ungroup() %>%
+  dplyr::select(Module, Timepoint, Ramp, Contrast, Estimate, SE, DF, t.ratio, p, p_BH)
+
+##Decimals
+WGCNAmodules_LME.time<-WGCNAmodules_LME.time %>% mutate(across(c(Estimate, SE, DF, t.ratio), ~round(.,3)), across(c(p, p_BH), ~signif(.,3)))
+  
+##Save
+write.csv(WGCNAmodules_LME.time, "Tables/TableS10_WGCNA_Modules_LME_Timepoint_dream.csv", row.names=FALSE)
+
+```
+
+
+### Table S11 Module Return to Baseline
+```{r}
+
+##Merge results
+WGCNA_C6_Dif_LME<-rbind(ME6_dif_res, ME2_dif_res, ME9_dif_res, ME1_dif_res, ME18_dif_res, ME15_dif_res)
+
+##Rename columns
+WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% dplyr::rename(SE= "Std..Error" , DF = df, t = t.value, p = "Pr...t..")
+  
+##Organize
+WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME[,c("Timepoint", "Module", "Predictor", "Response", "Estimate", "SE", "DF", "t", "p" )]
+
+##Benjamini-Hochberg correction across modules
+##Temperature coefficient is Temperature-primed - Naive (negative: Temperature-primed closer to the Ambient baseline)
+WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% group_by(Predictor) %>%
+  mutate(p_BH = ifelse(Predictor == "(Intercept)", NA, p.adjust(p, "BH"))) %>% ungroup() %>%
+  mutate(Contrast = ifelse(Predictor == "Temperature", "Temperature-primed - Naive", NA)) %>%
+  dplyr::select(Timepoint, Module, Predictor, Contrast, Response, Estimate, SE, DF, t, p, p_BH)
+
+##Decimals
+WGCNA_C6_Dif_LME<-WGCNA_C6_Dif_LME %>% mutate(across(c(Estimate, SE, DF, t), ~round(.,3)), across(c(p, p_BH), ~signif(.,3)))
+  
+##Save
+write.csv(WGCNA_C6_Dif_LME, "Tables/TableS11_WGCNA_C6_Return_LME_dream.csv", row.names=FALSE)
+
+```
+
+
+### Table S12 GO Terms Challenge Primed Resilience
+```{r}
+##Merge results
+GO_Chal_Resil<-bind_rows(GO_NoverP_up.res, GO_NoverP_down.res)
+
+##Rename columns
+GO_Chal_Resil<-GO_Chal_Resil %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ratio" = BgRatio, p = pvalue,  "p Adj." = p.adjust, q = qvalue)
+  
+##Organize
+GO_Chal_Resil<-GO_Chal_Resil[,c("Timepoint", "Response" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
+
+##Decimals
+##Significant figures for p values
+##p Adj. is the Benjamini-Hochberg adjusted p value and q is the Storey q value from clusterProfiler
+GO_Chal_Resil<-GO_Chal_Resil %>% mutate(across(c("p", "p Adj.", "q"), ~signif(., 3))) %>%
+  dplyr::rename("p (raw)" = p, "p Adj. (BH)" = "p Adj.", "q (Storey)" = q)
+  
+##Save
+write.csv(GO_Chal_Resil, "Tables/TableS12_GO_Enrichment_Challenge_Primed_Resilience_dream.csv", row.names=FALSE)
+
+```
+
+
+### ME15 and 18 terms
+```{r}
+GO_Chal_Primed_g_Naive<-bind_rows(GO_BP_ME15, GO_BP_ME18)
+
+##Save
+write.csv(GO_Chal_Primed_g_Naive, "Outputs/GO_Terms_Challenge_Primed_greater_Naive_dream.csv", row.names=FALSE)
+
+```
+

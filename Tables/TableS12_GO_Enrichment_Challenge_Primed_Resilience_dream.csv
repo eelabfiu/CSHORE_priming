@@ -1,0 +1,18 @@
+"Timepoint","Response","ID","Description","Gene Ratio","Term Ratio","p (raw)","p Adj. (BH)","q (Storey)"
+"Challenge","Upregulated","GO:0007266","Rho protein signal transduction","15/1729","25/9225",5.7e-06,0.00157,0.00155
+"Challenge","Upregulated","GO:0006906","vesicle fusion","12/1729","18/9225",1.09e-05,0.00157,0.00155
+"Challenge","Upregulated","GO:0006355","regulation of DNA-templated transcription","79/1729","270/9225",1.41e-05,0.00157,0.00155
+"Challenge","Upregulated","GO:0006357","regulation of transcription by RNA polymerase II","89/1729","313/9225",1.43e-05,0.00157,0.00155
+"Challenge","Upregulated","GO:0033209","tumor necrosis factor-mediated signaling pathway","16/1729","32/9225",6.17e-05,0.00452,0.00446
+"Challenge","Upregulated","GO:0070534","protein K63-linked ubiquitination","16/1729","32/9225",6.17e-05,0.00452,0.00446
+"Challenge","Upregulated","GO:0000132","establishment of mitotic spindle orientation","14/1729","30/9225",0.000444,0.0279,0.0275
+"Challenge","Upregulated","GO:0032436","positive regulation of proteasomal ubiquitin-dependent protein catabolic process","8/1729","13/9225",0.000784,0.0421,0.0415
+"Challenge","Upregulated","GO:0006511","ubiquitin-dependent protein catabolic process","23/1729","64/9225",0.000861,0.0421,0.0415
+"Challenge","Downregulated","GO:0006281","DNA repair","55/3751","79/9225",1.65e-07,7.7e-05,7.39e-05
+"Challenge","Downregulated","GO:0006260","DNA replication","29/3751","37/9225",3.2e-06,0.00075,0.00072
+"Challenge","Downregulated","GO:0000723","telomere maintenance","14/3751","17/9225",0.000546,0.0498,0.0478
+"Challenge","Downregulated","GO:0006302","double-strand break repair","18/3751","24/9225",0.000673,0.0498,0.0478
+"Challenge","Downregulated","GO:0032508","DNA duplex unwinding","15/3751","19/9225",0.000779,0.0498,0.0478
+"Challenge","Downregulated","GO:1902476","chloride transmembrane transport","19/3751","26/9225",0.000816,0.0498,0.0478
+"Challenge","Downregulated","GO:0005975","carbohydrate metabolic process","61/3751","109/9225",0.000839,0.0498,0.0478
+"Challenge","Downregulated","GO:0051225","spindle assembly","10/3751","11/9225",0.000851,0.0498,0.0478

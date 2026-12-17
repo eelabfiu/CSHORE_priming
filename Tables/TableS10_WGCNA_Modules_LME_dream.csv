@@ -1,0 +1,49 @@
+"Module","Predictor","Contrast","Ramp","Estimate","SE","DF","t","p","p_BH"
+"ME6","(Intercept)",NA,"Increase",-0.118,0.016,15.462,-7.443,1.72e-06,NA
+"ME6","Time",NA,"Increase",0.065,0.004,60.783,15.581,6.74e-23,4.04e-22
+"ME6","Temperature","Temperature-primed - Naive","Increase",-0.021,0.016,58.028,-1.326,0.19,0.813
+"ME6","Time:Temperature","Temperature-primed - Naive","Increase",0.004,0.006,57.107,0.715,0.478,0.878
+"ME6","(Intercept)",NA,"Decrease",0.355,0.032,44.8,10.954,2.94e-14,NA
+"ME6","Time",NA,"Decrease",-0.056,0.006,45.879,-9.152,6.46e-12,3.87e-11
+"ME6","Temperature","Temperature-primed - Naive","Decrease",0.052,0.039,33.173,1.336,0.191,0.567
+"ME6","Time:Temperature","Temperature-primed - Naive","Decrease",-0.013,0.008,38.224,-1.741,0.0898,0.407
+"ME2","(Intercept)",NA,"Increase",-0.143,0.023,35.677,-6.229,3.56e-07,NA
+"ME2","Time",NA,"Increase",0.056,0.007,62.553,8.094,2.56e-11,5.13e-11
+"ME2","Temperature","Temperature-primed - Naive","Increase",0.012,0.026,60.256,0.466,0.643,0.813
+"ME2","Time:Temperature","Temperature-primed - Naive","Increase",-0.006,0.009,59.514,-0.609,0.545,0.878
+"ME2","(Intercept)",NA,"Decrease",0.199,0.026,37.403,7.515,5.52e-09,NA
+"ME2","Time",NA,"Decrease",-0.018,0.005,47.86,-3.739,0.000493,0.00148
+"ME2","Temperature","Temperature-primed - Naive","Decrease",0.007,0.031,38.198,0.224,0.824,0.824
+"ME2","Time:Temperature","Temperature-primed - Naive","Decrease",-0.004,0.006,44.641,-0.649,0.52,0.52
+"ME9","(Intercept)",NA,"Increase",-0.105,0.031,6.968,-3.364,0.0121,NA
+"ME9","Time",NA,"Increase",0.045,0.008,65.232,5.48,7.37e-07,1.11e-06
+"ME9","Temperature","Temperature-primed - Naive","Increase",-0.013,0.032,54.315,-0.403,0.689,0.813
+"ME9","Time:Temperature","Temperature-primed - Naive","Increase",-0.002,0.012,52.143,-0.154,0.878,0.878
+"ME9","(Intercept)",NA,"Decrease",0.112,0.061,30.428,1.832,0.0767,NA
+"ME9","Time",NA,"Decrease",-0.006,0.011,38.857,-0.503,0.618,0.749
+"ME9","Temperature","Temperature-primed - Naive","Decrease",0.07,0.078,35.166,0.893,0.378,0.567
+"ME9","Time:Temperature","Temperature-primed - Naive","Decrease",-0.017,0.015,42.293,-1.114,0.272,0.407
+"ME1","(Intercept)",NA,"Increase",0.134,0.022,7.562,6.153,0.000343,NA
+"ME1","Time",NA,"Increase",-0.057,0.006,64.117,-10.249,3.88e-15,1.16e-14
+"ME1","Temperature","Temperature-primed - Naive","Increase",0.005,0.021,58.898,0.237,0.813,0.813
+"ME1","Time:Temperature","Temperature-primed - Naive","Increase",0.003,0.008,57.716,0.327,0.745,0.878
+"ME1","(Intercept)",NA,"Decrease",-0.172,0.034,21.54,-5.09,4.5e-05,NA
+"ME1","Time",NA,"Decrease",0.015,0.006,24.346,2.502,0.0194,0.0389
+"ME1","Temperature","Temperature-primed - Naive","Decrease",-0.044,0.044,30.847,-1.007,0.322,0.567
+"ME1","Time:Temperature","Temperature-primed - Naive","Decrease",0.01,0.009,33.946,1.144,0.261,0.407
+"ME18","(Intercept)",NA,"Increase",0.058,0.044,4.145,1.337,0.25,NA
+"ME18","Time",NA,"Increase",-0.02,0.009,65.949,-2.298,0.0248,0.0297
+"ME18","Temperature","Temperature-primed - Naive","Increase",-0.023,0.036,32.719,-0.647,0.522,0.813
+"ME18","Time:Temperature","Temperature-primed - Naive","Increase",0.002,0.012,65.804,0.2,0.842,0.878
+"ME18","(Intercept)",NA,"Decrease",0.002,0.068,24.874,0.032,0.975,NA
+"ME18","Time",NA,"Decrease",-0.003,0.012,38.904,-0.284,0.778,0.778
+"ME18","Temperature","Temperature-primed - Naive","Decrease",0.038,0.084,44.041,0.458,0.649,0.779
+"ME18","Time:Temperature","Temperature-primed - Naive","Decrease",-0.015,0.017,45.259,-0.878,0.385,0.462
+"ME15","(Intercept)",NA,"Increase",-0.01,0.048,3.282,-0.212,0.845,NA
+"ME15","Time",NA,"Increase",0,0.008,65.957,-0.039,0.969,0.969
+"ME15","Temperature","Temperature-primed - Naive","Increase",0.034,0.033,33.422,1.022,0.314,0.813
+"ME15","Time:Temperature","Temperature-primed - Naive","Increase",-0.003,0.011,65.806,-0.275,0.784,0.878
+"ME15","(Intercept)",NA,"Decrease",0.006,0.068,18.166,0.09,0.929,NA
+"ME15","Time",NA,"Decrease",-0.006,0.011,48,-0.493,0.624,0.749
+"ME15","Temperature","Temperature-primed - Naive","Decrease",-0.075,0.081,48,-0.935,0.355,0.567
+"ME15","Time:Temperature","Temperature-primed - Naive","Decrease",0.021,0.016,48,1.341,0.186,0.407
