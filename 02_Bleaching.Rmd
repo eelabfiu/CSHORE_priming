@@ -1054,7 +1054,7 @@ Heat_Live_glmr<-glmer(Live.p~Chal_hr+ Chal_hr:Treatment + (1|Genotype/ID) + (1|T
 
 ##Check residuals
 Heat_Live_glmr_res <- simulateResiduals(fittedModel = Heat_Live_glmr, plot = F)
-plot(Live_glmr_res)
+plot(Heat_Live_glmr_res)
 
 ##Model results
 summary(Heat_Live_glmr)
@@ -1403,6 +1403,11 @@ ggsave(filename="Figures/02_Symbiosis/Fig3AB_Bleaching_Challenge.png", plot=Blea
 ```{r}
 ##Save Figure
 ggsave(filename="Figures/02_Symbiosis/Fig3C_TissueLoss_Challenge.png", plot=Tissue_Treat_Hour_rib.plot, dpi=300, width=10, height=6, units="in")
+
+##Save Panels
+#Note: Figure 3 is assembled in 10_Final_Figures.Rmd
+dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
+saveRDS(list(AB=Bleaching_TC_fig, C=Tissue_Treat_Hour_rib.plot), "Outputs/Figure_Panels/Fig3_Bleaching_Challenge.rds")
 ```
 
 

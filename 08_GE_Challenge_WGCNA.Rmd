@@ -1227,6 +1227,7 @@ GO_BP_ME15<-GO_BP_ME15 %>% mutate(Module="ME15")
 # Figures
 
 ### Figure 6
+Note: Figures 6 and S8 are assembled in 10_Final_Figures.Rmd
 
 ### Figure 6 A
 ```{r}
@@ -1263,31 +1264,22 @@ Chal_WGCNA_Mod_Eig_fig<-Chal_WGCNA_Mod_Eig+
   geom_segment(data=Mod_C6_arrow, aes(x=6.35, xend=6.35, y=Naive, yend=Primed), inherit.aes=FALSE,
                linewidth=bar.sz, arrow=arrow(length=unit(0.25, "cm")))
 
-##Save File
-ggsave(filename="Figures/03_GeneExp/Fig6A_Challenge_WGCNA_Focal_Modules.png", plot=Chal_WGCNA_Mod_Eig_fig, dpi=300, width=12, height=8, units="in")
+Chal_WGCNA_Mod_Eig_fig
 ```
 
 
 #### Figure 6BC
 ```{r}
-##Create Panels
-GO_Chal_Resil_fig<-plot_grid(GO_NoverP_up.plot, GO_NoverP_down.plot, 
-                          rel_widths=c(1, .8), rel_heights=c(1, 1), 
-                          ncol=2, byrow=T, 
-                          labels = c('B', 'C'), 
-                          label_size=panel.lab.sz)
+plot_grid(GO_NoverP_up.plot, GO_NoverP_down.plot, rel_widths=c(1, .8), ncol=2)
 
-
-##Save File
-ggsave(filename="Figures/03_GeneExp/Fig6BC_GO_Enrich_Challenge_Primed_Resil.png", plot=GO_Chal_Resil_fig, dpi=300, width=12, height=4, units="in")
+##Save Panels
+dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
+saveRDS(list(A=Chal_WGCNA_Mod_Eig_fig, B=GO_NoverP_up.plot, C=GO_NoverP_down.plot), "Outputs/Figure_Panels/Fig6_Challenge_WGCNA.rds")
 ```
 
 
 ### Figure S8
 ```{r}
-
-png(filename="Figures/03_GeneExp/FigS8_Challenge_WGCNA_Traits.png",res=300, width=8, height=10, units="in")
-
 labeledHeatmap(Matrix = ME_trait_cor,
 xLabels = names(meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time)),
 yLabels = Module_names,
@@ -1302,7 +1294,9 @@ cex.lab.y=1.25,
 zlim = c(-1,1),
 main = "Module-Trait Relationships")
 
-dev.off()
+##Save heatmap values
+saveRDS(list(Matrix=ME_trait_cor, Text=ME_trait_mat, xLabels=names(meta_WGCNA %>% dplyr::select(Challenged, Primed, Naive, Time)), yLabels=Module_names),
+        "Outputs/Figure_Panels/FigS8_Challenge_WGCNA_Traits.rds")
 ```
 
 

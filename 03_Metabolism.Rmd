@@ -345,7 +345,7 @@ shapiro.test(Resp_MR$PR)
 #Not normal
 
 ##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
-MR_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR)
+MR_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR[!is.na(Resp_MR$Tank_Rc),])
 
 ##Check residuals
 MR_PR_lme_res <- simulateResiduals(fittedModel = MR_PR_lme, plot = F)
@@ -412,7 +412,7 @@ shapiro.test(Resp_MR$R.ngO2.cm2.s)
 #Not normal
 
 ##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
-MR_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR)
+MR_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR[!is.na(Resp_MR$Tank_Rc),])
 
 ##Check residuals
 MR_R_lme_res <- simulateResiduals(fittedModel = MR_R_lme, plot = F)
@@ -476,7 +476,7 @@ shapiro.test(Resp_MR$Pgross.ngO2.cm2.s)
 #Normal
 
 ##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
-MR_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR)
+MR_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_MR[!is.na(Resp_MR$Tank_Rc),])
 
 ##Check residuals
 MR_P_lme_res <- simulateResiduals(fittedModel = MR_P_lme, plot = F)
@@ -542,7 +542,7 @@ shapiro.test(Resp_RE$PR)
 #Normal
 
 ##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
-RE_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE)
+RE_PR_lme<-lmer(PR~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE[!is.na(Resp_RE$Tank_Rc),])
 
 ##Check residuals
 RE_PR_lme_res <- simulateResiduals(fittedModel = RE_PR_lme, plot = F)
@@ -604,7 +604,7 @@ shapiro.test(Resp_RE$R.ngO2.cm2.s)
 #Not normal
 
 ##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
-RE_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE)
+RE_R_lme<-lmer(R.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE[!is.na(Resp_RE$Tank_Rc),])
 
 ##Check residuals
 RE_R_lme_res <- simulateResiduals(fittedModel = RE_R_lme, plot = F)
@@ -668,7 +668,7 @@ shapiro.test(Resp_RE$Pgross.ngO2.cm2.s)
 #Normal
 
 ##Model as a function of Priming Treatment, with Genotype and Tank as a Random effect
-RE_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE)
+RE_P_lme<-lmer(Pgross.ngO2.cm2.s~Treatment+ (1|Genotype)+ (1|Tank_Rc), data=Resp_RE[!is.na(Resp_RE$Tank_Rc),])
 
 ##Check residuals
 RE_P_lme_res <- simulateResiduals(fittedModel = RE_P_lme, plot = F)
@@ -750,6 +750,12 @@ Symb_Resp_PP_MR_RE_fig<-plot_grid(PP_PR_Treat.plot, PP_P_Treat.plot, PP_R_Treat.
 
 ##Save Figure
 ggsave(filename="Figures/02_Symbiosis/FigS3_Metabolism_Priming_Recovery.png", plot=Symb_Resp_PP_MR_RE_fig, dpi=300, width=15, height=15, units="in")
+
+##Save Panels
+#Note: Figure 2A-C (Post-Priming panels) and Figure S3 are assembled in 10_Final_Figures.Rmd
+dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
+saveRDS(list(A=PP_PR_Treat.plot, B=PP_P_Treat.plot, C=PP_R_Treat.plot), "Outputs/Figure_Panels/Fig2ABC_Metabolism_Priming.rds")
+saveRDS(Symb_Resp_PP_MR_RE_fig, "Outputs/Figure_Panels/FigS3_Metabolism_Priming_Recovery.rds")
 ```
 
 

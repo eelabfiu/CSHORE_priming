@@ -1037,5 +1037,10 @@ Exp_NH4_ChalTemp_fig<-plot_grid(Amm.GAM.plot, Chal10.GAM.plot,
 ##Save smooths figure
 ggsave(filename="Figures/01_Design/FigS2BC_NH4_ChalTemp_GAM.png", plot=Exp_NH4_ChalTemp_fig, dpi=300, width=12, height=4, units="in")
 
+##Save Panels
+#Note: Figure S2 is assembled in 10_Final_Figures.Rmd
+dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
+saveRDS(list(A=Temp10.GAM.plot, BC=Exp_NH4_ChalTemp_fig), "Outputs/Figure_Panels/FigS2_Design_GAM.rds")
+
 ```
 

@@ -356,6 +356,11 @@ VP_fig
 
 ##Save File
 ggsave(filename="Figures/03_GeneExp/FigS9_VariancePartition.png", plot=VP_fig, dpi=300, width=14, height=12, units="in")
+
+##Save Panels
+#Note: Figure S9 is assembled in 10_Final_Figures.Rmd
+dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
+saveRDS(VP_fig, "Outputs/Figure_Panels/FigS9_VariancePartition.rds")
 ```
 
 

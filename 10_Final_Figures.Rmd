@@ -1,0 +1,239 @@
+---
+title: "Final Figures"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "12/18/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+  html_notebook:
+    toc: yes
+    toc_float: yes
+---
+
+Assembles the final figures from panels saved in 01_ExperimentalSetup.Rmd, 02_Bleaching.Rmd, 03_Metabolism.Rmd, 05_GE_Priming.Rmd, 06_GE_Challenge_C6.Rmd, 07_GE_Challenge_Timeseries.Rmd, 08_GE_Challenge_WGCNA.Rmd, and 09_GE_Tank_Sensitivity.Rmd.
+
+#Note: Figures 1 and 7 are not assembled here.
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("magick")) install.packages("magick")
+if (!require("ggh4x")) install.packages("ggh4x")
+if (!require("WGCNA")) install.packages("WGCNA")
+
+##Load Packages
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+library(magick) #Required for adding png panels to figures
+library(ggh4x) #Required for custom panel sizes in facets
+library(WGCNA) #Required for module-trait heatmap
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+
+##Output folder
+dir.create("Figures/04_final_figures", showWarnings=FALSE)
+```
+
+
+# Load Panels
+```{r}
+Fig2ABC_Panels<-readRDS("Outputs/Figure_Panels/Fig2ABC_Metabolism_Priming.rds")
+Fig2_Panels<-readRDS("Outputs/Figure_Panels/Fig2DE_GSEA_Priming.rds")
+Fig3_Panels<-readRDS("Outputs/Figure_Panels/Fig3_Bleaching_Challenge.rds")
+Fig4_Panels<-readRDS("Outputs/Figure_Panels/Fig4_Challenge_C6.rds")
+Fig5_Panels<-readRDS("Outputs/Figure_Panels/Fig5_Challenge_Timeseries.rds")
+Fig6_Panels<-readRDS("Outputs/Figure_Panels/Fig6_Challenge_WGCNA.rds")
+FigS2_Panels<-readRDS("Outputs/Figure_Panels/FigS2_Design_GAM.rds")
+FigS3_fig<-readRDS("Outputs/Figure_Panels/FigS3_Metabolism_Priming_Recovery.rds")
+FigS6_Panels<-readRDS("Outputs/Figure_Panels/FigS6_GO_Enrich_Challenge_C6.rds")
+FigS7_Panels<-readRDS("Outputs/Figure_Panels/FigS7_GO_Enrich_Challenge_Prime_Naive.rds")
+FigS8_Values<-readRDS("Outputs/Figure_Panels/FigS8_Challenge_WGCNA_Traits.rds")
+FigS9_fig<-readRDS("Outputs/Figure_Panels/FigS9_VariancePartition.rds")
+```
+
+
+# Figures
+
+### Figure 2
+Metabolism (A-C) and rank-based GO enrichment (D-E) after stress priming.
+
+```{r}
+##Panels A-C: metabolism after priming
+Fig2ABC<-plot_grid(Fig2ABC_Panels$A, Fig2ABC_Panels$B, Fig2ABC_Panels$C, ncol=3, align="h",
+                   labels=c("A", "B", "C"), label_size=panel.lab.sz)
+
+##Panels D-E: rank-based enrichment after priming
+Fig2DE<-plot_grid(Fig2_Panels$D, Fig2_Panels$E, nrow=1, rel_widths=c(0.8, 1),
+                  labels=c("D", "E"), label_size=panel.lab.sz)
+
+Fig2<-plot_grid(Fig2ABC, Fig2DE, ncol=1, rel_heights=c(5, 10))
+Fig2
+
+##Save File
+ggsave(filename="Figures/04_final_figures/Fig2_Metabolism_GE_Priming.png", plot=Fig2, dpi=300, width=16, height=15, units="in", bg="white")
+```
+
+
+### Figure 3
+Retention of symbionts (A), chlorophyll (B), and live tissue (C) during the Challenge.
+
+```{r}
+##Space for the panel label
+Fig3C<-Fig3_Panels$C+theme(plot.margin=margin(5.5, 5.5, 5.5, 30))
+
+Fig3<-plot_grid(Fig3_Panels$AB, Fig3C, ncol=1, rel_heights=c(1, 1),
+                labels=c("", "C"), label_size=panel.lab.sz)
+Fig3
+
+##Save File
+ggsave(filename="Figures/04_final_figures/Fig3_Bleaching_Challenge.png", plot=Fig3, dpi=300, width=10, height=12, units="in", bg="white")
+```
+
+
+### Figure 4
+Responses of each Primed treatment compared with Naive (A-C) and rank-based GO enrichment of Primed vs Naive (D-E) at the end of the Challenge (C6).
+
+```{r}
+##Panels A-C: Primed vs Naive responses
+Fig4ABC<-plot_grid(Fig4_Panels$A, Fig4_Panels$B, Fig4_Panels$C, ncol=3, align="h",
+                   labels=c("A", "B", "C"), label_size=panel.lab.sz)
+
+##Panels D-E: rank-based enrichment of Primed vs Naive
+Fig4DE<-plot_grid(Fig4_Panels$D, Fig4_Panels$E, nrow=1, rel_widths=c(0.7, 1),
+                  labels=c("D", "E"), label_size=panel.lab.sz)
+
+Fig4<-plot_grid(Fig4ABC, Fig4DE, ncol=1, rel_heights=c(7, 15))
+Fig4
+
+##Save File
+ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, dpi=300, width=22, height=22, units="in", bg="white")
+```
+
+
+### Figure 5
+Temperature-primed and Naive responses throughout the Challenge (A) and enrichment scores of GO terms with the strongest difference between Temperature-primed and Naive (B).
+
+```{r}
+Fig5<-plot_grid(Fig5_Panels$A, Fig5_Panels$B, ncol=1, rel_heights=c(1, 1.2),
+                labels=c("A", "B"), label_size=panel.lab.sz)
+Fig5
+
+##Save File
+ggsave(filename="Figures/04_final_figures/Fig5_GE_Challenge_Timeseries.png", plot=Fig5, dpi=300, width=24, height=13, units="in", bg="white")
+```
+
+
+### Figure 6
+Expression of focal gene modules throughout the Challenge (A) and GO enrichment of modules with greater expression in Naive (B-C).
+
+```{r}
+Fig6BC<-plot_grid(Fig6_Panels$B, Fig6_Panels$C, rel_widths=c(1, .8), ncol=2,
+                  labels=c("B", "C"), label_size=panel.lab.sz)
+
+Fig6<-plot_grid(Fig6_Panels$A, Fig6BC, ncol=1, rel_heights=c(8, 4),
+                labels=c("A", ""), label_size=panel.lab.sz)
+Fig6
+
+##Save File
+ggsave(filename="Figures/04_final_figures/Fig6_GE_Challenge_WGCNA.png", plot=Fig6, dpi=300, width=12, height=12, units="in", bg="white")
+```
+
+
+### Figure S2
+Priming temperature (A), ammonium (B), and Challenge temperature (C).
+
+```{r}
+FigS2<-plot_grid(FigS2_Panels$A, FigS2_Panels$BC, ncol=1, rel_heights=c(1, 1),
+                 labels=c("A", ""), label_size=panel.lab.sz-3)
+FigS2
+
+##Save File
+ggsave(filename="Figures/04_final_figures/FigS2_Design_GAM.png", plot=FigS2, dpi=300, width=12, height=8, units="in", bg="white")
+```
+
+
+### Figure S3
+Metabolism after priming (A-C), at mid-recovery (D-F), and after recovery (G-I).
+
+```{r}
+FigS3_fig
+
+##Save File
+ggsave(filename="Figures/04_final_figures/FigS3_Metabolism_Priming_Recovery.png", plot=FigS3_fig, dpi=300, width=15, height=15, units="in", bg="white")
+```
+
+
+### Figure S6
+GO terms enriched among DEGs of each heated treatment at C6, with tests of each Primed treatment vs Naive.
+
+```{r}
+FigS6<-plot_grid(FigS6_Panels$A+theme(legend.position="none"), FigS6_Panels$B+labs(y=NULL),
+                 rel_widths=c(1, 1), ncol=2, labels=c("A", "B"), label_size=panel.lab.sz, align="h")
+FigS6
+
+##Save File
+ggsave(filename="Figures/04_final_figures/FigS6_GO_Enrich_Challenge_C6.png", plot=FigS6, dpi=300, width=24, height=11, units="in", bg="white")
+```
+
+
+### Figure S7
+GO terms enriched among DEGs of Temperature-primed and Naive corals throughout the Challenge, with tests of Temperature-primed vs Naive.
+
+```{r}
+FigS7_Panels$Plot
+
+##Save File
+ggsave(filename="Figures/04_final_figures/FigS7_GO_Enrich_Challenge_Prime_Naive.png", plot=FigS7_Panels$Plot, dpi=300, width=19, height=FigS7_Panels$Height, units="in", limitsize=FALSE, bg="white")
+```
+
+
+### Figure S8
+Correlation of module eigengenes with Challenge, Primed, Naive, and Time.
+
+```{r}
+FigS8<-function(){
+  labeledHeatmap(Matrix = FigS8_Values$Matrix,
+  xLabels = FigS8_Values$xLabels,
+  yLabels = FigS8_Values$yLabels,
+  ySymbols = FigS8_Values$yLabels,
+  colorLabels = FALSE,
+  colors = blueWhiteRed(50),
+  textMatrix = FigS8_Values$Text,
+  setStdMargins = FALSE,
+  cex.text = 1,
+  cex.lab.x=1.25,
+  cex.lab.y=1.25,
+  zlim = c(-1,1),
+  main = "Module-Trait Relationships")
+}
+FigS8()
+
+##Save File
+png(filename="Figures/04_final_figures/FigS8_Challenge_WGCNA_Traits.png", res=300, width=8, height=10, units="in")
+FigS8()
+dev.off()
+```
+
+
+### Figure S9
+Variance partitioning of gene expression.
+
+```{r}
+FigS9_fig
+
+##Save File
+ggsave(filename="Figures/04_final_figures/FigS9_VariancePartition.png", plot=FigS9_fig, dpi=300, width=14, height=12, units="in", bg="white")
+```
