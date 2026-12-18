@@ -1,0 +1,4 @@
+"Contrast","Tanks_Ambient","Tanks_Treatment","DEG_dream","DEG_Pseudobulk","DEG_dream_Significant_Pseudobulk","DEG_dream_Same_Direction","Percent_Same_Direction","L2FC_Correlation"
+"Temperature vs Ambient",4,3,671,846,509,671,100,0.987
+"Combined vs Ambient",4,2,252,185,87,252,100,0.964
+"Nutrients vs Ambient",4,2,0,5,0,0,NA,NA

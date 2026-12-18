@@ -1,0 +1,563 @@
+---
+title: "Figure X Revision: Rank-Based GO Enrichment of Priming and Challenge Responses"
+author: "Serena Hackerott and Javier Rodriguez Casariego"
+date: "12/18/2026"
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+---
+
+Temporary notebook to rebuild Figure X. Enriched GO terms from Table S9 are tested directly for a difference between Temperature-primed and Naive responses at each Timepoint, instead of classifying terms as shared or treatment-specific from separate DEG lists.
+
+# Setup
+```{r Setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+```
+
+
+### Load Packages
+```{r}
+##Install Packages if Needed
+if (!require("tidyverse")) install.packages("tidyverse")
+if (!require("cowplot")) install.packages("cowplot")
+if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+if (!require("limma")) BiocManager::install("limma")
+if (!require("edgeR")) BiocManager::install("edgeR")
+if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("fgsea")) BiocManager::install("fgsea")
+
+##Load Packages
+library(DESeq2) #Required for the DESeq Data Set
+library(edgeR) #Required for TMM normalization
+library(limma) #Required for gene set tests
+library(fgsea) #Required for rank-based enrichment
+library(tidyverse) #Required for data organization
+library(cowplot) #Required for plotting panel figures
+```
+
+
+### Graphing Parameters
+```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+
+##Heating temperature at each timepoint
+Chal_Temp_x<-c(C1="C1\n29 °C", C2="C2\n31 °C", C3="C3\n32 °C", C4="C4\n33 °C", C5="C5\n29 °C", C6="C6\n26 °C")
+
+##Colors by direction of difference
+Div.colors<-c("Stronger in Naive"=Treat.colors.o[2], "No difference"="grey80",
+              "Stronger in Temperature-Primed"=Treat.colors.o[3], "Mixed"="grey40")
+```
+
+
+# Load Data
+Note: Differential expression results were created in 07_GE_Challenge_Timeseries.Rmd and GO annotations in Code/GO_Annot.Rmd
+
+```{r}
+##Differential expression results
+load("Outputs/DE_Chal_Timeseries.RData")
+
+##GO annotations
+load("Outputs/Acer_GO_annot.rda")
+go.bp<-go.all[go.all$ontology=="BP", ]
+
+##Enriched GO terms for each heated treatment
+GO_Terms_Chal<-read.csv("Tables/TableS9_GO_Enrichment_Challenge_Timeseries.csv", check.names=FALSE) %>%
+  filter(Treatment %in% c("Temperature", "Naive"), Regulation %in% c("Induced", "Repressed"))
+```
+
+
+#### Set Process Categories
+Note: Same process groups as 07_GE_Challenge_Timeseries.Rmd
+
+```{r}
+##Assign each GO term to a process group
+GO_Terms_Chal$Group<-NA_character_
+
+Protein_Degradation2<-c("protein polyubiquitination", "proteasome-mediated ubiquitin-dependent protein catabolic process", "proteolysis involved in protein catabolic process", "ubiquitin-dependent protein catabolic process", "proteasomal protein catabolic process", "ubiquitin-dependent ERAD pathway", "protein ubiquitination", "proteolysis", "endoplasmic reticulum unfolded protein response", "response to endoplasmic reticulum stress", "positive regulation of proteasomal ubiquitin-dependent protein catabolic process", "regulation of proteolysis") 
+
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in% Protein_Degradation2)]<-"Proteolysis"
+##DNA Repair
+DNA_Repair2<-c("replication fork processing", "DNA repair", "double-strand break repair via break-induced replication", "double-strand break repair", "double-strand break repair via homologous recombination", "protein K63-linked ubiquitination", "telomere maintenance", "mismatch repair", "base-excision repair"  ) 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  DNA_Repair2)]<-"DNA Repair"
+
+##Cell Cycle
+Cell_Cycle2<-c("centriole replication", "DNA replication", "regulation of cell cycle process", "DNA replication initiation", "DNA-templated DNA replication", "mitotic cell cycle", "DNA duplex unwinding", "resolution of meiotic recombination intermediates", "resolution of meiotic recombination intermediates")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Cell_Cycle2)]<-"Cell Cycle"
+
+##Protein Synthesis
+Protein_Synthesis2<-c("regulation of vesicle-mediated transport", "regulation of transport", "endocytosis", "maturation of SSU-rRNA", "vesicle-mediated transport", "regulation of DNA-templated transcription", "regulation of transcription by RNA polymerase II", "translation", "translational initiation", "endoplasmic reticulum to Golgi vesicle-mediated transport", "vesicle fusion", "intracellular protein transport", "retrograde vesicle-mediated transport, Golgi to endoplasmic reticulum", "regulation of transcription by RNA polymerase II", "protein folding")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Protein_Synthesis2)]<-"Synthesis"
+
+##Defense
+Defense2<-c("regulation of response to external stimulus", "regulation of immune response", "positive regulation of response to stimulus", "positive regulation of NF-kappaB transcription factor activity", "lipopolysaccharide-mediated signaling pathway", "regulation of response to stress", "defense response to other organism", "immune system process", "regulation of immune system process", "response to stress", "response to stimulus", "regulation of apoptotic process", "tumor necrosis factor-mediated signaling pathway", "positive regulation of immune system process", "response to biotic stimulus") 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Defense2)]<-"Defense"
+
+##Signaling
+Signaling2<-c("negative regulation of canonical Wnt signaling pathway", "cell recognition", "peptidyl-serine phosphorylation", "Rho protein signal transduction", "intracellular signal transduction", "protein phosphorylation", "calcium ion transmembrane transport", "monoatomic cation transmembrane transport", "transmembrane transport", "chloride transmembrane transport", "negative regulation of cell communication", "negative regulation of cellular process") 
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Signaling2)]<-"Signaling"
+
+##Metabolism
+Metabolism2<-c("fatty acid beta-oxidation", "carbohydrate metabolic process", "lipopolysaccharide biosynthetic process", "glycerophospholipid catabolic process", "glycolytic process")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Metabolism2)]<-"Metabolism"
+
+##Organization
+Organization2<-c("positive regulation of developmental process", "positive regulation of multicellular organismal process", "regulation of multicellular organismal development", "cytoskeleton organization", "establishment of localization", "actin cytoskeleton organization", "cilium assembly", "nucleus organization", "regulation of actin cytoskeleton organization", "cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "extracellular matrix organization", "regulation of actin filament-based process", "regulation of cellular localization", "muscle tissue morphogenesis", "positive regulation of protein localization to cilium", "actin filament organization", "regulation of cytoskeleton organization", "membrane organization", "cell migration", "vacuolar transport", "spindle assembly", "anatomical structure morphogenesis",  "microtubule cytoskeleton organization", "microtubule-based process", "establishment or maintenance of cell polarity", "post-embryonic development", "intraciliary transport")
+GO_Terms_Chal$Group[which(GO_Terms_Chal$Description %in%  Organization2)]<-"Organization"
+
+##Check for GO terms without a process group
+if(any(is.na(GO_Terms_Chal$Group))) warning("GO terms without a process group: ", paste(unique(GO_Terms_Chal$Description[is.na(GO_Terms_Chal$Group)]), collapse="; "))
+
+GO_Terms_Chal$Group<-factor(GO_Terms_Chal$Group, levels=c("Defense", "Proteolysis", "DNA Repair", 
+                                                      "Synthesis", "Cell Cycle", "Metabolism", 
+                                                      "Signaling", "Organization"))
+```
+
+
+# Treatment-Specific DEGs
+Genes significant in only one heated treatment (vs Ambient) are compared with their response in the other treatment and with the direct Temperature - Naive contrast.
+
+```{r}
+DEG_Spec<-bind_rows(lapply(paste0("C", 1:6), function(tp){
+  Temp<-all_res_Chal %>% filter(comparison==paste0(tp, ": Temperature vs Ambient")) %>% transmute(gene, L2FC_T=log2FoldChange, padj_T=padj, p_T=pvalue)
+  Naive<-all_res_Chal %>% filter(comparison==paste0(tp, ": Naive vs Ambient")) %>% transmute(gene, L2FC_N=log2FoldChange, padj_N=padj, p_N=pvalue)
+  Diff<-all_res_Chal %>% filter(comparison==paste0(tp, ": Temperature - Naive")) %>% transmute(gene, padj_D=padj, p_D=pvalue)
+  Temp %>% inner_join(Naive, by="gene") %>% left_join(Diff, by="gene") %>%
+    mutate(across(starts_with("padj"), ~coalesce(.x, 1)), Timepoint=tp)
+}))
+
+DEG_Spec_Table<-DEG_Spec %>%
+  mutate(Sig_T=padj_T < 0.05, Sig_N=padj_N < 0.05, Specific=xor(Sig_T, Sig_N)) %>%
+  group_by(Timepoint) %>%
+  summarise(DEG_Temperature=sum(Sig_T),
+            DEG_Naive=sum(Sig_N),
+            Shared=sum(Sig_T & Sig_N),
+            Temperature_Only=sum(Sig_T & !Sig_N),
+            Naive_Only=sum(Sig_N & !Sig_T),
+            Percent_Specific_Same_Direction=round(100*mean(sign(L2FC_T[Specific])==sign(L2FC_N[Specific])), 1),
+            Percent_Specific_p05_Other=round(100*mean(ifelse(Sig_T[Specific], p_N[Specific], p_T[Specific]) < 0.05), 1),
+            Specific_Different_TvsN=sum(padj_D[Specific] < 0.05),
+            L2FC_Correlation=round(cor(L2FC_T[Sig_T | Sig_N], L2FC_N[Sig_T | Sig_N]), 2))
+DEG_Spec_Table
+```
+
+Genes significant in only one heated treatment respond in the same direction in the other treatment in almost all cases, and few differ in the direct Temperature - Naive contrast. Differences in DEG lists therefore mostly reflect genes near the significance threshold rather than different responses.
+
+
+# GO Term Divergence Test
+Each enriched GO term is tested for a difference between Temperature-primed and Naive at the same Timepoint with a competitive gene set test (cameraPR) on the moderated t statistics of the Temperature - Naive contrast. p values are corrected within each Timepoint (BH).
+
+For Induced terms, lower statistics (Down) indicate stronger induction in Naive. For Repressed terms, higher statistics (Up) indicate stronger repression in Naive.
+
+```{r}
+##Term specificity based on separate enrichment lists (same Timepoint and Regulation)
+GO_Div<-GO_Terms_Chal %>%
+  group_by(Timepoint, Regulation, ID) %>%
+  mutate(Specificity=ifelse(n_distinct(Treatment)==2, "Shared", paste(Treatment, "only"))) %>%
+  ungroup() %>%
+  distinct(Timepoint, Regulation, ID, Description, Group, Specificity)
+
+##Gene set test for each term on the Temperature - Naive contrast
+GO_Div_Test<-bind_rows(lapply(paste0("C", 1:6), function(tp){
+  Stat<-all_res_Chal %>% filter(comparison==paste0(tp, ": Temperature - Naive"))
+  Stat<-setNames(Stat$stat, Stat$gene)
+  IDs<-unique(GO_Div$ID[GO_Div$Timepoint==tp])
+  Index<-lapply(IDs, function(i) which(names(Stat) %in% go.bp$gene[go.bp$go_id==i]))
+  names(Index)<-IDs
+  Cam<-cameraPR(Stat, Index, sort=FALSE)
+  data.frame(Timepoint=tp, ID=IDs, Genes=Cam$NGenes, Direction=Cam$Direction, p_TvsN=Cam$PValue, padj_TvsN=p.adjust(Cam$PValue, "BH"))
+}))
+
+GO_Div<-GO_Div %>% left_join(GO_Div_Test, by=c("Timepoint", "ID")) %>%
+  mutate(Difference=case_when(
+    padj_TvsN >= 0.05 ~ "No difference",
+    (Regulation=="Induced" & Direction=="Down") | (Regulation=="Repressed" & Direction=="Up") ~ "Stronger in Naive",
+    TRUE ~ "Stronger in Temperature-Primed"))
+
+##Terms by specificity and difference
+GO_Div %>% dplyr::count(Timepoint, Specificity, Difference) %>%
+  pivot_wider(names_from=Difference, values_from=n, values_fill=0)
+
+##Terms with a difference between Temperature-primed and Naive
+GO_Div %>% filter(Difference!="No difference") %>%
+  arrange(Timepoint, padj_TvsN) %>%
+  select(Timepoint, Regulation, Group, Description, Specificity, Genes, Difference, p_TvsN, padj_TvsN) %>%
+  mutate(across(c(p_TvsN, padj_TvsN), ~signif(.x, 2)))
+```
+
+No term enriched in only the Temperature-primed list differs from Naive at any Timepoint, and no term differs at C1. Differences are limited to weaker induction of protein folding and endoplasmic reticulum stress terms in Temperature-primed corals at C2, stronger repression of translation in Naive at C5, and stronger induction of proteolysis and cilium terms in Naive at C6.
+
+
+# Figure X
+```{r}
+##Panel A: number of enriched terms by difference between Temperature-primed and Naive
+GO_Div_n<-GO_Div %>% dplyr::count(Timepoint, Difference) %>%
+  complete(Timepoint=paste0("C", 1:6), Difference=c("Stronger in Naive", "No difference", "Stronger in Temperature-Primed"), fill=list(n=0)) %>%
+  mutate(Difference=factor(Difference, levels=c("Stronger in Naive", "No difference", "Stronger in Temperature-Primed")))
+
+GO_Div_A.plot<-ggplot(GO_Div_n, aes(x=Timepoint, y=n, fill=Difference))+
+  geom_col(width=0.75, color="black", linewidth=0.3, position=position_dodge(0.8))+
+  geom_text(aes(label=n), position=position_dodge(0.8), vjust=-0.4, size=sig.sz-1)+
+  scale_fill_manual(values=Div.colors)+
+  scale_x_discrete(labels=Chal_Temp_x, expand=expansion(add=0.5))+
+  scale_y_continuous(expand=expansion(mult=c(0, 0.1)))+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz),
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(x="Challenge Timepoint", y="Enriched GO Terms", fill="Temperature-Primed\nvs Naive")
+
+##Panel B: enriched terms by process group and regulation
+GO_Div_grp<-GO_Div %>%
+  filter(!is.na(Group)) %>%
+  group_by(Group, Timepoint, Regulation) %>%
+  summarise(Terms=n(), Naive=sum(Difference=="Stronger in Naive"), Temperature=sum(Difference=="Stronger in Temperature-Primed"), .groups="drop") %>%
+  mutate(Fill=case_when(Naive>0 & Temperature>0 ~ "Mixed",
+                        Naive>0 ~ "Stronger in Naive",
+                        Temperature>0 ~ "Stronger in Temperature-Primed",
+                        TRUE ~ "No difference"),
+         Fill=factor(Fill, levels=names(Div.colors)),
+         Label=ifelse(Naive+Temperature>0, paste0(Naive+Temperature, "/", Terms), ""),
+         x=as.numeric(factor(Timepoint, levels=paste0("C", 1:6))),
+         y=as.numeric(factor(Group, levels=rev(levels(GO_Terms_Chal$Group))))+ifelse(Regulation=="Induced", 0.2, -0.2))
+
+GO_Div_B.plot<-ggplot(GO_Div_grp, aes(x=x, y=y))+
+  geom_vline(xintercept=seq(1.5, 5.5, 1), color="grey85")+
+  geom_hline(yintercept=seq(1.5, 7.5, 1), color="grey85")+
+  geom_point(aes(shape=Regulation, size=Terms, fill=Fill), color="black", stroke=0.6)+
+  geom_text(aes(label=Label), nudge_x=0.3, size=sig.sz-1.5)+
+  scale_shape_manual(values=c(Induced=24, Repressed=25))+
+  scale_fill_manual(values=Div.colors, drop=TRUE)+
+  scale_size_continuous(range=c(2.5, 8), breaks=c(1, 3, 6, 9))+
+  scale_x_continuous(breaks=1:6, labels=Chal_Temp_x, limits=c(0.5, 6.5), expand=c(0, 0))+
+  scale_y_continuous(breaks=1:8, labels=rev(levels(GO_Terms_Chal$Group)), limits=c(0.5, 8.5), expand=c(0, 0))+
+  theme_bw()+
+  theme(panel.grid=element_blank(),
+        axis.title.x = element_text(size = axis.title.sz),
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(x="Challenge Timepoint", y="Biological Process", fill="Temperature-Primed\nvs Naive", size="Enriched Terms", shape="Regulation")+
+  guides(fill=guide_legend(override.aes=list(shape=21, size=5)),
+         shape=guide_legend(override.aes=list(size=5, fill="grey50")))
+
+GO_Div_fig<-plot_grid(GO_Div_A.plot, GO_Div_B.plot, ncol=1, rel_heights=c(0.75, 1.25), labels=c("A", "B"), label_size=panel.lab.sz, align="v", axis="lr")
+GO_Div_fig
+
+ggsave(filename="Figures/03_GeneExp/TMP_FigX_GO_Divergence_Direct.png", plot=GO_Div_fig, dpi=300, width=13, height=13, units="in")
+```
+
+Figure X. Divergence in enriched processes between Temperature-primed and Naive corals during the Challenge. (A) Number of GO terms enriched in either heated treatment (vs Ambient) that are more strongly regulated in Naive, do not differ, or are more strongly regulated in Temperature-primed corals, based on a gene set test of the Temperature - Naive contrast (FDR < 0.05). (B) Enriched terms by process group. Triangle direction shows induced or repressed terms, size shows the number of enriched terms, and fill shows the direction of significant differences. Labels show the number of terms that differ out of the enriched terms.
+
+
+# Rank-Based Enrichment
+Enrichment of GO terms without a significance threshold. All genes are ranked by the moderated t statistic of each contrast, so genes close to the DEG threshold contribute in the same way in both treatments.
+
+### Gene Sets
+```{r}
+##Genes tested in the Challenge models
+Genes_Chal<-unique(all_res_Chal$gene)
+
+##GO Biological Process gene sets with 10 to 500 tested genes
+GO_Sets<-go.bp %>% filter(gene %in% Genes_Chal) %>% distinct(go_id, gene)
+GO_Sets<-split(GO_Sets$gene, GO_Sets$go_id)
+GO_Sets<-GO_Sets[lengths(GO_Sets) >= 10 & lengths(GO_Sets) <= 500]
+length(GO_Sets)
+
+##GO term names
+GO_Names<-go.bp %>% distinct(go_id, term)
+```
+
+
+### GSEA by Treatment
+Each heated treatment vs Ambient at each Timepoint (fgsea). p values are corrected within each contrast (BH).
+
+```{r}
+set.seed(123)
+GSEA_Chal<-bind_rows(lapply(paste0("C", 1:6), function(tp) bind_rows(lapply(c("Temperature", "Naive"), function(trt){
+  Stat<-all_res_Chal %>% filter(comparison==paste0(tp, ": ", trt, " vs Ambient"), !is.na(stat))
+  Res<-fgseaMultilevel(GO_Sets, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Timepoint=tp, Treatment=trt, ID=Res$pathway, NES=Res$NES, padj=Res$padj)
+}))))
+
+##Wide format with both treatments
+GSEA_Wide<-GSEA_Chal %>% pivot_wider(names_from=Treatment, values_from=c(NES, padj)) %>%
+  mutate(across(starts_with("padj"), ~coalesce(.x, 1)),
+         Enriched=case_when(padj_Temperature < 0.05 & padj_Naive < 0.05 ~ "Both",
+                            padj_Naive < 0.05 ~ "Naive only",
+                            padj_Temperature < 0.05 ~ "Temperature-Primed only",
+                            TRUE ~ "Neither"))
+
+##Number of enriched terms and correlation of enrichment scores between treatments
+GSEA_Wide %>% group_by(Timepoint) %>%
+  summarise(Both=sum(Enriched=="Both"),
+            Same_Direction=sum(Enriched=="Both" & sign(NES_Temperature)==sign(NES_Naive)),
+            Naive_Only=sum(Enriched=="Naive only"),
+            Temperature_Only=sum(Enriched=="Temperature-Primed only"),
+            NES_Correlation=round(cor(NES_Temperature, NES_Naive, use="complete.obs"), 2))
+```
+
+Only 2 GO terms are enriched at C1 (Naive only), and both have similar negative enrichment scores in Temperature-primed corals. Enrichment scores of Temperature-primed and Naive are strongly correlated from C2 onward (r = 0.71 to 0.92), and terms enriched in only one treatment fall close to the diagonal, as with the treatment-specific DEGs.
+
+
+### Divergence Between Temperature-Primed and Naive
+Each term is tested on the moderated t statistics of the Temperature - Naive contrast with a competitive gene set test (cameraPR). The correlation between genes within each term is estimated from residuals of log2 CPM after accounting for Genotype, Timepoint, Treatment, and Challenge Tank, since correlated genes inflate gene set tests.
+
+```{r}
+##Subset TAGdds to Temperature Primed, Naive, and Ambient Challenge samples
+load("Outputs/DESeqDataSet.rda")
+DDS_Chal<-TAGdds[,(colData(TAGdds)$Phase=="Challenge")]
+DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
+colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
+DDS_Chal<-DDS_Chal[rowSums(counts(DDS_Chal) > 10 ) >= 3,]
+
+##Sample Meta Data
+Meta_Chal<-as.data.frame(colData(DDS_Chal))
+Meta_Chal$Timepoint <- relevel(factor(Meta_Chal$Timepoint), "C1")
+Meta_Chal$Treatment <- relevel(factor(Meta_Chal$Treatment), "Ambient")
+
+##Log2 CPM after TMM normalization
+LCPM_Chal<-cpm(calcNormFactors(DGEList(counts(DDS_Chal))), log=TRUE)
+
+##Design with Challenge Tank as a fixed effect to remove shared tank variation from the correlation
+Design_Chal<-model.matrix(~ Genotype + Timepoint*Treatment + Tank_Ch, Meta_Chal)
+Design_Chal<-Design_Chal[, !colnames(Design_Chal) %in% nonEstimable(Design_Chal)]
+
+##Inter-gene correlation within each term
+GO_Cor<-sapply(GO_Sets, function(g) interGeneCorrelation(LCPM_Chal[rownames(LCPM_Chal) %in% g, , drop=FALSE], Design_Chal)$correlation)
+summary(GO_Cor)
+
+##Gene set test for each term and Timepoint
+GO_Div_Rank<-bind_rows(lapply(paste0("C", 1:6), function(tp){
+  Stat<-all_res_Chal %>% filter(comparison==paste0(tp, ": Temperature - Naive"))
+  Stat<-setNames(Stat$stat, Stat$gene)
+  Index<-lapply(GO_Sets, function(g) which(names(Stat) %in% g))
+  Cam<-cameraPR(Stat, Index, inter.gene.cor=GO_Cor, sort=FALSE)
+  data.frame(Timepoint=tp, ID=names(GO_Sets), Direction_TvsN=Cam$Direction, p_TvsN=Cam$PValue, padj_TvsN=Cam$FDR)
+}))
+
+GO_Div_Rank %>% group_by(Timepoint) %>%
+  summarise(p01=sum(p_TvsN < 0.01), p05=sum(p_TvsN < 0.05), FDR05=sum(padj_TvsN < 0.05))
+
+##Terms with the strongest divergence (p < 0.01)
+GO_Div_Rank %>% filter(p_TvsN < 0.01) %>% left_join(GO_Names, by=c("ID"="go_id")) %>%
+  left_join(GSEA_Wide %>% select(Timepoint, ID, NES_Naive, NES_Temperature), by=c("Timepoint", "ID")) %>%
+  arrange(Timepoint, p_TvsN) %>% mutate(across(where(is.numeric), ~signif(.x, 2)))
+```
+
+The median correlation between genes within a term is about 0.07. With this correlation, no term differs between Temperature-primed and Naive after correction at any Timepoint. Terms with the lowest p values are concentrated at C6 (cilium movement, axoneme assembly, proteasomal catabolism, autophagy), with lower values in Temperature-primed than Naive.
+
+
+### Figure X Rank-Based
+```{r}
+##Panel A: enrichment scores of Naive vs Temperature-primed for all terms
+GSEA_Wide<-GSEA_Wide %>% mutate(Enriched=factor(Enriched, levels=c("Neither", "Both", "Naive only", "Temperature-Primed only")))
+GSEA_r<-GSEA_Wide %>% group_by(Timepoint) %>% summarise(r=cor(NES_Temperature, NES_Naive, use="complete.obs")) %>%
+  mutate(Label=paste0("r = ", sprintf("%.2f", r)))
+
+GSEA_A.plot<-ggplot(GSEA_Wide %>% arrange(Enriched), aes(x=NES_Naive, y=NES_Temperature))+
+  geom_hline(yintercept=0, color="grey70")+
+  geom_vline(xintercept=0, color="grey70")+
+  geom_abline(slope=1, intercept=0, linetype="dashed")+
+  geom_point(aes(fill=Enriched), shape=21, size=2.5, stroke=0.3)+
+  geom_text(data=GSEA_r, aes(label=Label), x=-Inf, y=Inf, hjust=-0.15, vjust=1.5, size=sig.sz-0.5)+
+  facet_wrap(~Timepoint, nrow=1, labeller=labeller(Timepoint=c(C1="C1 29 °C", C2="C2 31 °C", C3="C3 32 °C", C4="C4 33 °C", C5="C5 29 °C", C6="C6 26 °C")))+
+  scale_fill_manual(values=c("Neither"="grey85", "Both"="grey30", "Naive only"=Treat.colors.o[2], "Temperature-Primed only"=Treat.colors.o[3]))+
+  coord_equal()+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz),
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        strip.text=element_text(size=axis.txt.sz),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz),
+        legend.position="bottom")+
+  labs(x="Enrichment Score (Naive vs Ambient)", y="Enrichment Score\n(Temperature-Primed vs Ambient)", fill="Enriched (FDR < 0.05)")+
+  guides(fill=guide_legend(override.aes=list(size=5)))
+
+##Panel B: enrichment scores of terms with the strongest divergence (p < 0.01 at any Timepoint)
+Div_IDs<-unique(GO_Div_Rank$ID[GO_Div_Rank$p_TvsN < 0.01])
+GSEA_B<-GSEA_Chal %>% filter(ID %in% Div_IDs) %>%
+  left_join(GO_Div_Rank, by=c("Timepoint", "ID")) %>%
+  left_join(GO_Names, by=c("ID"="go_id")) %>%
+  mutate(Treatment=factor(Treatment, levels=c("Naive", "Temperature"), labels=c("Naive", "Temperature-Primed")),
+         Mark=ifelse(p_TvsN < 0.01, "*", ""),
+         Order=ave(ifelse(Timepoint=="C6" & Treatment=="Naive", NES, NA), ID, FUN=function(x) max(x, na.rm=TRUE)),
+         term=reorder(str_wrap(term, 45), Order))
+
+GSEA_B.plot<-ggplot(GSEA_B, aes(x=Treatment, y=term, fill=NES))+
+  geom_tile(color="white")+
+  geom_text(data=GSEA_B %>% filter(Treatment=="Naive"), aes(label=Mark), x=1.5, size=sig.sz+2, vjust=0.75)+
+  facet_grid(~Timepoint, labeller=labeller(Timepoint=Chal_Temp_x))+
+  scale_fill_gradient2(low=Chal.colors.o[1], mid="white", high=Chal.colors.o[2], midpoint=0, limits=c(-3, 3), oob=scales::squish)+
+  scale_x_discrete(labels=c("Naive"="N", "Temperature-Primed"="P"))+
+  theme_bw()+
+  theme(panel.grid=element_blank(),
+        axis.title.x = element_text(size = axis.title.sz),
+        axis.title.y = element_blank(),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
+        strip.text=element_text(size=axis.txt.sz),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(x="Naive (N) and Temperature-Primed (P)", fill="Enrichment\nScore")
+
+GSEA_fig<-plot_grid(GSEA_A.plot, GSEA_B.plot, ncol=1, rel_heights=c(0.9, 1.1), labels=c("A", "B"), label_size=panel.lab.sz)
+GSEA_fig
+
+ggsave(filename="Figures/03_GeneExp/TMP_FigX_GO_Divergence_RankBased.png", plot=GSEA_fig, dpi=300, width=20, height=14, units="in", bg="white")
+```
+
+Figure X (rank-based). (A) Normalized enrichment scores of GO Biological Process terms in Naive and Temperature-primed corals relative to Ambient at each Challenge Timepoint (GSEA on moderated t statistics). Dashed line shows equal enrichment. Fill shows terms enriched (FDR < 0.05) in both, one, or neither treatment. Terms that are not enriched form separate clusters away from zero because enrichment scores are normalized separately for positive and negative scores. (B) Enrichment scores of terms with the strongest difference between Temperature-primed and Naive (cameraPR on the Temperature - Naive contrast, p < 0.01 at any Timepoint, marked with *). None remain significant after correction.
+
+
+# Priming Rank-Based Enrichment
+Rank-based enrichment of the priming response, complementing the enrichment of DEGs in 05_GE_Priming.Rmd. Each priming treatment is compared to Ambient at Post-Priming (PP) and Recovery (RE).
+
+### Load Priming Results
+Note: Differential expression results were created in 05_GE_Priming.Rmd
+
+```{r}
+##Differential expression results
+load("Outputs/DE_Prime.RData")
+all_res_Prime<-all_res
+
+##Contrasts vs Ambient
+Prime_Contrasts<-paste0(rep(c("PP", "RE"), each=3), ": ", rep(c("Temperature", "Nutrients", "Combined"), 2), " vs Ambient")
+
+##GO Biological Process gene sets with 10 to 500 tested genes
+Genes_Prime<-unique(all_res_Prime$gene)
+GO_Sets_Prime<-go.bp %>% filter(gene %in% Genes_Prime) %>% distinct(go_id, gene)
+GO_Sets_Prime<-split(GO_Sets_Prime$gene, GO_Sets_Prime$go_id)
+GO_Sets_Prime<-GO_Sets_Prime[lengths(GO_Sets_Prime) >= 10 & lengths(GO_Sets_Prime) <= 500]
+length(GO_Sets_Prime)
+```
+
+
+### GSEA by Treatment
+```{r}
+set.seed(123)
+GSEA_Prime<-bind_rows(lapply(Prime_Contrasts, function(cmp){
+  Stat<-all_res_Prime %>% filter(comparison==cmp, !is.na(stat))
+  Res<-fgseaMultilevel(GO_Sets_Prime, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Contrast=cmp, ID=Res$pathway, NES=Res$NES, padj_GSEA=Res$padj, DEG=sum(Stat$padj < 0.05, na.rm=TRUE))
+}))
+
+##Number of DEGs and enriched terms
+GSEA_Prime %>% group_by(Contrast) %>%
+  summarise(DEG=dplyr::first(DEG),
+            Enriched=sum(padj_GSEA < 0.05, na.rm=TRUE),
+            Induced=sum(padj_GSEA < 0.05 & NES > 0, na.rm=TRUE),
+            Repressed=sum(padj_GSEA < 0.05 & NES < 0, na.rm=TRUE))
+
+##Correlation of enrichment scores between contrasts
+GSEA_Prime_Cor<-GSEA_Prime %>% select(Contrast, ID, NES) %>%
+  pivot_wider(names_from=Contrast, values_from=NES) %>% select(all_of(Prime_Contrasts)) %>%
+  cor(use="pairwise.complete.obs")
+round(GSEA_Prime_Cor, 2)
+```
+
+Rank-based enrichment identifies GO terms for Combined-primed corals, which had no enriched terms among DEGs, and adds cilium and microtubule terms to the Temperature-primed response. Enrichment scores of Temperature and Combined are correlated at PP, and enrichment scores at RE are not related to those at PP.
+
+
+### Gene Set Test with Inter-Gene Correlation
+Competitive gene set test (cameraPR) on the moderated t statistics of each contrast, with the correlation between genes within each term estimated from residuals of log2 CPM after accounting for Genotype, Timepoint, Treatment, and Priming Tank.
+
+```{r}
+##Subset TAGdds to Post Priming and Recovery samples
+DDS_Prime<-TAGdds[,(colData(TAGdds)$Timepoint=="PP" | colData(TAGdds)$Timepoint=="RE")]
+colData(DDS_Prime) <- droplevels(colData(DDS_Prime))
+DDS_Prime<-DDS_Prime[rowSums(counts(DDS_Prime) > 10 ) >= 3,]
+Meta_Prime<-as.data.frame(colData(DDS_Prime))
+
+##Log2 CPM after TMM normalization
+LCPM_Prime<-cpm(calcNormFactors(DGEList(counts(DDS_Prime))), log=TRUE)
+
+##Design with Priming Tank at each Timepoint as a fixed effect to remove shared tank variation from the correlation
+Design_Prime<-model.matrix(~ Genotype + Timepoint*Treatment + Timepoint:Tank_Pr, Meta_Prime)
+Design_Prime<-Design_Prime[, !colnames(Design_Prime) %in% nonEstimable(Design_Prime)]
+
+##Inter-gene correlation within each term
+GO_Cor_Prime<-sapply(GO_Sets_Prime, function(g) interGeneCorrelation(LCPM_Prime[rownames(LCPM_Prime) %in% g, , drop=FALSE], Design_Prime)$correlation)
+summary(GO_Cor_Prime)
+
+##Gene set test for each term and contrast
+CAM_Prime<-bind_rows(lapply(Prime_Contrasts, function(cmp){
+  Stat<-all_res_Prime %>% filter(comparison==cmp)
+  Stat<-setNames(Stat$stat, Stat$gene)
+  Cam<-cameraPR(Stat, lapply(GO_Sets_Prime, function(g) which(names(Stat) %in% g)), inter.gene.cor=GO_Cor_Prime, sort=FALSE)
+  data.frame(Contrast=cmp, ID=names(GO_Sets_Prime), Direction=Cam$Direction, p_CAM=Cam$PValue, padj_CAM=Cam$FDR)
+}))
+
+GSEA_Prime<-GSEA_Prime %>% left_join(CAM_Prime, by=c("Contrast", "ID")) %>% left_join(GO_Names, by=c("ID"="go_id"))
+
+##Terms enriched with either test
+GSEA_Prime %>% filter(padj_GSEA < 0.05 | padj_CAM < 0.05) %>%
+  arrange(Contrast, padj_GSEA) %>%
+  select(Contrast, term, NES, padj_GSEA, Direction, padj_CAM) %>%
+  mutate(across(c(NES, padj_GSEA, padj_CAM), ~signif(.x, 2)))
+```
+
+The median correlation between genes within a term is lower than during the Challenge (about 0.02). Only phosphatidylinositol dephosphorylation in Combined-primed corals at PP remains significant with this test, so the GSEA results reflect consistent but small shifts in expression.
+
+
+### Figure Priming Rank-Based
+```{r}
+##Contrast labels
+Prime_Labs<-c("PP: Temperature vs Ambient"="PP Temperature", "PP: Nutrients vs Ambient"="PP Nutrients", "PP: Combined vs Ambient"="PP Combined",
+              "RE: Temperature vs Ambient"="RE Temperature", "RE: Nutrients vs Ambient"="RE Nutrients", "RE: Combined vs Ambient"="RE Combined")
+
+##Panel A: correlation of enrichment scores between contrasts
+GSEA_Prime_Cor_df<-as.data.frame(as.table(GSEA_Prime_Cor)) %>%
+  mutate(Var1=factor(Prime_Labs[as.character(Var1)], levels=Prime_Labs),
+         Var2=factor(Prime_Labs[as.character(Var2)], levels=rev(Prime_Labs)))
+
+GSEA_Prime_A.plot<-ggplot(GSEA_Prime_Cor_df, aes(x=Var1, y=Var2, fill=Freq))+
+  geom_tile(color="white")+
+  geom_text(aes(label=sprintf("%.2f", Freq)), size=sig.sz)+
+  scale_fill_gradient2(low=Chal.colors.o[1], mid="white", high=Chal.colors.o[2], midpoint=0, limits=c(-1, 1))+
+  coord_equal()+
+  theme_bw()+
+  theme(panel.grid=element_blank(),
+        axis.title=element_blank(),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle=45, hjust=1),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(fill="Correlation of\nEnrichment Scores")
+
+##Panel B: terms enriched in any contrast, and the enriched term among shared DEGs (Table S6)
+Prime_IDs<-unique(c(GSEA_Prime$ID[which(GSEA_Prime$padj_GSEA < 0.05 | GSEA_Prime$padj_CAM < 0.05)], "GO:0034976"))
+GSEA_Prime_B<-GSEA_Prime %>% filter(ID %in% Prime_IDs) %>%
+  mutate(Contrast=factor(Prime_Labs[Contrast], levels=Prime_Labs),
+         Mark=case_when(padj_CAM < 0.05 ~ "**", padj_GSEA < 0.05 ~ "*", TRUE ~ ""),
+         Order=ave(ifelse(Contrast=="PP Temperature", NES, NA), ID, FUN=function(x) max(x, na.rm=TRUE)),
+         term=reorder(str_wrap(term, 45), Order))
+
+GSEA_Prime_B.plot<-ggplot(GSEA_Prime_B, aes(x=Contrast, y=term, fill=NES))+
+  geom_tile(color="white")+
+  geom_text(aes(label=Mark), size=sig.sz+2, vjust=0.75)+
+  geom_vline(xintercept=3.5, linewidth=0.8)+
+  scale_fill_gradient2(low=Chal.colors.o[1], mid="white", high=Chal.colors.o[2], midpoint=0, limits=c(-3, 3), oob=scales::squish)+
+  theme_bw()+
+  theme(panel.grid=element_blank(),
+        axis.title=element_blank(),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle=45, hjust=1),
+        axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_text(size=leg.title.sz))+
+  labs(fill="Enrichment\nScore")
+
+GSEA_Prime_fig<-plot_grid(GSEA_Prime_A.plot, GSEA_Prime_B.plot, nrow=1, rel_widths=c(0.8, 1), labels=c("A", "B"), label_size=panel.lab.sz)
+GSEA_Prime_fig
+
+ggsave(filename="Figures/03_GeneExp/TMP_Fig_GSEA_Priming.png", plot=GSEA_Prime_fig, dpi=300, width=20, height=10, units="in", bg="white")
+```
+
+Figure (priming, rank-based). (A) Correlation of normalized enrichment scores of GO Biological Process terms between priming treatments (vs Ambient) at Post-Priming (PP) and Recovery (RE). (B) Enrichment scores of terms enriched in at least one contrast, and response to endoplasmic reticulum stress (enriched among shared DEGs, Table S6). * GSEA FDR < 0.05, ** also significant with the inter-gene correlation test (FDR < 0.05).

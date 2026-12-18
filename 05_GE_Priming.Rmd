@@ -1,7 +1,7 @@
 ---
 title: "Differential Gene Expression and Functional Analysis after Stress Priming"
 author: "Serena Hackerott and Javier Rodriguez Casariego"
-date: "8/6/2025"
+date: "12/16/2026"
 output:
   html_document:
     toc: yes
@@ -27,22 +27,24 @@ if (!require("cowplot")) install.packages("cowplot")
 
 if (!require("BiocManager", quietly = TRUE)) install.packages("BiocManager")
 if (!require("DESeq2")) BiocManager::install("DESeq2")
+if (!require("edgeR")) BiocManager::install("edgeR")
+if (!require("variancePartition")) BiocManager::install("variancePartition")
+if (!require("BiocParallel")) BiocManager::install("BiocParallel")
 if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
 if (!require("enrichplot")) BiocManager::install("enrichplot")
-if (!require("apeglm")) BiocManager::install("apeglm")
 #if (!require("topGO")) BiocManager::install("topGO")
 
 if (!require("devtools")) install.packages("devtools")
 #if (!require("ggvenn")) devtools::install_github("yanlinlin82/ggvenn")
-if (!require("ashr")) devtools::install_github("stephens999/ashr")
 
 
 ##Load Packages
-library(DESeq2) #Required for Differential Expression Analysis
+library(DESeq2) #Required for the DESeq Data Set and variance stabilizing transformation
+library(edgeR) #Required for TMM normalization
+library(variancePartition) #Required for linear mixed models of gene expression (dream)
+library(BiocParallel) #Required for parallel model fitting
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
-library(apeglm) #Required for L2FC Shrinkage 
-library(ashr) #Required for L2FC Shrinkage 
 #library(topGO) #Required for GO term enrichment analysis with nonmodel organisms
 #library(ggvenn) #Required for custom Venn Diagrams 
 #library(png) #Required for reading in png figures
@@ -51,6 +53,9 @@ library(clusterProfiler) #Updated GO term enrichment method
 library(enrichplot) #Required for dotplots of GO terms
 
 
+
+##Parallel processing for model fitting
+bp<-SnowParam(4, progressbar=FALSE)
 ```
 
 
@@ -120,6 +125,11 @@ go.all <- go.all[go.all$go_id != "", ] %>%
   na.omit() # remove GO terms that are obsolete and no longer in GO.db
  
 save(go.all, file = "Outputs/Acer_GO_annot.rda")
+```
+
+```{r}
+##Load GO Annotation file
+load(file = "Outputs/Acer_GO_annot.rda")
 ```
 
 
@@ -202,152 +212,75 @@ Checking for differentially expressed genes at p < 0.05 between contrasts of int
 To determine the response to stress priming after priming (PP) and recovery (RE), compare each treatment (Temperature, Nutrients, Combined) to Ambient (control) treatment. 
 
 
-### DEG with DESeq
-Assessing DEG's across Treatments for each Priming Timepoint (PP and RE). Includes L2FC shrinkage in calculation of results.
+### DEG with dream
+Assessing DEG's across Treatments for each Priming Timepoint (PP and RE) with linear mixed models (limma-voom with variancePartition::dream). Each priming treatment was applied to two to four tanks, so Priming Tank is included as a random effect.
 
 ```{r}
-##Update Design Formula
-design(DDS_Prime) <- formula(~ Genotype + Timepoint*Treatment )
+##Reference Levels
 DDS_Prime$Timepoint <- relevel(factor(DDS_Prime$Timepoint), "PP")
 DDS_Prime$Treatment <- relevel(factor(DDS_Prime$Treatment), "Ambient")
 
-##Run DESeq
-DES_Prime<-DESeq(DDS_Prime)
-resultsNames(DES_Prime)
+##Sample Meta Data
+Meta_Prime<-as.data.frame(colData(DDS_Prime))
+
+##Model Formula with Genotype and Priming Tank
+Form_Prime<- ~ Genotype + Timepoint*Treatment + (1|Tank_Pr)
+
+##TMM Normalization and Precision Weights
+DGE_Prime<-calcNormFactors(DGEList(counts(DDS_Prime)))
+VOOM_Prime<-voomWithDreamWeights(DGE_Prime, Form_Prime, Meta_Prime, BPPARAM=bp)
 
 ```
 
 
 #### Extract Contrasts
 ```{r}
+##Contrasts of interest (PP and Ambient as reference levels)
+treatments<-c("Temperature", "Nutrients", "Combined")
+trt_PP<-function(trt) paste0("Treatment", trt)
+trt_RE<-function(trt) paste0("(Treatment", trt, " + TimepointRE:Treatment", trt, ")")
 
-##Functions to extract results for all contrasts
-
-##Find model coefficient name
-.find_coef <- function(nn, pattern) {
-  hits <- grep(pattern, nn, value = TRUE)
-  if (length(hits) != 1L) {
-    stop(sprintf("Could not uniquely match '%s'. Found: %s",
-                 pattern, paste(hits, collapse = ", ")))
-  }
-  hits
-}
-
-##Results for one contrast with shrunken log2 fold change
-.results_with_shrink <- function(dds, contrast_or_name, label) {
-  ##Results for p values
-  if (is.character(contrast_or_name) && length(contrast_or_name) == 1L) {
-    ##Single coefficient
-    res <- results(dds, name = contrast_or_name)
-    ##Shrink log2 fold change with apeglm
-    lfc_shr <- lfcShrink(dds, coef = contrast_or_name, type = "apeglm")$log2FoldChange
-  } else {
-    ##Combination of coefficients
-    res <- results(dds, contrast = contrast_or_name)
-    ##Shrink log2 fold change with ashr
-    lfc_shr <- lfcShrink(dds, contrast = contrast_or_name, type = "ashr")$log2FoldChange
-  }
-
-  out <- as.data.frame(res)
-  out$lfc_shrunk <- lfc_shr
-  out$comparison <- label
-  out$gene <- rownames(out)
-  out
-}
-
-##Results for all contrasts (PP and Ambient as reference levels)
-run_all_DESeq2_contrasts <- function(dds,
-                                     treatments = c("Temperature","Nutrients","Combined"),
-                                     treatment_ref = "Ambient",
-                                     time_ref = "PP",
-                                     time_alt = "RE") {
-  stopifnot(inherits(dds, "DESeqDataSet"))
-  nn <- resultsNames(dds)
-
-  ##Coefficient names
-  time_coef <- .find_coef(nn, sprintf("^Timepoint[_]*%s[_]*vs[_]*%s$", time_alt, time_ref))
-  trt_coef  <- function(trt)
-    .find_coef(nn, sprintf("^Treatment_%s[_]*vs[_]*%s$", trt, treatment_ref))
-  inter_coef <- function(trt)
-    .find_coef(nn, sprintf("^Timepoint%s[.]*Treatment%s$", time_alt, trt))
-
-  out <- list()
-
-  ##Treatment vs Ambient within PP
-  for (trt in treatments) {
-    lab <- sprintf("PP: %s vs %s", trt, treatment_ref)
-    out[[lab]] <- .results_with_shrink(dds, contrast_or_name = trt_coef(trt), label = lab)
-  }
-
-  ##Treatment vs Ambient within RE
-  for (trt in treatments) {
-    lab <- sprintf("RE: %s vs %s", trt, treatment_ref)
-    out[[lab]] <- .results_with_shrink(
-      dds,
-      contrast_or_name = list(c(trt_coef(trt), inter_coef(trt))),
-      label = lab
-    )
-  }
-
+Con_Prime<-bind_rows(
+  ##Treatment vs Ambient within PP and RE
+  data.frame(Comparison=paste0("PP: ", treatments, " vs Ambient"), Expr=trt_PP(treatments)),
+  data.frame(Comparison=paste0("RE: ", treatments, " vs Ambient"), Expr=trt_RE(treatments)),
   ##Time change (RE - PP) within each treatment
-  ##Ambient
-  lab <- sprintf("Time: %s - %s within %s", time_alt, time_ref, treatment_ref)
-  out[[lab]] <- .results_with_shrink(dds, contrast_or_name = time_coef, label = lab)
+  data.frame(Comparison="Time: RE - PP within Ambient", Expr="TimepointRE"),
+  data.frame(Comparison=paste0("Time: RE - PP within ", treatments), Expr=paste0("(TimepointRE + TimepointRE:Treatment", treatments, ")")),
+  ##Treatment comparisons within PP and RE
+  data.frame(Comparison=c("PP: Temperature - Nutrients", "PP: Temperature - Combined", "PP: Nutrients - Combined"),
+             Expr=c(paste(trt_PP("Temperature"), "-", trt_PP("Nutrients")), paste(trt_PP("Temperature"), "-", trt_PP("Combined")),
+                    paste(trt_PP("Nutrients"), "-", trt_PP("Combined")))),
+  data.frame(Comparison=c("RE: Temperature - Nutrients", "RE: Temperature - Combined", "RE: Nutrients - Combined"),
+             Expr=c(paste(trt_RE("Temperature"), "-", trt_RE("Nutrients")), paste(trt_RE("Temperature"), "-", trt_RE("Combined")),
+                    paste(trt_RE("Nutrients"), "-", trt_RE("Combined")))))
+Con_Prime$Name<-paste0("K", seq_len(nrow(Con_Prime)))
 
-  ##Primed treatments
-  for (trt in treatments) {
-    lab <- sprintf("Time: %s - %s within %s", time_alt, time_ref, trt)
-    out[[lab]] <- .results_with_shrink(
-      dds,
-      contrast_or_name = list(c(time_coef, inter_coef(trt))),
-      label = lab
-    )
-  }
-
-  ##Direct treatment comparisons within PP and RE
-  if (length(treatments) >= 2) {
-    for (i in seq_along(treatments)) for (j in seq_along(treatments)) {
-      if (i >= j) next
-      t1 <- treatments[i]; t2 <- treatments[j]
-
-      ##PP
-      lab_pp <- sprintf("PP: %s - %s", t1, t2)
-      out[[lab_pp]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(c(trt_coef(t1)), c(trt_coef(t2))),
-        label = lab_pp
-      )
-
-      ##RE
-      lab_re <- sprintf("RE: %s - %s", t1, t2)
-      out[[lab_re]] <- .results_with_shrink(
-        dds,
-        contrast_or_name = list(
-          c(trt_coef(t1), inter_coef(t1)),
-          c(trt_coef(t2), inter_coef(t2))
-        ),
-        label = lab_re
-      )
-    }
-  }
-
-  bind_rows(out) %>%
-    relocate(gene, comparison, lfc_shrunk, log2FoldChange, lfcSE, stat, pvalue, padj)
+##Extract results for all contrasts
+##limma log2 fold change (not shrunk) kept in the lfc_shrunk column used for comparisons of response strength below
+dream_results<-function(fit, contrasts){
+  bind_rows(lapply(seq_len(nrow(contrasts)), function(i){
+    topTable(fit, coef=contrasts$Name[i], number=Inf, sort.by="none") %>%
+      rownames_to_column("gene") %>%
+      transmute(gene, comparison=contrasts$Comparison[i], lfc_shrunk=logFC, log2FoldChange=logFC,
+                lfcSE=logFC/t, stat=t, pvalue=P.Value, padj=adj.P.Val, baseMean=AveExpr)
+  }))
 }
-
-
 ```
 
 
-```{r, using the wrapper above}
+```{r}
+##Run dream
+L_Prime<-makeContrastsDream(Form_Prime, Meta_Prime, contrasts=setNames(Con_Prime$Expr, Con_Prime$Name))
+DREAM_Prime<-dream(VOOM_Prime, Form_Prime, Meta_Prime, L=L_Prime, BPPARAM=bp)
+DREAM_Prime<-eBayes(DREAM_Prime)
 
-##Run all contrasts
-all_res <- run_all_DESeq2_contrasts(DES_Prime)
+##Results for all contrasts
+all_res <- dream_results(DREAM_Prime, Con_Prime)
 head(all_res)
 
 unique(all_res$comparison)
 ```
-
 
 
 ### Significant Differential Expression
@@ -413,7 +346,7 @@ print(DE_Prime_tab)
 
 ```
 
-Differential gene expression is triggered by priming (PP), especially in the treatments exposed to elevated temperature (Temperature and Combined). The largest change is triggered in the Temperature treatment, followed by the Combined treatment. Minimal changes in gene expression are retained after recovery (RE).
+Differential gene expression is triggered by priming (PP) in the treatments exposed to elevated temperature (Temperature and Combined). The largest change is triggered in the Temperature treatment (671 DEGs), followed by the Combined treatment (252 DEGs). No DEGs were detected in the Nutrient treatment, and no changes in gene expression were retained after recovery (RE).
 
 
 Save Differential Expression Results
@@ -443,7 +376,7 @@ Nutr_DEG_PP[which(Nutr_DEG_PP %in%
 ```
 
 
-All 15 DEG in Nutrient-primed at PP are shared with Temperature-primed at PP
+No DEG detected in Nutrient-primed at PP
 
 # Frontloading
 Identify genes DE after recovery
@@ -483,13 +416,13 @@ Comb_DEG_RE_GO
 
 ```
 
-Only single DEG per treatment remained after recovery, related to DNA binding (temperature-primed) and protein and calcium ion binding (nutrient-primed). DEG in combined-primed was not annotated.
+No DEG remained after recovery in any of the primed treatments.
 
 
 # Similarity of DEGs
 
 ### Organize DEG and LFC Data
-Creating a dataframe to compare the responses to the Temperature and Combined treatments. Ignoring Nutrient treatment for now (only 15 DEGs). Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
+Creating a dataframe to compare the responses to the Temperature and Combined treatments. Ignoring Nutrient treatment (no DEGs). Using padj and L2FC from each contrast of interest to define five potential comparison cases: 
 "shared sigDE response", "shared sigDE, different response", "sigDE in Temperature priming", "sigDE in Combined priming", "nonDE"
 
 ```{r}
@@ -517,26 +450,27 @@ DES_PP_wide<- DES_PP_res %>% pivot_wider(
     names_from  = Treatment,
     values_from = c(L2FC, lfcSE, lfc_shrunk, padj))
 
-## Add stats to compare across contrasts
-##Contrast vs contrast analysis
+##Difference between Temperature and Combined responses
 
-res_delta <- results(DES_Prime, contrast=list(
-  c("Treatment_Combined_vs_Ambient"),
-  c("Treatment_Temperature_vs_Ambient")
-))
+res_delta <- all_res %>% filter(comparison == "PP: Temperature - Combined")
 
 ##Add Compare column
-DES_PP_wide$padj_delta <- res_delta$padj
+##Add adjusted p value of the difference between treatments (matched by gene)
 DES_PP_wide <- DES_PP_wide %>%
+  left_join(data.frame(gene = res_delta$gene, padj_delta = res_delta$padj), by = "gene")
+
+##Treat NA adjusted p values as non-significant
+DES_PP_wide <- DES_PP_wide %>%
+  mutate(pT_ = coalesce(padj_Temperature, 1), pC_ = coalesce(padj_Combined, 1), pD_ = coalesce(padj_delta, 1)) %>%
   mutate(CompareDEG = case_when(
-    padj_Temperature < 0.05 & padj_Combined < 0.05 & padj_delta >= 0.05 ~ "Shared SigDE, Same Response", 
-    padj_Temperature < 0.05 & padj_Combined < 0.05 & padj_delta < 0.05 ~ "Shared SigDE, Different Response", 
-    padj_Temperature < 0.05 & padj_Combined > 0.05 & padj_delta < 0.05 ~ "SigDE in Temperature, Different Response",
-    padj_Temperature > 0.05 & padj_Combined < 0.05 & padj_delta < 0.05 ~ "SigDE in Combined, Different Response", 
-    padj_Temperature < 0.05 & padj_Combined > 0.05 & padj_delta >= 0.05 ~ "SigDE in Temperature, Same Response",
-    padj_Temperature > 0.05 & padj_Combined < 0.05 & padj_delta >= 0.05 ~ "SigDE in Combined, Same Response", 
-    padj_Temperature > 0.05 & padj_Combined > 0.05 ~ "NotDE", 
-    is.na(padj_Temperature) | is.na(padj_Combined) ~ "NotDE"))
+    pT_ < 0.05 & pC_ < 0.05 & pD_ >= 0.05 ~ "Shared SigDE, Same Response",
+    pT_ < 0.05 & pC_ < 0.05 & pD_ < 0.05 ~ "Shared SigDE, Different Response",
+    pT_ < 0.05 & pC_ >= 0.05 & pD_ < 0.05 ~ "SigDE in Temperature, Different Response",
+    pT_ >= 0.05 & pC_ < 0.05 & pD_ < 0.05 ~ "SigDE in Combined, Different Response",
+    pT_ < 0.05 & pC_ >= 0.05 & pD_ >= 0.05 ~ "SigDE in Temperature, Same Response",
+    pT_ >= 0.05 & pC_ < 0.05 & pD_ >= 0.05 ~ "SigDE in Combined, Same Response",
+    TRUE ~ "NotDE")) %>%
+  dplyr::select(-pT_, -pC_, -pD_)
 
 ##Check frequency of each Comparison case
 table(DES_PP_wide$CompareDEG)
@@ -635,6 +569,18 @@ Temp.genes_PP
 
 # Functional Enrichment
 
+### GO Dotplot
+```{r}
+##Dotplot of enriched GO terms (blank panel when no terms are enriched)
+go_dotplot<-function(x, showCategory = 25, label_format = 50){
+  if (is.null(x) || nrow(data.frame(x)) == 0) {
+    ggplot()+annotate("text", x=0, y=0, label="No enriched terms", size=6)+
+      scale_x_continuous(breaks=NULL)+scale_y_continuous(breaks=NULL)+labs(x=NULL, y=NULL)+theme_void()
+  } else dotplot(x, showCategory = showCategory, label_format = label_format)
+}
+```
+
+
 ### Gene Lists
 
 ```{r}
@@ -643,6 +589,61 @@ Genes_PP<-unique(DES_PP_wide$gene)
 
 ##Shared Response
 Genes_PP_Shared<-DES_PP_wide$gene[which(DES_PP_wide$CompareCases == "Shared Response")]
+
+##Each Primed Response
+Temp_DEG_PP<-all_res$gene[which(all_res$comparison=="PP: Temperature vs Ambient" & all_res$padj < 0.05)]
+
+Comb_DEG_PP<-all_res$gene[which(all_res$comparison=="PP: Combined vs Ambient" & all_res$padj < 0.05)]
+
+```
+
+
+### Treatment Response
+
+#### Temperature-Primed
+```{r}
+GO_PP_Temp <- enricher(gene=Temp_DEG_PP, universe=Genes_PP,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PP_Temp.plot<-go_dotplot(GO_PP_Temp, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Temp.plot
+
+##Save Results
+GO_PP_Temp.res<-data.frame(GO_PP_Temp)
+GO_PP_Temp.res<-GO_PP_Temp.res %>% mutate(Timepoint="PP")
+GO_PP_Temp.res<-GO_PP_Temp.res %>% mutate(Response="Temperature-Primed")
+
+```
+
+
+#### Temperature-Primed
+```{r}
+GO_PP_Comb <- enricher(gene=Comb_DEG_PP, universe=Genes_PP,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PP_Comb.plot<-go_dotplot(GO_PP_Comb, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Comb.plot
+
+##Save Results
+GO_PP_Comb.res<-data.frame(GO_PP_Comb)
+GO_PP_Comb.res<-GO_PP_Comb.res %>% mutate(Timepoint="PP")
+GO_PP_Comb.res<-GO_PP_Comb.res %>% mutate(Response="Combined-Primed")
 
 ```
 
@@ -654,7 +655,7 @@ GO_PP_Shared <- enricher(gene=Genes_PP_Shared, universe=Genes_PP,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_PP_Shared.plot<-dotplot(GO_PP_Shared, showCategory = 25, label_format = 50)+
+GO_PP_Shared.plot<-go_dotplot(GO_PP_Shared, showCategory = 25, label_format = 50)+
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz),
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
@@ -665,8 +666,8 @@ GO_PP_Shared.plot<-dotplot(GO_PP_Shared, showCategory = 25, label_format = 50)+
 
 ##Save Results
 GO_PP_Shared.res<-data.frame(GO_PP_Shared)
-GO_PP_Shared.res$Timepoint<-"PP"
-GO_PP_Shared.res$Response<-"Shared Response"
+GO_PP_Shared.res<-GO_PP_Shared.res %>% mutate(Timepoint="PP")
+GO_PP_Shared.res<-GO_PP_Shared.res %>% mutate(Response="Shared Response")
 
 ```
 
@@ -683,7 +684,7 @@ GO_PP_Shared_up <- enricher(gene=Genes_PP_Shared_up, universe=Genes_PP,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_PP_Shared_up.plot<-dotplot(GO_PP_Shared_up, showCategory = 25, label_format = 50)+
+GO_PP_Shared_up.plot<-go_dotplot(GO_PP_Shared_up, showCategory = 25, label_format = 50)+
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz),
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
@@ -694,8 +695,8 @@ GO_PP_Shared_up.plot<-dotplot(GO_PP_Shared_up, showCategory = 25, label_format =
 
 ##Save Results
 GO_PP_Shared_up.res<-data.frame(GO_PP_Shared_up)
-GO_PP_Shared_up.res$Timepoint<-"PP"
-GO_PP_Shared_up.res$Response<-"Shared Upregulated"
+GO_PP_Shared_up.res<-GO_PP_Shared_up.res %>% mutate(Timepoint="PP")
+GO_PP_Shared_up.res<-GO_PP_Shared_up.res %>% mutate(Response="Shared Upregulated")
 
 ```
 
@@ -713,7 +714,7 @@ GO_PP_Shared_down <- enricher(gene=Genes_PP_Shared_down, universe=Genes_PP,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_PP_Shared_down.plot<-dotplot(GO_PP_Shared_down, showCategory = 25, label_format = 50)+
+GO_PP_Shared_down.plot<-go_dotplot(GO_PP_Shared_down, showCategory = 25, label_format = 50)+
   theme(axis.title.x = element_text(size = axis.title.sz), 
         axis.title.y = element_text(size = axis.title.sz),
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
@@ -724,8 +725,8 @@ GO_PP_Shared_down.plot<-dotplot(GO_PP_Shared_down, showCategory = 25, label_form
 
 ##Save Results
 GO_PP_Shared_down.res<-data.frame(GO_PP_Shared_down)
-GO_PP_Shared_down.res$Timepoint<-"PP"
-GO_PP_Shared_down.res$Response<-"Shared Downregulated"
+GO_PP_Shared_down.res<-GO_PP_Shared_down.res %>% mutate(Timepoint="PP")
+GO_PP_Shared_down.res<-GO_PP_Shared_down.res %>% mutate(Response="Shared Downregulated")
 ```
 
 
@@ -760,7 +761,7 @@ ggsave(filename="Figures/03_GeneExp/Fig2F_DEG_Enrich_Down_Priming.png", plot=GO_
 ### Table S6 GO Terms Post-Priming
 ```{r}
 ##Merge results
-GO_Enrich_PP<-rbind(GO_PP_Shared_up.res, GO_PP_Shared_down.res)
+GO_Enrich_PP<-bind_rows(GO_PP_Shared_up.res, GO_PP_Shared_down.res)
 
 ##Rename columns
 GO_Enrich_PP<-GO_Enrich_PP %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ratio" = BgRatio, p = pvalue,  "p Adj." = p.adjust, q = qvalue)
@@ -769,7 +770,10 @@ GO_Enrich_PP<-GO_Enrich_PP %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Rati
 GO_Enrich_PP<-GO_Enrich_PP[,c("Timepoint", "Response" , "ID", "Description", "Gene Ratio", "Term Ratio", "p", "p Adj.", "q")]
 
 ##Decimals
-GO_Enrich_PP<-GO_Enrich_PP %>% mutate(across(where(is.numeric), ~round(.,3)))
+##Significant figures for p values
+##p Adj. is the Benjamini-Hochberg adjusted p value and q is the Storey q value from clusterProfiler
+GO_Enrich_PP<-GO_Enrich_PP %>% mutate(across(c("p", "p Adj.", "q"), ~signif(., 3))) %>%
+  dplyr::rename("p (raw)" = p, "p Adj. (BH)" = "p Adj.", "q (Storey)" = q)
   
 ##Save
 write.csv(GO_Enrich_PP, "Tables/TableS6_GO_Enrichment_Priming.csv", row.names=FALSE)

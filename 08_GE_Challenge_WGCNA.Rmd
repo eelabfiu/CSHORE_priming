@@ -1,7 +1,7 @@
 ---
 title: "Weighted Gene Correlation Network Analysis (WGCNA) of Expression in Thermal Challenge"
 author: "Serena Hackerott and Javier Rodriguez Casariego"
-date: "1/12/2026"
+date: "12/16/2026"
 output:
   html_document:
     toc: yes
@@ -414,7 +414,7 @@ hist(Eig_inc_ME6$Eig)
 shapiro.test(Eig_inc_ME6$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME6_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_inc_ME6)
 
 ##Check residuals
@@ -439,7 +439,7 @@ ME6_inc_res.time$Module<-"ME6"
 ME6_inc_res.time$Ramp<-"Increase"
 ```
 
-No difference between increase slopes, marginal difference between primed and naive at C2
+No difference between increase slopes or timepoints
 
 
 #### Decline
@@ -450,7 +450,7 @@ hist(Eig_dec_ME6$Eig)
 shapiro.test(Eig_dec_ME6$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME6_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_dec_ME6)
 
 ##Check residuals
@@ -476,7 +476,7 @@ ME6_dec_res.time$Ramp<-"Decrease"
 
 ```
 
-Significant difference in decline slopes between Naive and Primed, with specific differences significant at C5 and C6
+Steeper decline in Primed than Naive (p<0.05, not significant after correction), lower in Primed at C6 (significant after correction) and marginal at C5
 
 
 ### ME2
@@ -488,7 +488,7 @@ hist(Eig_inc_ME2$Eig)
 shapiro.test(Eig_inc_ME2$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME2_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_inc_ME2)
 
 ##Check residuals
@@ -524,7 +524,7 @@ hist(Eig_dec_ME2$Eig)
 shapiro.test(Eig_dec_ME2$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME2_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_dec_ME2)
 
 ##Check residuals
@@ -550,7 +550,7 @@ ME2_dec_res.time$Ramp<-"Decrease"
 
 ```
 
-No significant difference in decline slopes between Naive and Primed, but specific differences significant at C5 and C6
+No difference in decline slopes, lower in Primed at C5 (significant after correction) and marginal at C6
 
 
 ### ME9
@@ -562,7 +562,7 @@ hist(Eig_inc_ME9$Eig)
 shapiro.test(Eig_inc_ME9$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME9_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_inc_ME9)
 
 ##Check residuals
@@ -598,7 +598,7 @@ hist(Eig_dec_ME9$Eig)
 shapiro.test(Eig_dec_ME9$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME9_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_dec_ME9)
 
 ##Check residuals
@@ -637,7 +637,7 @@ hist(Eig_inc_ME1$Eig)
 shapiro.test(Eig_inc_ME1$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME1_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_inc_ME1)
 
 ##Check residuals
@@ -673,7 +673,7 @@ hist(Eig_dec_ME1$Eig)
 shapiro.test(Eig_dec_ME1$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME1_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_dec_ME1)
 
 ##Check residuals
@@ -699,7 +699,7 @@ ME1_dec_res.time$Ramp<-"Decrease"
 
 ```
 
-No difference between increase slopes or timepoints
+No difference between decline slopes or timepoints
 
 ### ME18
 
@@ -710,7 +710,7 @@ hist(Eig_inc_ME18$Eig)
 shapiro.test(Eig_inc_ME18$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME18_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_inc_ME18)
 
 ##Check residuals
@@ -746,7 +746,7 @@ hist(Eig_dec_ME18$Eig)
 shapiro.test(Eig_dec_ME18$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME18_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_dec_ME18)
 
 ##Check residuals
@@ -772,7 +772,7 @@ ME18_dec_res.time$Ramp<-"Decrease"
 
 ```
 
-No significant difference in decline slopes between Naive and Primed, but specific differences significant at C5 and C6
+No difference in decline slopes between Naive and Primed, differences at C5 and C6 (p<0.05, not significant after correction)
 
 
 ### ME15
@@ -784,7 +784,7 @@ hist(Eig_inc_ME15$Eig)
 shapiro.test(Eig_inc_ME15$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME15_inc_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_inc_ME15)
 
 ##Check residuals
@@ -809,7 +809,7 @@ ME15_inc_res.time$Module<-"ME15"
 ME15_inc_res.time$Ramp<-"Increase"
 ```
 
-No difference between increase slopes, but differences between primed and naive at C2 and marginal difference at C3
+No difference between increase slopes or timepoints
 
 
 #### Decline
@@ -820,7 +820,7 @@ hist(Eig_dec_ME15$Eig)
 shapiro.test(Eig_dec_ME15$Eig)
 #Not normal
 
-##Model as a function of Time and Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Time and Treatment, with Genotype and Challenge Tank as Random effects
 ME15_dec_lmr<-lmer(Eig~Time*Treatment + (1|Genotype) + (1|Tank_Ch), data=Eig_dec_ME15)
 
 ##Check residuals
@@ -846,7 +846,7 @@ ME15_dec_res.time$Ramp<-"Decrease"
 
 ```
 
-No difference in decline slopes between Naive and Primed, but specific differences significant at C5 and C6
+No difference in decline slopes between Naive and Primed, differences at C5 and C6 (p<0.05, not significant after correction)
 
 
 # Return to Baseline Analysis
@@ -882,7 +882,7 @@ hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME6")])
 shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME6")])
 #Not normal
 
-##Model as a function of Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Treatment, with Genotype and Challenge Tank as Random effects
 ME6_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Ch),
                   data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME6"),])
 
@@ -901,7 +901,7 @@ ME6_dif_res$Response<-"Difference to Ambient"
 ME6_dif_res$Timepoint<-"C6"
 ```
 
-Temperature primed is marginally (p<0.1) closer to Ambient control baseline at C6 in Module 1
+Marginal difference between Temperature primed and Naive in distance to Ambient control baseline at C6 in Module 6 (p=0.05, not significant after correction)
 
 
 ### ME2
@@ -912,7 +912,7 @@ hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME2")])
 shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME2")])
 #Normal
 
-##Model as a function of Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Treatment, with Genotype and Challenge Tank as Random effects
 ME2_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Ch),
                   data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME2"),])
 
@@ -940,7 +940,7 @@ hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME9")])
 shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME9")])
 #Normal
 
-##Model as a function of Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Treatment, with Genotype and Challenge Tank as Random effects
 ME9_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Ch),
                   data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME9"),])
 
@@ -969,7 +969,7 @@ hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME1")])
 shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME1")])
 #Normal
 
-##Model as a function of Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Treatment, with Genotype and Challenge Tank as Random effects
 ME1_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Ch),
                   data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME1"),])
 
@@ -999,7 +999,7 @@ hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME18")])
 shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME18")])
 #Not normal
 
-##Model as a function of Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Treatment, with Genotype and Challenge Tank as Random effects
 ME18_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Ch),
                   data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME18"),])
 
@@ -1018,7 +1018,7 @@ ME18_dif_res$Response<-"Difference to Ambient"
 ME18_dif_res$Timepoint<-"C6"
 ```
 
-Temperature remains marginally more different than Ambient control by C6 in Module 18
+Marginal difference between Temperature primed and Naive in distance to Ambient control baseline at C6 in Module 18 (p=0.06, not significant after correction)
 
 ### ME15
 
@@ -1028,7 +1028,7 @@ hist(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME15")])
 shapiro.test(Chal_Eig_H_C_C6$Eig_Dif[which(Chal_Eig_H_C_C6$Module=="ME15")])
 #Not normal
 
-##Model as a function of Treatment, with Genotype and Challenge Tank as a Random effect
+##Model as a function of Treatment, with Genotype and Challenge Tank as Random effects
 ME15_dif_lmr<-lmer(Eig_Dif~Treatment + (1|Genotype) + (1|Tank_Ch),
                   data=Chal_Eig_H_C_C6[which(Chal_Eig_H_C_C6$Module=="ME15"),])
 
@@ -1049,6 +1049,18 @@ ME15_dif_res$Timepoint<-"C6"
 
 
 # Functional Enrichment
+
+### GO Dotplot
+```{r}
+##Dotplot of enriched GO terms (blank panel when no terms are enriched)
+go_dotplot<-function(x, showCategory = 25, label_format = 50){
+  if (is.null(x) || nrow(data.frame(x)) == 0) {
+    ggplot()+annotate("text", x=0, y=0, label="No enriched terms", size=6)+
+      scale_x_continuous(breaks=NULL)+scale_y_continuous(breaks=NULL)+labs(x=NULL, y=NULL)+theme_void()
+  } else dotplot(x, showCategory = showCategory, label_format = label_format)
+}
+```
+
 
 ### Gene Lists
 
@@ -1094,7 +1106,7 @@ GO_ME6 <- enricher(gene=Chal_ME6_genes, universe=Chal_WGCNA_genes,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-dotplot(GO_ME6, showCategory = 25, label_format = 50)
+go_dotplot(GO_ME6, showCategory = 25, label_format = 50)
 
 ```
 
@@ -1132,13 +1144,13 @@ GO_ME1 <- enricher(gene=Chal_ME1_genes, universe=Chal_WGCNA_genes,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_NoverP_down.plot<-dotplot(GO_ME1, showCategory = 25, label_format = 50)
+GO_NoverP_down.plot<-go_dotplot(GO_ME1, showCategory = 25, label_format = 50)
 GO_NoverP_down.plot
 
 ##Save Results
 GO_NoverP_down.res<-data.frame(GO_ME1)
-GO_NoverP_down.res$Timepoint<-"Challenge"
-GO_NoverP_down.res$Response<-"Downregulated"
+GO_NoverP_down.res<-GO_NoverP_down.res %>% mutate(Timepoint="Challenge")
+GO_NoverP_down.res<-GO_NoverP_down.res %>% mutate(Response="Downregulated")
 ```
 
 
@@ -1149,7 +1161,7 @@ GO_ME18 <- enricher(gene=Chal_ME18_genes, universe=Chal_WGCNA_genes,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-dotplot(GO_ME18, showCategory = 25, label_format = 50)
+go_dotplot(GO_ME18, showCategory = 25, label_format = 50)
 
 ```
 
@@ -1174,13 +1186,13 @@ GO_NoverP <- enricher(gene=Chal_NoverP_up_genes, universe=Chal_WGCNA_genes,
      TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
      TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
 
-GO_NoverP_up.plot<-dotplot(GO_NoverP, showCategory = 25, label_format = 50)
+GO_NoverP_up.plot<-go_dotplot(GO_NoverP, showCategory = 25, label_format = 50)
 GO_NoverP_up.plot
 
 ##Save Results
 GO_NoverP_up.res<-data.frame(GO_NoverP)
-GO_NoverP_up.res$Timepoint<-"Challenge"
-GO_NoverP_up.res$Response<-"Upregulated"
+GO_NoverP_up.res<-GO_NoverP_up.res %>% mutate(Timepoint="Challenge")
+GO_NoverP_up.res<-GO_NoverP_up.res %>% mutate(Response="Upregulated")
 ```
 
 
@@ -1204,10 +1216,10 @@ ME15: upregulation in Primed but downregulation in Naive
 
 ```{r}
 GO_BP_ME18<-subset(go.all, gene %in% Chal_ME18_genes & ontology=="BP")
-GO_BP_ME18$Module<-"ME18"
+GO_BP_ME18<-GO_BP_ME18 %>% mutate(Module="ME18")
 
 GO_BP_ME15<-subset(go.all, gene %in% Chal_ME15_genes & ontology=="BP")
-GO_BP_ME15$Module<-"ME15"
+GO_BP_ME15<-GO_BP_ME15 %>% mutate(Module="ME15")
 
 ```
 
@@ -1391,7 +1403,7 @@ write.csv(WGCNA_C6_Dif_LME, "Tables/TableS11_WGCNA_C6_Return_LME.csv", row.names
 ### Table S12 GO Terms Challenge Primed Resilience
 ```{r}
 ##Merge results
-GO_Chal_Resil<-rbind(GO_NoverP_up.res, GO_NoverP_down.res)
+GO_Chal_Resil<-bind_rows(GO_NoverP_up.res, GO_NoverP_down.res)
 
 ##Rename columns
 GO_Chal_Resil<-GO_Chal_Resil %>% dplyr::rename("Gene Ratio"= GeneRatio, "Term Ratio" = BgRatio, p = pvalue,  "p Adj." = p.adjust, q = qvalue)
@@ -1413,10 +1425,68 @@ write.csv(GO_Chal_Resil, "Tables/TableS12_GO_Enrichment_Challenge_Primed_Resilie
 
 ### ME15 and 18 terms
 ```{r}
-GO_Chal_Primed_g_Naive<-rbind(GO_BP_ME15, GO_BP_ME18)
+GO_Chal_Primed_g_Naive<-bind_rows(GO_BP_ME15, GO_BP_ME18)
 
 ##Save
 write.csv(GO_Chal_Primed_g_Naive, "Outputs/GO_Terms_Challenge_Primed_greater_Naive.csv", row.names=FALSE)
 
 ```
 
+
+
+# Figure 7
+
+### Figure 7 Panel 5 Transcriptional Resilience
+Distance of module eigengenes to the Ambient baseline (absolute difference from the Ambient average for the same Genotype and Timepoint, as in Table S11) for modules where Temperature-primed corals were closer to baseline after peak heating
+
+```{r}
+##Modules of interest
+Resil_mods<-c("ME6", "ME2", "ME9", "ME1")
+Resil_n<-table(Gene_modules$Module)[Resil_mods]
+Resil_labs<-paste0(Resil_mods, " (n= ", Resil_n, ")")
+
+##Average distance to Ambient for each Treatment and Timepoint
+Resil_Dist<-Chal_Eig_H_C %>%
+  dplyr::filter(Module %in% Resil_mods) %>%
+  group_by(Module, Timepoint, Treatment) %>%
+  summarize(Dist_avg=mean(Eig_Dif, na.rm=TRUE), SE=std.error(Eig_Dif, na.rm=TRUE), .groups="drop") %>%
+  mutate(Time=as.numeric(factor(Timepoint, levels=paste0("C", 1:6))),
+         Treatment=factor(Treatment, levels=c("Naive", "Temperature"), labels=c("Naive", "Temperature-Primed")),
+         Module=factor(Module, levels=Resil_mods, labels=Resil_labs))
+
+##Significance from Figure 6A (Table S10: asterisks, Table S11: arrows)
+Resil_marks<-bind_rows(
+  Mod_Time_p %>% filter(Module %in% Resil_mods) %>% transmute(Module=as.character(Module), Time, lab="*"),
+  Mod_C6_p %>% filter(Module %in% Resil_mods) %>% transmute(Module=as.character(Module), Time=6, lab="\u2193")) %>%
+  group_by(Module, Time) %>% summarize(lab=paste(lab, collapse=" "), .groups="drop") %>%
+  mutate(Module=factor(Module, levels=Resil_mods, labels=Resil_labs)) %>%
+  left_join(Resil_Dist %>% group_by(Module, Time) %>% summarize(y=max(Dist_avg+SE), .groups="drop"), by=c("Module", "Time"))
+
+##Plot
+Resil_Dist.plot<-ggplot(Resil_Dist, aes(x=Time, y=Dist_avg, color=Treatment, shape=Treatment))+
+  annotate("rect", xmin=3.6, xmax=4.4, ymin=-Inf, ymax=Inf, fill="grey92")+
+  annotate("text", x=4, y=Inf, label="Peak", vjust=1.5, size=sig.sz-1, color="grey40")+
+  geom_errorbar(aes(ymin=Dist_avg-SE, ymax=Dist_avg+SE), width=0.15, linewidth=bar.sz, position=position_dodge(0.25))+
+  geom_line(linewidth=bar.sz, position=position_dodge(0.25))+
+  geom_point(size=point.sz-1, position=position_dodge(0.25))+
+  geom_text(data=Resil_marks, aes(x=Time, y=y, label=lab), inherit.aes=FALSE, vjust=-0.4, size=sig.sz+1)+
+  scale_color_manual(values=c(Treat.colors.o[2], Treat.colors.o[3]))+
+  scale_shape_manual(values=c(16, 17))+
+  scale_x_continuous(breaks=1:6, labels=paste0("C", 1:6))+
+  scale_y_continuous(expand=expansion(mult=c(0.02, 0.2)))+
+  facet_wrap(~Module, nrow=1, scales="free_y")+
+  theme_bw()+
+  theme(axis.title.x = element_text(size = axis.title.sz-4),
+        axis.title.y = element_text(size = axis.title.sz-4),
+        axis.text.x=element_text(size=axis.txt.sz-2, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
+        legend.text=element_text(size=leg.txt.sz),
+        legend.title=element_blank(),
+        legend.position="top",
+        strip.text=element_text(size=axis.txt.sz-2),
+        strip.background = element_rect(fill="white"))+
+  labs(x="Challenge Timepoint", y="Eigengene Distance to Ambient");Resil_Dist.plot
+
+##Save File
+ggsave(filename="Figures/03_GeneExp/Fig7_Panel5_Resilience.png", plot=Resil_Dist.plot, dpi=300, width=11, height=3.6, units="in")
+```

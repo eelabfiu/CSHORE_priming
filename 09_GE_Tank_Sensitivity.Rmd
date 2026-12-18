@@ -1,5 +1,5 @@
 ---
-title: "Variance Partitioning of Gene Expression by Treatment, Genotype, and Tanks"
+title: "Sensitivity of Gene Expression Results to Tank Effects"
 author: "Serena Hackerott and Javier Rodriguez Casariego"
 date: "12/17/2026"
 output:
@@ -32,9 +32,9 @@ if (!require("BiocParallel")) BiocManager::install("BiocParallel")
 
 
 ##Load Packages
-library(DESeq2) #Required for the DESeq Data Set
+library(DESeq2) #Required for the DESeq Data Set and tank-level pseudobulk analysis
 library(edgeR) #Required for TMM normalization
-library(variancePartition) #Required for variance partitioning of gene expression
+library(variancePartition) #Required for precision weights and canonical correlations
 library(BiocParallel) #Required for parallel model fitting
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
@@ -47,36 +47,110 @@ bp<-SnowParam(4, progressbar=FALSE)
 
 ### Graphing Parameters
 ```{r}
+#Note: Run "Graphing Parameters" section from 01_ExperimentalSetup.Rmd file
+
 ##Colors by Variance Component
 VP.colors<-c("Treatment"="#BA1E02FF", "Timepoint"="#FABA39FF", "Timepoint x Treatment"="#FE9F2FFF",
              "Genotype"="#D8456CFF", "Priming Tank"="#3C3184FF", "Challenge Tank"="#28BBECFF",
              "Residuals"="grey80")
-
-##Plot Feature Sizes
-axis.title.sz=18
-axis.txt.sz=14
-leg.title.sz=15
-leg.txt.sz=12
-panel.lab.sz=25
 ```
 
 
 # Load Data
-Note: The DESeq Data Set and dream results were created in 05_GE_Priming_dream.Rmd, 06_GE_Challenge_C6_dream.Rmd, and 07_GE_Challenge_Timeseries_dream.Rmd
+Note: The DESeq Data Set and differential expression results were created in 05_GE_Priming.Rmd, 06_GE_Challenge_C6.Rmd, and 07_GE_Challenge_Timeseries.Rmd
 
 ```{r}
 ##DESeq Data Set
-load(file = "Outputs/DESeqDataSet_dream.rda")
+load(file = "Outputs/DESeqDataSet.rda")
 
 ##Differential Expression Results
-load(file = "Outputs/DE_Prime_dream.RData")
-load(file = "Outputs/DE_C6_dream.RData")
-load(file = "Outputs/DE_Chal_Timeseries_dream.RData")
+load(file = "Outputs/DE_Prime.RData")
+load(file = "Outputs/DE_C6.RData")
+load(file = "Outputs/DE_Chal_Timeseries.RData")
 ```
 
 
+# Tank-level Pseudobulk
+Each priming treatment was applied to two to four tanks. To use the priming tank as the unit of replication, raw counts at Post-Priming (PP) are summed for each Priming Tank and tested with DESeq2 (~ Treatment). Results are compared to the dream results at PP from 05_GE_Priming.Rmd.
+
+### Sum Counts by Tank
+```{r}
+##Subset Post Priming Timepoint
+DDS_PP<-TAGdds[,(colData(TAGdds)$Timepoint=="PP")]
+colData(DDS_PP) <- droplevels(colData(DDS_PP))
+
+##Sum raw counts for each Treatment and Priming Tank
+PB_unit<-paste(DDS_PP$Treatment, DDS_PP$Tank_Pr, sep="_")
+PB_counts<-sapply(split(seq_along(PB_unit), PB_unit), function(i) rowSums(counts(DDS_PP)[, i, drop=FALSE]))
+
+##Sample Meta Data for each tank
+PB_meta<-data.frame(Unit=colnames(PB_counts),
+                    Treatment=sub("_.*", "", colnames(PB_counts)),
+                    Tank_Pr=sub(".*_", "", colnames(PB_counts)),
+                    Fragments=as.vector(table(PB_unit)[colnames(PB_counts)]))
+PB_meta$Treatment<-relevel(factor(PB_meta$Treatment), "Ambient")
+rownames(PB_meta)<-PB_meta$Unit
+PB_meta
+```
+
+### DEG with Tank-level Pseudobulk
+Filtering out Genes with less than 10 counts in at least 2 tanks (minimum number of tanks per treatment)
+
+```{r}
+##Create DESeq Data Set
+DDS_PB<-DESeqDataSetFromMatrix(PB_counts, colData = PB_meta, design = ~ Treatment)
+DDS_PB<-DDS_PB[rowSums(counts(DDS_PB) > 10 ) >= 2,]
+
+##Run DESeq
+DES_PB<-DESeq(DDS_PB)
+
+##Contrasts of each primed treatment vs Ambient
+PB_res<-bind_rows(lapply(c("Temperature", "Combined", "Nutrients"), function(trt)
+  as.data.frame(results(DES_PB, contrast=c("Treatment", trt, "Ambient"))) %>%
+    rownames_to_column("gene") %>% mutate(Treatment=trt)))
+
+PB_res %>% group_by(Treatment) %>% summarise(DEG=sum(padj < 0.05, na.rm=TRUE))
+```
+
+### Comparison with dream Results
+```{r}
+##dream results at Post-Priming
+Dream_PP<-all_res %>%
+  filter(comparison %in% paste0("PP: ", c("Temperature", "Combined", "Nutrients"), " vs Ambient")) %>%
+  mutate(Treatment=str_extract(comparison, "Temperature|Combined|Nutrients")) %>%
+  dplyr::select(gene, Treatment, L2FC_dream=log2FoldChange, padj_dream=padj)
+
+##Merge with pseudobulk results
+PB_Compare<-Dream_PP %>%
+  inner_join(PB_res %>% dplyr::select(gene, Treatment, L2FC_PB=log2FoldChange, padj_PB=padj), by=c("gene", "Treatment"))
+
+##Number of tanks per treatment
+PB_tanks<-table(PB_meta$Treatment)
+
+##Summary for each contrast
+PB_Table<-PB_Compare %>%
+  group_by(Treatment) %>%
+  summarise(Tanks_Ambient=as.integer(PB_tanks["Ambient"]),
+            Tanks_Treatment=as.integer(PB_tanks[unique(Treatment)]),
+            DEG_dream=sum(padj_dream < 0.05, na.rm=TRUE),
+            DEG_Pseudobulk=sum(padj_PB < 0.05, na.rm=TRUE),
+            DEG_dream_Significant_Pseudobulk=sum(padj_dream < 0.05 & padj_PB < 0.05, na.rm=TRUE),
+            DEG_dream_Same_Direction=sum(padj_dream < 0.05 & sign(L2FC_dream)==sign(L2FC_PB), na.rm=TRUE),
+            L2FC_Correlation=ifelse(DEG_dream > 2,
+                                    cor(L2FC_dream[which(padj_dream < 0.05)], L2FC_PB[which(padj_dream < 0.05)]), NA)) %>%
+  mutate(Percent_Same_Direction=ifelse(DEG_dream > 0, 100*DEG_dream_Same_Direction/DEG_dream, NA),
+         Contrast=paste(Treatment, "vs Ambient")) %>%
+  arrange(factor(Treatment, levels=c("Temperature", "Combined", "Nutrients"))) %>%
+  dplyr::select(Contrast, Tanks_Ambient, Tanks_Treatment, DEG_dream, DEG_Pseudobulk,
+                DEG_dream_Significant_Pseudobulk, DEG_dream_Same_Direction, Percent_Same_Direction, L2FC_Correlation)
+PB_Table
+```
+
+Log2 fold changes of the dream DEGs are tested with the tank as the replicate (two to four tanks per treatment), so the direction of change and correlation of log2 fold changes are the main comparison.
+
+
 # Variance Partitioning
-Percent of variance in expression of each gene explained by each factor of the experimental design. Model structure follows the dream models: Genotype, Timepoint, and Treatment as fixed effects and tanks as random effects. Tank variance therefore represents variation among tanks beyond the treatment effect.
+Percent of variance in expression of each gene explained by each factor of the experimental design. Model structure follows the dream models: Genotype, Timepoint, and Treatment as fixed effects, Priming Tank as a random effect at Priming, and Challenge Tank as a random effect during the Challenge. Tank variance therefore represents variation among tanks beyond the treatment effect.
 
 Note: With Treatment as a random effect, the heated vs ambient effect at C6 was absorbed by Challenge Tank (Ambient corals were the only treatment in their Challenge Tanks), and Genotype (three levels) was estimated near zero for most genes. Treatment and Genotype are therefore modeled as fixed effects.
 
@@ -128,7 +202,7 @@ label_components<-function(x){
 
 
 ### Priming
-Post-Priming (PP) and Recovery (RE) Timepoints, as in 05_GE_Priming_dream.Rmd
+Post-Priming (PP) and Recovery (RE) Timepoints, as in 05_GE_Priming.Rmd
 
 ```{r}
 ##Subset Post Priming and Recovery Timepoints
@@ -144,7 +218,7 @@ VP_Prime<-fit_varpart(DDS_Prime, Form_VP_Prime)
 
 
 ### Challenge C6
-All treatments at the end of the Thermal Challenge, as in 06_GE_Challenge_C6_dream.Rmd
+All treatments at the end of the Thermal Challenge, as in 06_GE_Challenge_C6.Rmd
 
 ```{r}
 ##Subset final Challenge Timepoint
@@ -152,7 +226,7 @@ DDS_C6<-TAGdds[,(colData(TAGdds)$Timepoint=="C6")]
 colData(DDS_C6) <- droplevels(colData(DDS_C6))
 
 ##Model Formula
-Form_VP_C6<- ~ Genotype + Treatment + (1|Tank_Pr) + (1|Tank_Ch)
+Form_VP_C6<- ~ Genotype + Treatment + (1|Tank_Ch)
 
 ##Fit Models
 VP_C6<-fit_varpart(DDS_C6, Form_VP_C6)
@@ -160,7 +234,7 @@ VP_C6<-fit_varpart(DDS_C6, Form_VP_C6)
 
 
 ### Challenge Timeseries
-Ambient, Naive, and Temperature-Primed treatments across Challenge Timepoints, as in 07_GE_Challenge_Timeseries_dream.Rmd
+Ambient, Naive, and Temperature-Primed treatments across Challenge Timepoints, as in 07_GE_Challenge_Timeseries.Rmd
 
 ```{r}
 ##Subset Challenge Timepoints and Temperature-Primed, Naive, and Ambient treatments
@@ -169,7 +243,7 @@ DDS_Chal<-DDS_Chal[,colData(DDS_Chal)$PrimeNutr=="Control"]
 colData(DDS_Chal) <- droplevels(colData(DDS_Chal))
 
 ##Model Formula
-Form_VP_Chal<- ~ Genotype + Timepoint*Treatment + (1|Tank_Pr) + (1|Tank_Ch)
+Form_VP_Chal<- ~ Genotype + Timepoint*Treatment + (1|Tank_Ch)
 
 ##Fit Models
 VP_Chal<-fit_varpart(DDS_Chal, Form_VP_Chal)
@@ -186,46 +260,17 @@ VP_All<-bind_rows(VP_Prime %>% mutate(Dataset="Priming (PP and RE)"),
   mutate(Component=label_components(Component),
          Component=factor(Component, levels=names(VP.colors)),
          Dataset=factor(Dataset, levels=c("Priming (PP and RE)", "Challenge C6", "Challenge Timeseries")))
-
-save(VP_All, file="Outputs/GE_VariancePartition_dream.RData")
-```
-
-
-### Summary of Variance Components
-```{r}
-##Percent variance explained by each component
-VP_Summary<-VP_All %>% group_by(Dataset, Component) %>%
-  summarise(Genes=n(),
-            Median=signif(100*median(Variance), 3),
-            Mean=signif(100*mean(Variance), 3),
-            Q75=signif(100*quantile(Variance, 0.75), 3),
-            Genes_Over10=sum(Variance > 0.10),
-            Percent_Genes_Over10=signif(100*mean(Variance > 0.10), 3)) %>%
-  ungroup()
-VP_Summary
-
-##Number of genes for which each component explains the most variance (excluding Residuals)
-VP_Top<-VP_All %>% filter(Component!="Residuals") %>%
-  group_by(Dataset, gene) %>% slice_max(Variance, n=1, with_ties=FALSE) %>%
-  filter(Variance > 0) %>%
-  group_by(Dataset, Component) %>% summarise(Genes_Largest=n()) %>% ungroup()
-VP_Top
-
-VP_Table<-VP_Summary %>% left_join(VP_Top, by=c("Dataset", "Component")) %>%
-  mutate(Genes_Largest=coalesce(Genes_Largest, 0L))
-
-write.csv(VP_Table, "Tables/TableSX_VariancePartition_dream.csv", row.names=FALSE)
 ```
 
 
 ### Variance Components of Differentially Expressed Genes
-Comparing the variance explained by treatment and tanks for differentially expressed genes (padj < 0.05 vs Ambient) and the remaining genes
+Comparing the variance explained by each component for all genes, differentially expressed genes (padj < 0.05), and the remaining genes
 
 ```{r}
-##DEGs at Post-Priming
+##DEGs at Post-Priming (vs Ambient)
 DEG_Prime<-all_res %>% filter(grepl("^PP: .* vs Ambient", comparison), padj < 0.05) %>% pull(gene) %>% unique()
 
-##DEGs at C6
+##DEGs at C6 (vs Ambient)
 DEG_C6<-all_res_C6 %>% filter(grepl("vs Ambient", comparison), padj < 0.05) %>% pull(gene) %>% unique()
 
 ##DEGs across the Challenge Timeseries (vs Ambient and Temperature-Primed vs Naive)
@@ -237,13 +282,21 @@ VP_DEG<-VP_All %>%
                        Dataset=="Challenge Timeseries" ~ gene %in% DEG_Chal),
          DEG=ifelse(DEG, "DEG", "Not DEG"))
 
-VP_DEG_Summary<-VP_DEG %>% filter(Component!="Residuals") %>%
-  group_by(Dataset, DEG, Component) %>%
-  summarise(Genes=n(), Median=signif(100*median(Variance), 3), Mean=signif(100*mean(Variance), 3)) %>%
-  ungroup()
-VP_DEG_Summary
+##Summary of variance components for each gene set
+VP_summary<-function(x){
+  x %>% summarise(Genes=n(),
+                  Median=100*median(Variance),
+                  Mean=100*mean(Variance),
+                  Percent_Genes_Over10=100*mean(Variance > 0.10), .groups="drop")
+}
 
-write.csv(VP_DEG_Summary, "Tables/TableSX_VariancePartition_DEG_dream.csv", row.names=FALSE)
+VP_Table<-bind_rows(
+  VP_DEG %>% group_by(Dataset, Component) %>% VP_summary() %>% mutate(Gene_Set="All genes"),
+  VP_DEG %>% group_by(Dataset, DEG, Component) %>% VP_summary() %>% dplyr::rename(Gene_Set=DEG)) %>%
+  mutate(Gene_Set=factor(Gene_Set, levels=c("All genes", "DEG", "Not DEG"))) %>%
+  arrange(Dataset, Gene_Set, Component) %>%
+  dplyr::select(Dataset, Gene_Set, Component, Genes, Median, Mean, Percent_Genes_Over10)
+VP_Table
 ```
 
 
@@ -252,8 +305,8 @@ Canonical correlation between factors. Values of 1 indicate factors that cannot 
 
 ```{r}
 CC_Prime<-canCorPairs(~ Treatment + Timepoint + Genotype + Tank_Pr, as.data.frame(colData(DDS_Prime)))
-CC_C6<-canCorPairs(~ Treatment + Genotype + Tank_Pr + Tank_Ch, as.data.frame(colData(DDS_C6)))
-CC_Chal<-canCorPairs(~ Treatment + Timepoint + Genotype + Tank_Pr + Tank_Ch, as.data.frame(colData(DDS_Chal)))
+CC_C6<-canCorPairs(~ Treatment + Genotype + Tank_Ch, as.data.frame(colData(DDS_C6)))
+CC_Chal<-canCorPairs(~ Treatment + Timepoint + Genotype + Tank_Ch, as.data.frame(colData(DDS_Chal)))
 
 round(CC_Prime, 2)
 round(CC_C6, 2)
@@ -263,9 +316,10 @@ round(CC_Chal, 2)
 
 # Figures
 
-### Variance Partitioning
+### Figure S9 Variance Partitioning
 ```{r}
-VP_plot<-ggplot(VP_All, aes(x=Component, y=100*Variance, fill=Component)) +
+##Panel A: Variance explained by each component for all genes
+VP.plot<-ggplot(VP_All, aes(x=Component, y=100*Variance, fill=Component)) +
   geom_violin(scale="width", color=NA) +
   geom_boxplot(width=0.08, fill="white", outlier.shape=NA) +
   facet_wrap(~Dataset, nrow=1, scales="free_x") +
@@ -278,15 +332,9 @@ VP_plot<-ggplot(VP_All, aes(x=Component, y=100*Variance, fill=Component)) +
         strip.text=element_text(size=leg.title.sz),
         strip.background=element_blank(),
         legend.position="none")
-VP_plot
 
-ggsave("Figures/03_GeneExp/FigSX_VariancePartition_dream.png", VP_plot, width=16, height=6, dpi=300)
-```
-
-
-### Variance Explained by Treatment and Tanks for DEGs
-```{r}
-VP_DEG_plot<-VP_DEG %>% filter(Component %in% c("Treatment", "Timepoint x Treatment", "Priming Tank", "Challenge Tank")) %>%
+##Panel B: Variance explained by treatment and tanks for DEGs and remaining genes
+VP_DEG.plot<-VP_DEG %>% filter(Component %in% c("Treatment", "Timepoint x Treatment", "Priming Tank", "Challenge Tank")) %>%
   ggplot(aes(x=Component, y=100*Variance, fill=DEG)) +
   geom_boxplot(outlier.shape=NA) +
   facet_wrap(~Dataset, nrow=1, scales="free_x") +
@@ -299,8 +347,36 @@ VP_DEG_plot<-VP_DEG %>% filter(Component %in% c("Treatment", "Timepoint x Treatm
         axis.title=element_text(size=axis.title.sz),
         strip.text=element_text(size=leg.title.sz),
         strip.background=element_blank(),
-        legend.text=element_text(size=leg.txt.sz))
-VP_DEG_plot
+        legend.text=element_text(size=leg.txt.sz),
+        legend.position="top")
 
-ggsave("Figures/03_GeneExp/FigSX_VariancePartition_DEG_dream.png", VP_DEG_plot, width=14, height=6, dpi=300)
+##Create Panels
+VP_fig<-plot_grid(VP.plot, VP_DEG.plot, ncol=1, rel_heights=c(1, 1), labels=c("A", "B"), label_size=panel.lab.sz)
+VP_fig
+
+##Save File
+ggsave(filename="Figures/03_GeneExp/FigS9_VariancePartition.png", plot=VP_fig, dpi=300, width=14, height=12, units="in")
+```
+
+
+# Tables
+
+### Table S13 Tank-level Pseudobulk
+```{r}
+##Decimals
+PB_Table_S13<-PB_Table %>% mutate(Percent_Same_Direction=round(Percent_Same_Direction, 1),
+                                  L2FC_Correlation=round(L2FC_Correlation, 3))
+
+##Save
+write.csv(PB_Table_S13, "Tables/TableS13_Pseudobulk_Priming.csv", row.names=FALSE)
+```
+
+
+### Table S14 Variance Partitioning
+```{r}
+##Decimals
+VP_Table_S14<-VP_Table %>% mutate(across(c(Median, Mean, Percent_Genes_Over10), ~signif(., 3)))
+
+##Save
+write.csv(VP_Table_S14, "Tables/TableS14_VariancePartition.csv", row.names=FALSE)
 ```
