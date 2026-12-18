@@ -590,6 +590,61 @@ Genes_PP<-unique(DES_PP_wide$gene)
 ##Shared Response
 Genes_PP_Shared<-DES_PP_wide$gene[which(DES_PP_wide$CompareCases == "Shared Response")]
 
+##Each Primed Response
+Temp_DEG_PP<-all_res$gene[which(all_res$comparison=="PP: Temperature vs Ambient" & all_res$padj < 0.05)]
+
+Comb_DEG_PP<-all_res$gene[which(all_res$comparison=="PP: Combined vs Ambient" & all_res$padj < 0.05)]
+
+```
+
+
+### Treatment Response
+
+#### Temperature-Primed
+```{r}
+GO_PP_Temp <- enricher(gene=Temp_DEG_PP, universe=Genes_PP,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PP_Temp.plot<-go_dotplot(GO_PP_Temp, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Temp.plot
+
+##Save Results
+GO_PP_Temp.res<-data.frame(GO_PP_Temp)
+GO_PP_Temp.res<-GO_PP_Temp.res %>% mutate(Timepoint="PP")
+GO_PP_Temp.res<-GO_PP_Temp.res %>% mutate(Response="Temperature-Primed")
+
+```
+
+
+#### Temperature-Primed
+```{r}
+GO_PP_Comb <- enricher(gene=Comb_DEG_PP, universe=Genes_PP,
+     pAdjustMethod = "BH", qvalueCutoff = 0.05,
+     TERM2GENE = go.all[go.all$ontology == "BP",  c("go_id","gene")],
+     TERM2NAME = go.all[go.all$ontology == "BP",  c("go_id","term")])
+
+GO_PP_Comb.plot<-go_dotplot(GO_PP_Comb, showCategory = 25, label_format = 50)+
+  theme(axis.title.x = element_text(size = axis.title.sz), 
+        axis.title.y = element_text(size = axis.title.sz),
+        axis.text.x=element_text(size=axis.txt.sz, colour="black"),
+        axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
+        legend.text=element_text(size=leg.txt.sz), 
+        legend.title=element_text(size=leg.title.sz), 
+        legend.box.background = element_rect(color = "black")); GO_PP_Comb.plot
+
+##Save Results
+GO_PP_Comb.res<-data.frame(GO_PP_Comb)
+GO_PP_Comb.res<-GO_PP_Comb.res %>% mutate(Timepoint="PP")
+GO_PP_Comb.res<-GO_PP_Comb.res %>% mutate(Response="Combined-Primed")
+
 ```
 
 
