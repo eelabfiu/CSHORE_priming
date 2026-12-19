@@ -43,7 +43,7 @@ library(cowplot) #Required for plotting panel figures
 library(clusterProfiler) #Required for GO term enrichment
 library(enrichplot) #Required for dotplots of GO terms
 library(ggh4x) #Required for custom panel sizes in facets
-library(limma) #Required for gene set tests
+library(limma) #Required for gene set tests of enriched terms
 library(fgsea) #Required for rank-based enrichment
 
 
@@ -1739,7 +1739,31 @@ Only 2 GO terms are enriched at C1 (Naive only), and both have similar negative 
 
 
 ### Divergence Between Temperature-Primed and Naive
-Each term is tested on the moderated t statistics of the Temperature - Naive contrast with a competitive gene set test (cameraPR). The correlation between genes within each term is estimated from residuals of log2 CPM after accounting for Genotype, Timepoint, Treatment, and Challenge Tank, since correlated genes inflate gene set tests.
+All genes are ranked by the moderated t statistic of the Temperature - Naive contrast at each Timepoint. Positive enrichment scores indicate higher expression in Temperature-primed than in Naive corals. p values are corrected within each Timepoint (BH).
+
+```{r}
+set.seed(123)
+GO_Div_Rank<-bind_rows(lapply(paste0("C", 1:6), function(tp){
+  Stat<-all_res_Chal %>% filter(comparison==paste0(tp, ": Temperature - Naive"), !is.na(stat))
+  Res<-fgseaMultilevel(GO_Sets_Chal, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Timepoint=tp, ID=Res$pathway, NES_TvsN=Res$NES, p_TvsN=Res$pval, padj_TvsN=Res$padj)
+}))
+
+##Number of enriched terms at each Timepoint
+GO_Div_Rank %>% group_by(Timepoint) %>%
+  summarise(Enriched=sum(padj_TvsN < 0.05, na.rm=TRUE),
+            Higher_Primed=sum(padj_TvsN < 0.05 & NES_TvsN > 0, na.rm=TRUE),
+            Higher_Naive=sum(padj_TvsN < 0.05 & NES_TvsN < 0, na.rm=TRUE))
+
+##Enriched terms
+GO_Div_Rank %>% filter(padj_TvsN < 0.05) %>% left_join(GO_Names, by=c("ID"="go_id")) %>%
+  left_join(GSEA_Chal_Wide %>% dplyr::select(Timepoint, ID, NES_Naive, NES_Temperature), by=c("Timepoint", "ID")) %>%
+  arrange(Timepoint, padj_TvsN) %>% mutate(across(where(is.numeric), ~signif(.x, 2)))
+```
+
+
+### Primed vs Naive Test for Enriched Terms (Figure S7)
+Each GO term enriched among DEGs (Figure S7) is tested on the Temperature - Naive contrast at the same Timepoint with a competitive gene set test (cameraPR). The correlation between genes within each term is estimated from residuals of log2 CPM after accounting for Genotype, Timepoint, Treatment, and Challenge Tank, since correlated genes inflate gene set tests. p values are corrected within each Timepoint across the terms enriched at that Timepoint (BH).
 
 ```{r}
 ##Log2 CPM after TMM normalization
@@ -1749,34 +1773,6 @@ LCPM_Chal<-cpm(DGE_Chal, log=TRUE)
 Design_Chal<-model.matrix(~ Genotype + Timepoint*Treatment + Tank_Ch, Meta_Chal)
 Design_Chal<-Design_Chal[, !colnames(Design_Chal) %in% nonEstimable(Design_Chal)]
 
-##Inter-gene correlation within each term
-GO_Cor_Chal<-sapply(GO_Sets_Chal, function(g) interGeneCorrelation(LCPM_Chal[rownames(LCPM_Chal) %in% g, , drop=FALSE], Design_Chal)$correlation)
-summary(GO_Cor_Chal)
-
-##Gene set test for each term and Timepoint
-GO_Div_Rank<-bind_rows(lapply(paste0("C", 1:6), function(tp){
-  Stat<-all_res_Chal %>% filter(comparison==paste0(tp, ": Temperature - Naive"))
-  Stat<-setNames(Stat$stat, Stat$gene)
-  Cam<-cameraPR(Stat, lapply(GO_Sets_Chal, function(g) which(names(Stat) %in% g)), inter.gene.cor=GO_Cor_Chal, sort=FALSE)
-  data.frame(Timepoint=tp, ID=names(GO_Sets_Chal), Direction_TvsN=Cam$Direction, p_TvsN=Cam$PValue, padj_TvsN=Cam$FDR)
-}))
-
-GO_Div_Rank %>% group_by(Timepoint) %>%
-  summarise(p01=sum(p_TvsN < 0.01), p05=sum(p_TvsN < 0.05), FDR05=sum(padj_TvsN < 0.05))
-
-##Terms with the strongest divergence (p < 0.01)
-GO_Div_Rank %>% filter(p_TvsN < 0.01) %>% left_join(GO_Names, by=c("ID"="go_id")) %>%
-  left_join(GSEA_Chal_Wide %>% dplyr::select(Timepoint, ID, NES_Naive, NES_Temperature), by=c("Timepoint", "ID")) %>%
-  arrange(Timepoint, p_TvsN) %>% mutate(across(where(is.numeric), ~signif(.x, 2)))
-```
-
-The median correlation between genes within a term is about 0.07. With this correlation, no term differs between Temperature-primed and Naive after correction at any Timepoint. Terms with the lowest p values are concentrated at C6 (cilium movement, axoneme assembly, proteasomal catabolism, autophagy), with stronger regulation in Naive.
-
-
-### Primed vs Naive Test for Enriched Terms (Figure S7)
-Each GO term enriched among DEGs (Figure S7) is tested on the Temperature - Naive contrast at the same Timepoint with cameraPR, with the inter-gene correlation estimated for that term. p values are corrected within each Timepoint across the terms enriched at that Timepoint (BH).
-
-```{r}
 ##Inter-gene correlation for each enriched term
 S7_IDs<-unique(GO_Terms_Chal$ID)
 S7_Sets<-lapply(S7_IDs, function(i) unique(go.bp$gene[go.bp$go_id==i]))
@@ -1846,15 +1842,15 @@ DEG_Cross_Chal_fig
 ##Heating temperature at each timepoint
 Chal_Temp_x<-c(C1="C1\n29 \u00B0C", C2="C2\n31 \u00B0C", C3="C3\n32 \u00B0C", C4="C4\n33 \u00B0C", C5="C5\n29 \u00B0C", C6="C6\n26 \u00B0C")
 
-##Enrichment scores of terms with the strongest divergence (p < 0.01 at any Timepoint)
-Div_IDs<-unique(GO_Div_Rank$ID[GO_Div_Rank$p_TvsN < 0.01])
+##Enrichment scores of terms that differ between Temperature-Primed and Naive (FDR < 0.05 at any Timepoint)
+Div_IDs<-unique(GO_Div_Rank$ID[which(GO_Div_Rank$padj_TvsN < 0.05)])
 GSEA_Div<-GSEA_Chal %>% filter(ID %in% Div_IDs) %>%
   left_join(GO_Div_Rank, by=c("Timepoint", "ID")) %>%
   left_join(GO_Names, by=c("ID"="go_id")) %>%
   mutate(Treatment=factor(Treatment, levels=c("Naive", "Temperature"), labels=c("Naive", "Temperature-Primed")),
-         Mark=ifelse(p_TvsN < 0.01, "*", ""),
+         Mark=case_when(padj_TvsN < 0.001 ~ "***", padj_TvsN < 0.01 ~ "**", padj_TvsN < 0.05 ~ "*", TRUE ~ ""),
          Order=ave(ifelse(Timepoint=="C6" & Treatment=="Naive", NES, NA), ID, FUN=function(x) max(x, na.rm=TRUE)),
-         term=reorder(str_wrap(term, 45), Order))
+         term=reorder(term, Order))
 
 GSEA_Div.plot<-ggplot(GSEA_Div, aes(x=Treatment, y=term, fill=NES))+
   geom_tile(color="white")+
@@ -1965,8 +1961,8 @@ GSEA_Chal_Table<-GSEA_Chal %>%
   left_join(GO_Names, by=c("ID"="go_id")) %>%
   transmute(Timepoint, Treatment, ID, Description=term, Genes, NES=round(NES, 2),
             "p (GSEA)"=signif(p_GSEA, 3), "p Adj. (GSEA, BH)"=signif(padj_GSEA, 3),
-            "Temperature - Naive Direction (camera)"=Direction_TvsN, "Temperature - Naive p (camera)"=signif(p_TvsN, 3),
-            "Temperature - Naive p Adj. (camera, BH)"=signif(padj_TvsN, 3)) %>%
+            "Temperature - Naive NES"=round(NES_TvsN, 2), "Temperature - Naive p (GSEA)"=signif(p_TvsN, 3),
+            "Temperature - Naive p Adj. (GSEA, BH)"=signif(padj_TvsN, 3)) %>%
   arrange(Timepoint, Treatment, `p Adj. (GSEA, BH)`)
 
 ##Save

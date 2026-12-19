@@ -124,15 +124,15 @@ ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, 
 
 
 ### Figure 5
-Temperature-primed and Naive responses throughout the Challenge (A) and enrichment scores of GO terms with the strongest difference between Temperature-primed and Naive (B).
+Temperature-primed and Naive responses throughout the Challenge (A) and enrichment scores of GO terms that differ between Temperature-primed and Naive (B; GSEA on Temperature - Naive, * FDR < 0.05, ** FDR < 0.01, *** FDR < 0.001).
 
 ```{r}
-Fig5<-plot_grid(Fig5_Panels$A, Fig5_Panels$B, ncol=1, rel_heights=c(1, 1.2),
+Fig5<-plot_grid(Fig5_Panels$A, Fig5_Panels$B, ncol=1, rel_heights=c(1, 1.6),
                 labels=c("A", "B"), label_size=panel.lab.sz)
 Fig5
 
 ##Save File
-ggsave(filename="Figures/04_final_figures/Fig5_GE_Challenge_Timeseries.png", plot=Fig5, dpi=300, width=24, height=13, units="in", bg="white")
+ggsave(filename="Figures/04_final_figures/Fig5_GE_Challenge_Timeseries.png", plot=Fig5, dpi=300, width=24, height=16, units="in", bg="white")
 ```
 
 

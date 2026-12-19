@@ -52,7 +52,6 @@ library(cowplot) #Required for plotting panel figures
 
 library(clusterProfiler) #Updated GO term enrichment method
 library(enrichplot) #Required for dotplots of GO terms
-library(limma) #Required for gene set tests
 library(fgsea) #Required for rank-based enrichment
 
 
@@ -763,7 +762,7 @@ GSEA_Prime<-bind_rows(lapply(Prime_Contrasts, function(cmp){
   Res<-fgseaMultilevel(GO_Sets_Prime, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
   data.frame(Contrast=cmp, ID=Res$pathway, Genes=Res$size, NES=Res$NES, p_GSEA=Res$pval, padj_GSEA=Res$padj,
              DEG=sum(Stat$padj < 0.05, na.rm=TRUE))
-}))
+})) %>% left_join(GO_Names, by=c("ID"="go_id"))
 
 ##Number of DEGs and enriched terms
 GSEA_Prime %>% group_by(Contrast) %>%
@@ -780,41 +779,6 @@ round(GSEA_Prime_Cor, 2)
 ```
 
 Rank-based enrichment identifies GO terms for Combined-primed corals, which had no enriched terms among DEGs, and adds cilium and microtubule terms to the Temperature-primed response. Enrichment scores of Temperature and Combined are correlated at PP, and enrichment scores at RE are not related to those at PP.
-
-
-### Gene Set Test with Inter-Gene Correlation
-Competitive gene set test (cameraPR) on the moderated t statistics of each contrast, with the correlation between genes within each term estimated from residuals of log2 CPM after accounting for Genotype, Timepoint, Treatment, and Priming Tank.
-
-```{r}
-##Log2 CPM after TMM normalization
-LCPM_Prime<-cpm(DGE_Prime, log=TRUE)
-
-##Design with Priming Tank at each Timepoint as a fixed effect to remove shared tank variation from the correlation
-Design_Prime<-model.matrix(~ Genotype + Timepoint*Treatment + Timepoint:Tank_Pr, Meta_Prime)
-Design_Prime<-Design_Prime[, !colnames(Design_Prime) %in% nonEstimable(Design_Prime)]
-
-##Inter-gene correlation within each term
-GO_Cor_Prime<-sapply(GO_Sets_Prime, function(g) interGeneCorrelation(LCPM_Prime[rownames(LCPM_Prime) %in% g, , drop=FALSE], Design_Prime)$correlation)
-summary(GO_Cor_Prime)
-
-##Gene set test for each term and contrast
-CAM_Prime<-bind_rows(lapply(Prime_Contrasts, function(cmp){
-  Stat<-all_res %>% filter(comparison==cmp)
-  Stat<-setNames(Stat$stat, Stat$gene)
-  Cam<-cameraPR(Stat, lapply(GO_Sets_Prime, function(g) which(names(Stat) %in% g)), inter.gene.cor=GO_Cor_Prime, sort=FALSE)
-  data.frame(Contrast=cmp, ID=names(GO_Sets_Prime), Direction_CAM=Cam$Direction, p_CAM=Cam$PValue, padj_CAM=Cam$FDR)
-}))
-
-GSEA_Prime<-GSEA_Prime %>% left_join(CAM_Prime, by=c("Contrast", "ID")) %>% left_join(GO_Names, by=c("ID"="go_id"))
-
-##Terms enriched with either test
-GSEA_Prime %>% filter(padj_GSEA < 0.05 | padj_CAM < 0.05) %>%
-  arrange(Contrast, padj_GSEA) %>%
-  dplyr::select(Contrast, term, NES, padj_GSEA, Direction_CAM, padj_CAM) %>%
-  mutate(across(c(NES, padj_GSEA, padj_CAM), ~signif(.x, 2)))
-```
-
-The median correlation between genes within a term is about 0.02. Only phosphatidylinositol dephosphorylation in Combined-primed corals at PP remains significant with this test, so the GSEA results reflect consistent but small shifts in expression.
 
 
 # Figures
@@ -847,10 +811,10 @@ GSEA_Prime_Cor.plot<-ggplot(GSEA_Prime_Cor_df, aes(x=Var1, y=Var2, fill=Freq))+
   labs(fill="Correlation of\nEnrichment Scores")
 
 ##Panel E: terms enriched in any contrast, and the enriched term among shared DEGs (Table S6)
-Prime_IDs<-unique(c(GSEA_Prime$ID[which(GSEA_Prime$padj_GSEA < 0.05 | GSEA_Prime$padj_CAM < 0.05)], GO_PP_Shared_down.res$ID))
+Prime_IDs<-unique(c(GSEA_Prime$ID[which(GSEA_Prime$padj_GSEA < 0.05)], GO_PP_Shared_down.res$ID))
 GSEA_Prime_Terms<-GSEA_Prime %>% filter(ID %in% Prime_IDs) %>%
   mutate(Contrast=factor(Prime_Labs[Contrast], levels=Prime_Labs),
-         Mark=case_when(padj_CAM < 0.05 ~ "**", padj_GSEA < 0.05 ~ "*", TRUE ~ ""),
+         Mark=case_when(padj_GSEA < 0.001 ~ "***", padj_GSEA < 0.01 ~ "**", padj_GSEA < 0.05 ~ "*", TRUE ~ ""),
          Order=ave(ifelse(Contrast=="PP Temperature", NES, NA), ID, FUN=function(x) max(x, na.rm=TRUE)),
          term=reorder(str_wrap(term, 45), Order))
 
@@ -913,8 +877,7 @@ write.csv(Nutr_DEG_PP_GO, "Tables/TableS6_Nutrient_GO_Terms_Priming.csv", row.na
 ##Organize
 GSEA_Prime_Table<-GSEA_Prime %>%
   transmute(Contrast, ID, Description=term, Genes, NES=round(NES, 2),
-            "p (GSEA)"=signif(p_GSEA, 3), "p Adj. (GSEA, BH)"=signif(padj_GSEA, 3),
-            "Direction (camera)"=Direction_CAM, "p (camera)"=signif(p_CAM, 3), "p Adj. (camera, BH)"=signif(padj_CAM, 3)) %>%
+            "p (GSEA)"=signif(p_GSEA, 3), "p Adj. (GSEA, BH)"=signif(padj_GSEA, 3)) %>%
   arrange(Contrast, `p Adj. (GSEA, BH)`)
 
 ##Save

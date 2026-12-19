@@ -1680,8 +1680,6 @@ Response</a></li>
 <li><a href="#gene-sets" id="toc-gene-sets">Gene Sets</a></li>
 <li><a href="#gsea-by-treatment" id="toc-gsea-by-treatment">GSEA by
 Treatment</a></li>
-<li><a href="#gene-set-test-with-inter-gene-correlation" id="toc-gene-set-test-with-inter-gene-correlation">Gene Set Test with
-Inter-Gene Correlation</a></li>
 <li><a href="#gsea-primed-vs-naive" id="toc-gsea-primed-vs-naive">GSEA
 Primed vs Naive</a></li>
 <li><a href="#primed-vs-naive-test-for-enriched-terms-figure-s6" id="toc-primed-vs-naive-test-for-enriched-terms-figure-s6">Primed vs
@@ -1732,7 +1730,7 @@ library(cowplot) #Required for plotting panel figures
 library(clusterProfiler) #Required for GO term enrichment
 library(enrichplot) #Required for dotplots of GO terms
 library(ggh4x) #Required for custom panel sizes in facets
-library(limma) #Required for gene set tests
+library(limma) #Required for gene set tests of enriched terms
 library(fgsea) #Required for rank-based enrichment
 
 
@@ -3156,7 +3154,7 @@ GSEA_C6&lt;-bind_rows(lapply(C6_Contrasts, function(cmp){
   Stat&lt;-all_res_C6 %&gt;% filter(comparison==cmp, !is.na(stat))
   Res&lt;-fgseaMultilevel(GO_Sets_C6, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
   data.frame(Contrast=cmp, ID=Res$pathway, Genes=Res$size, NES=Res$NES, p_GSEA=Res$pval, padj_GSEA=Res$padj)
-}))
+})) %&gt;% left_join(GO_Names, by=c(&quot;ID&quot;=&quot;go_id&quot;))
 
 ##Number of enriched terms
 GSEA_C6 %&gt;% group_by(Contrast) %&gt;%
@@ -3187,66 +3185,29 @@ round(GSEA_C6_Cor, 2)</code></pre>
 treatments at C6 (r ≈ 0.9), so the functional response to the Challenge
 is largely shared regardless of priming.</p>
 </div>
-<div id="gene-set-test-with-inter-gene-correlation" class="section level3">
-<h3>Gene Set Test with Inter-Gene Correlation</h3>
-<p>Competitive gene set test (cameraPR) on the moderated t statistics of
-each contrast, with the correlation between genes within each term
-estimated from residuals of log2 CPM after accounting for Genotype,
-Treatment, and Challenge Tank.</p>
-<pre class="r"><code>##Log2 CPM after TMM normalization
-LCPM_C6&lt;-cpm(DGE_C6, log=TRUE)
-
-##Design with Challenge Tank as a fixed effect to remove shared tank variation from the correlation
-Design_C6&lt;-model.matrix(~ Genotype + Treatment + Tank_Ch, Meta_C6)
-Design_C6&lt;-Design_C6[, !colnames(Design_C6) %in% nonEstimable(Design_C6)]
-
-##Inter-gene correlation within each term
-GO_Cor_C6&lt;-sapply(GO_Sets_C6, function(g) interGeneCorrelation(LCPM_C6[rownames(LCPM_C6) %in% g, , drop=FALSE], Design_C6)$correlation)
-summary(GO_Cor_C6)</code></pre>
-<pre><code>##     Min.  1st Qu.   Median     Mean  3rd Qu.     Max. 
-## -0.04411  0.01633  0.02926  0.04032  0.04841  0.48927</code></pre>
-<pre class="r"><code>##Gene set test for each term and contrast
-CAM_C6&lt;-bind_rows(lapply(C6_Contrasts, function(cmp){
-  Stat&lt;-all_res_C6 %&gt;% filter(comparison==cmp)
-  Stat&lt;-setNames(Stat$stat, Stat$gene)
-  Cam&lt;-cameraPR(Stat, lapply(GO_Sets_C6, function(g) which(names(Stat) %in% g)), inter.gene.cor=GO_Cor_C6, sort=FALSE)
-  data.frame(Contrast=cmp, ID=names(GO_Sets_C6), Direction_CAM=Cam$Direction, p_CAM=Cam$PValue, padj_CAM=Cam$FDR)
-}))
-
-GSEA_C6&lt;-GSEA_C6 %&gt;% left_join(CAM_C6, by=c(&quot;Contrast&quot;, &quot;ID&quot;)) %&gt;% left_join(GO_Names, by=c(&quot;ID&quot;=&quot;go_id&quot;))
-
-##Terms enriched with each test
-GSEA_C6 %&gt;% group_by(Contrast) %&gt;%
-  summarise(GSEA=sum(padj_GSEA &lt; 0.05, na.rm=TRUE), camera=sum(padj_CAM &lt; 0.05), Both=sum(padj_GSEA &lt; 0.05 &amp; padj_CAM &lt; 0.05, na.rm=TRUE))</code></pre>
-<div data-pagedtable="false">
-<script data-pagedtable-source type="application/json">
-{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["GSEA"],"name":[2],"type":["int"],"align":["right"]},{"label":["camera"],"name":[3],"type":["int"],"align":["right"]},{"label":["Both"],"name":[4],"type":["int"],"align":["right"]}],"data":[{"1":"Combined vs Ambient","2":"38","3":"10","4":"9"},{"1":"Naive vs Ambient","2":"45","3":"6","4":"6"},{"1":"Nutrients vs Ambient","2":"41","3":"7","4":"7"},{"1":"Temperature vs Ambient","2":"37","3":"8","4":"7"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
-  </script>
-</div>
-</div>
 <div id="gsea-primed-vs-naive" class="section level3">
 <h3>GSEA Primed vs Naive</h3>
 <p>All genes are ranked by the moderated t statistic of the direct
 contrast between each Primed treatment and Naive (Primed - Naive).
 Positive enrichment scores indicate higher expression in the Primed
-treatment than in Naive. Each term is also tested with cameraPR using
-the inter-gene correlation estimated above.</p>
+treatment than in Naive. p values are corrected within each contrast
+(BH).</p>
 <pre class="r"><code>set.seed(123)
 GSEA_C6_PvN&lt;-bind_rows(lapply(c(&quot;Temperature&quot;, &quot;Nutrients&quot;, &quot;Combined&quot;), function(trt){
   Stat&lt;-all_res_C6 %&gt;% filter(comparison==paste(&quot;Naive vs&quot;, trt), !is.na(stat))
   Stat&lt;-setNames(-Stat$stat, Stat$gene)
   Res&lt;-fgseaMultilevel(GO_Sets_C6, Stat, minSize=10, maxSize=500, eps=0, nPermSimple=10000)
-  Cam&lt;-cameraPR(Stat, lapply(GO_Sets_C6, function(g) which(names(Stat) %in% g)), inter.gene.cor=GO_Cor_C6, sort=FALSE)
-  data.frame(Contrast=paste(trt, &quot;- Naive&quot;), ID=Res$pathway, Genes=Res$size, NES=Res$NES, p_GSEA=Res$pval, padj_GSEA=Res$padj) %&gt;%
-    left_join(data.frame(ID=names(GO_Sets_C6), Direction_CAM=Cam$Direction, p_CAM=Cam$PValue, padj_CAM=Cam$FDR), by=&quot;ID&quot;)
+  data.frame(Contrast=paste(trt, &quot;- Naive&quot;), ID=Res$pathway, Genes=Res$size, NES=Res$NES, p_GSEA=Res$pval, padj_GSEA=Res$padj)
 })) %&gt;% left_join(GO_Names, by=c(&quot;ID&quot;=&quot;go_id&quot;))
 
-##Terms enriched with each test
+##Number of enriched terms
 GSEA_C6_PvN %&gt;% group_by(Contrast) %&gt;%
-  summarise(GSEA=sum(padj_GSEA &lt; 0.05, na.rm=TRUE), camera=sum(padj_CAM &lt; 0.05), camera_p05=sum(padj_GSEA &lt; 0.05 &amp; p_CAM &lt; 0.05, na.rm=TRUE))</code></pre>
+  summarise(Enriched=sum(padj_GSEA &lt; 0.05, na.rm=TRUE),
+            Higher_Primed=sum(padj_GSEA &lt; 0.05 &amp; NES &gt; 0, na.rm=TRUE),
+            Higher_Naive=sum(padj_GSEA &lt; 0.05 &amp; NES &lt; 0, na.rm=TRUE))</code></pre>
 <div data-pagedtable="false">
 <script data-pagedtable-source type="application/json">
-{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["GSEA"],"name":[2],"type":["int"],"align":["right"]},{"label":["camera"],"name":[3],"type":["int"],"align":["right"]},{"label":["camera_p05"],"name":[4],"type":["int"],"align":["right"]}],"data":[{"1":"Combined - Naive","2":"20","3":"0","4":"12"},{"1":"Nutrients - Naive","2":"15","3":"0","4":"3"},{"1":"Temperature - Naive","2":"21","3":"0","4":"9"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["Enriched"],"name":[2],"type":["int"],"align":["right"]},{"label":["Higher_Primed"],"name":[3],"type":["int"],"align":["right"]},{"label":["Higher_Naive"],"name":[4],"type":["int"],"align":["right"]}],"data":[{"1":"Combined - Naive","2":"20","3":"16","4":"4"},{"1":"Nutrients - Naive","2":"15","3":"11","4":"4"},{"1":"Temperature - Naive","2":"21","3":"8","4":"13"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
   </script>
 </div>
 <pre class="r"><code>##Correlation of Primed - Naive enrichment scores between Primed treatments
@@ -3262,11 +3223,20 @@ round(GSEA_C6_PvN_Cor, 2)</code></pre>
 <div id="primed-vs-naive-test-for-enriched-terms-figure-s6" class="section level3">
 <h3>Primed vs Naive Test for Enriched Terms (Figure S6)</h3>
 <p>Each GO term enriched among DEGs (Figure S6) is tested for a
-difference between each Primed treatment and Naive with cameraPR on the
-moderated t statistics of the direct contrast, with the inter-gene
-correlation estimated for that term. p values are corrected within each
-contrast across the enriched terms (BH).</p>
-<pre class="r"><code>##Inter-gene correlation for each enriched term
+difference between each Primed treatment and Naive with a competitive
+gene set test (cameraPR) on the moderated t statistics of the direct
+contrast. The correlation between genes within each term is estimated
+from residuals of log2 CPM after accounting for Genotype, Treatment, and
+Challenge Tank, since correlated genes inflate gene set tests. p values
+are corrected within each contrast across the enriched terms (BH).</p>
+<pre class="r"><code>##Log2 CPM after TMM normalization
+LCPM_C6&lt;-cpm(DGE_C6, log=TRUE)
+
+##Design with Challenge Tank as a fixed effect to remove shared tank variation from the correlation
+Design_C6&lt;-model.matrix(~ Genotype + Treatment + Tank_Ch, Meta_C6)
+Design_C6&lt;-Design_C6[, !colnames(Design_C6) %in% nonEstimable(Design_C6)]
+
+##Inter-gene correlation for each enriched term
 S6_IDs&lt;-unique(GO_Terms_C6$ID)
 S6_Sets&lt;-lapply(S6_IDs, function(i) unique(go.bp$gene[go.bp$go_id==i]))
 names(S6_Sets)&lt;-S6_IDs
@@ -3355,7 +3325,7 @@ plot_grid(DEG_Cross_C6_T.plot, DEG_Cross_C6_N.plot, DEG_Cross_C6_C.plot, ncol=3,
 between Primed treatments. Panel E shows terms enriched in at least one
 Primed - Naive contrast (GSEA FDR &lt; 0.05), with the heat response of
 Naive corals (Naive vs Ambient) as reference. * GSEA FDR &lt; 0.05; **
-GSEA FDR &lt; 0.05 and camera p &lt; 0.05.</p>
+FDR &lt; 0.01; *** FDR &lt; 0.001.</p>
 <pre class="r"><code>##Contrast labels
 PvN_Labs&lt;-c(&quot;Temperature - Naive&quot;=&quot;Temperature-Primed&quot;, &quot;Nutrients - Naive&quot;=&quot;Nutrient-Primed&quot;, &quot;Combined - Naive&quot;=&quot;Combined-Primed&quot;)
 
@@ -3383,7 +3353,7 @@ PvN_IDs&lt;-unique(GSEA_C6_PvN$ID[which(GSEA_C6_PvN$padj_GSEA &lt; 0.05)])
 E_Levels&lt;-c(&quot;Naive vs Ambient&quot;, names(PvN_Labs))
 GSEA_C6_Terms&lt;-bind_rows(GSEA_C6 %&gt;% filter(Contrast==&quot;Naive vs Ambient&quot;, ID %in% PvN_IDs) %&gt;% mutate(Mark=&quot;&quot;),
                          GSEA_C6_PvN %&gt;% filter(ID %in% PvN_IDs) %&gt;%
-                           mutate(Mark=case_when(padj_GSEA &lt; 0.05 &amp; p_CAM &lt; 0.05 ~ &quot;**&quot;, padj_GSEA &lt; 0.05 ~ &quot;*&quot;, TRUE ~ &quot;&quot;))) %&gt;%
+                           mutate(Mark=case_when(padj_GSEA &lt; 0.001 ~ &quot;***&quot;, padj_GSEA &lt; 0.01 ~ &quot;**&quot;, padj_GSEA &lt; 0.05 ~ &quot;*&quot;, TRUE ~ &quot;&quot;))) %&gt;%
   mutate(Contrast=factor(Contrast, levels=E_Levels),
          Order=ave(ifelse(Contrast==&quot;Naive vs Ambient&quot;, NES, NA), ID, FUN=function(x) max(x, na.rm=TRUE)),
          term=reorder(term, Order))
@@ -3496,8 +3466,7 @@ write.csv(GO_Enrich_C6, &quot;Tables/TableS8_GO_Enrichment_Challenge_C6.csv&quot
 <pre class="r"><code>##Organize
 GSEA_C6_Table&lt;-bind_rows(GSEA_C6, GSEA_C6_PvN) %&gt;%
   transmute(Contrast, ID, Description=term, Genes, NES=round(NES, 2),
-            &quot;p (GSEA)&quot;=signif(p_GSEA, 3), &quot;p Adj. (GSEA, BH)&quot;=signif(padj_GSEA, 3),
-            &quot;Direction (camera)&quot;=Direction_CAM, &quot;p (camera)&quot;=signif(p_CAM, 3), &quot;p Adj. (camera, BH)&quot;=signif(padj_CAM, 3)) %&gt;%
+            &quot;p (GSEA)&quot;=signif(p_GSEA, 3), &quot;p Adj. (GSEA, BH)&quot;=signif(padj_GSEA, 3)) %&gt;%
   arrange(Contrast, `p Adj. (GSEA, BH)`)
 
 ##Save
