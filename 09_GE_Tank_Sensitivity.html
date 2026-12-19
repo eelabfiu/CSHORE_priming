@@ -1646,6 +1646,8 @@ by Tank</a></li>
 Pseudobulk</a></li>
 <li><a href="#comparison-with-dream-results" id="toc-comparison-with-dream-results">Comparison with dream
 Results</a></li>
+<li><a href="#go-enrichment-with-tank-level-pseudobulk" id="toc-go-enrichment-with-tank-level-pseudobulk">GO Enrichment with
+Tank-level Pseudobulk</a></li>
 </ul></li>
 <li><a href="#variance-partitioning" id="toc-variance-partitioning">Variance Partitioning</a>
 <ul>
@@ -1686,6 +1688,8 @@ if (!require(&quot;DESeq2&quot;)) BiocManager::install(&quot;DESeq2&quot;)
 if (!require(&quot;edgeR&quot;)) BiocManager::install(&quot;edgeR&quot;)
 if (!require(&quot;variancePartition&quot;)) BiocManager::install(&quot;variancePartition&quot;)
 if (!require(&quot;BiocParallel&quot;)) BiocManager::install(&quot;BiocParallel&quot;)
+if (!require(&quot;clusterProfiler&quot;)) BiocManager::install(&quot;clusterProfiler&quot;)
+if (!require(&quot;fgsea&quot;)) BiocManager::install(&quot;fgsea&quot;)
 
 
 ##Load Packages
@@ -1695,6 +1699,8 @@ library(variancePartition) #Required for precision weights and canonical correla
 library(BiocParallel) #Required for parallel model fitting
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
+library(clusterProfiler) #Required for GO term enrichment of pseudobulk DEGs
+library(fgsea) #Required for rank-based enrichment of pseudobulk results
 
 
 ##Parallel processing for model fitting
@@ -1721,7 +1727,10 @@ load(file = &quot;Outputs/DESeqDataSet.rda&quot;)
 ##Differential Expression Results
 load(file = &quot;Outputs/DE_Prime.RData&quot;)
 load(file = &quot;Outputs/DE_C6.RData&quot;)
-load(file = &quot;Outputs/DE_Chal_Timeseries.RData&quot;)</code></pre>
+load(file = &quot;Outputs/DE_Chal_Timeseries.RData&quot;)
+
+##GO Annotations
+load(file = &quot;Outputs/Acer_GO_annot.rda&quot;)</code></pre>
 </div>
 <div id="tank-level-pseudobulk" class="section level1">
 <h1>Tank-level Pseudobulk</h1>
@@ -1817,6 +1826,83 @@ PB_Table</code></pre>
 <p>Log2 fold changes of the dream DEGs are tested with the tank as the
 replicate (two to four tanks per treatment), so the direction of change
 and correlation of log2 fold changes are the main comparison.</p>
+</div>
+<div id="go-enrichment-with-tank-level-pseudobulk" class="section level3">
+<h3>GO Enrichment with Tank-level Pseudobulk</h3>
+<p>GO enrichment at PP is repeated with the pseudobulk results.
+Over-representation is tested for genes with a shared response to
+Temperature and Combined priming (significant in both, same direction),
+as in 05_GE_Priming.Rmd. Rank-based enrichment (GSEA) uses the DESeq2
+Wald statistic of all genes for each contrast, with the same gene set
+sizes (10 to 500 genes) and settings as 05_GE_Priming.Rmd.</p>
+<pre class="r"><code>##GO Biological Process annotations
+go.bp&lt;-go.all[go.all$ontology==&quot;BP&quot;, ]
+GO_Names&lt;-go.bp %&gt;% distinct(go_id, term)
+
+##Genes tested with the pseudobulk
+Genes_PB&lt;-rownames(DDS_PB)
+
+##Shared response genes
+PB_wide&lt;-PB_res %&gt;% dplyr::select(gene, Treatment, log2FoldChange, padj) %&gt;%
+  pivot_wider(names_from=Treatment, values_from=c(log2FoldChange, padj))
+PB_Shared&lt;-PB_wide %&gt;% filter(padj_Temperature &lt; 0.05, padj_Combined &lt; 0.05, sign(log2FoldChange_Temperature)==sign(log2FoldChange_Combined))
+Genes_PB_Shared_up&lt;-PB_Shared$gene[PB_Shared$log2FoldChange_Temperature &gt; 0]
+Genes_PB_Shared_down&lt;-PB_Shared$gene[PB_Shared$log2FoldChange_Temperature &lt; 0]
+c(Up=length(Genes_PB_Shared_up), Down=length(Genes_PB_Shared_down))</code></pre>
+<pre><code>##   Up Down 
+##   56   64</code></pre>
+<pre class="r"><code>##Over-representation test
+GO_PB_ORA&lt;-bind_rows(lapply(list(&quot;Shared Upregulated&quot;=Genes_PB_Shared_up, &quot;Shared Downregulated&quot;=Genes_PB_Shared_down), function(g){
+  res&lt;-enricher(gene=g, universe=Genes_PB, pAdjustMethod = &quot;BH&quot;, qvalueCutoff = 0.05,
+                TERM2GENE = go.bp[, c(&quot;go_id&quot;,&quot;gene&quot;)], TERM2NAME = go.bp[, c(&quot;go_id&quot;,&quot;term&quot;)])
+  if (is.null(res)) data.frame() else data.frame(res)
+}), .id=&quot;Response&quot;)
+GO_PB_ORA %&gt;% dplyr::select(Response, Description, GeneRatio, p.adjust)</code></pre>
+<div data-pagedtable="false">
+<script data-pagedtable-source type="application/json">
+{"columns":[{"label":["Response"],"name":[1],"type":["chr"],"align":["left"]},{"label":["Description"],"name":[2],"type":["chr"],"align":["left"]},{"label":["GeneRatio"],"name":[3],"type":["chr"],"align":["left"]},{"label":["p.adjust"],"name":[4],"type":["dbl"],"align":["right"]}],"data":[],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+<pre class="r"><code>##Gene sets with 10 to 500 tested genes
+GO_Sets_PB&lt;-go.bp %&gt;% filter(gene %in% Genes_PB) %&gt;% distinct(go_id, gene)
+GO_Sets_PB&lt;-split(GO_Sets_PB$gene, GO_Sets_PB$go_id)
+GO_Sets_PB&lt;-GO_Sets_PB[lengths(GO_Sets_PB) &gt;= 10 &amp; lengths(GO_Sets_PB) &lt;= 500]
+
+##GSEA for each contrast
+set.seed(123)
+GSEA_PB&lt;-bind_rows(lapply(c(&quot;Temperature&quot;, &quot;Combined&quot;, &quot;Nutrients&quot;), function(trt){
+  Stat&lt;-PB_res %&gt;% filter(Treatment==trt, !is.na(stat))
+  Res&lt;-fgseaMultilevel(GO_Sets_PB, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Contrast=paste0(&quot;PP: &quot;, trt, &quot; vs Ambient&quot;), ID=Res$pathway, NES_PB=Res$NES, padj_PB=Res$padj)
+}))
+
+##dream GSEA results at PP (Table S6)
+#Note: GSEA of the dream results is run in 05_GE_Priming.Rmd
+GSEA_Dream_PP&lt;-read.csv(&quot;Tables/TableS6_GSEA_Priming.csv&quot;, check.names=FALSE) %&gt;%
+  filter(grepl(&quot;^PP&quot;, Contrast)) %&gt;%
+  dplyr::select(Contrast, ID, Description, NES_dream=NES, padj_dream=`p Adj. (GSEA, BH)`)
+
+##Comparison of enrichment scores
+GSEA_PB_Compare&lt;-GSEA_Dream_PP %&gt;% inner_join(GSEA_PB, by=c(&quot;Contrast&quot;, &quot;ID&quot;))
+GSEA_PB_Compare %&gt;% group_by(Contrast) %&gt;%
+  summarise(Enriched_dream=sum(padj_dream &lt; 0.05),
+            Enriched_Pseudobulk=sum(padj_PB &lt; 0.05),
+            Enriched_Both=sum(padj_dream &lt; 0.05 &amp; padj_PB &lt; 0.05),
+            Same_Direction=sum(padj_dream &lt; 0.05 &amp; sign(NES_dream)==sign(NES_PB)),
+            NES_Correlation=round(cor(NES_dream, NES_PB), 2))</code></pre>
+<div data-pagedtable="false">
+<script data-pagedtable-source type="application/json">
+{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["Enriched_dream"],"name":[2],"type":["int"],"align":["right"]},{"label":["Enriched_Pseudobulk"],"name":[3],"type":["int"],"align":["right"]},{"label":["Enriched_Both"],"name":[4],"type":["int"],"align":["right"]},{"label":["Same_Direction"],"name":[5],"type":["int"],"align":["right"]},{"label":["NES_Correlation"],"name":[6],"type":["dbl"],"align":["right"]}],"data":[{"1":"PP: Combined vs Ambient","2":"3","3":"4","4":"1","5":"3","6":"0.75"},{"1":"PP: Nutrients vs Ambient","2":"1","3":"0","4":"0","5":"1","6":"0.77"},{"1":"PP: Temperature vs Ambient","2":"12","3":"21","4":"12","5":"12","6":"0.83"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+<pre class="r"><code>##Terms enriched with dream
+GSEA_PB_Compare %&gt;% filter(padj_dream &lt; 0.05) %&gt;% arrange(Contrast, padj_dream) %&gt;%
+  mutate(across(c(NES_dream, NES_PB, padj_dream, padj_PB), ~signif(.x, 2)))</code></pre>
+<div data-pagedtable="false">
+<script data-pagedtable-source type="application/json">
+{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["ID"],"name":[2],"type":["chr"],"align":["left"]},{"label":["Description"],"name":[3],"type":["chr"],"align":["left"]},{"label":["NES_dream"],"name":[4],"type":["dbl"],"align":["right"]},{"label":["padj_dream"],"name":[5],"type":["dbl"],"align":["right"]},{"label":["NES_PB"],"name":[6],"type":["dbl"],"align":["right"]},{"label":["padj_PB"],"name":[7],"type":["dbl"],"align":["right"]}],"data":[{"1":"PP: Combined vs Ambient","2":"GO:0060271","3":"cilium assembly","4":"2.1","5":"2.4e-03","6":"1.7","7":"0.06800"},{"1":"PP: Combined vs Ambient","2":"GO:0060294","3":"cilium movement involved in cell motility","4":"2.1","5":"3.9e-02","6":"1.9","7":"0.06800"},{"1":"PP: Combined vs Ambient","2":"GO:0051234","3":"establishment of localization","4":"-1.6","5":"4.3e-02","6":"-1.8","7":"0.00610"},{"1":"PP: Nutrients vs Ambient","2":"GO:0016197","3":"endosomal transport","4":"-2.1","5":"5.0e-02","6":"-1.8","7":"0.22000"},{"1":"PP: Temperature vs Ambient","2":"GO:0006260","3":"DNA replication","4":"-2.4","5":"3.5e-05","6":"-2.2","7":"0.00079"},{"1":"PP: Temperature vs Ambient","2":"GO:0007266","3":"Rho protein signal transduction","4":"2.3","5":"2.2e-04","6":"2.2","7":"0.00290"},{"1":"PP: Temperature vs Ambient","2":"GO:0003341","3":"cilium movement","4":"2.2","5":"7.0e-04","6":"2.2","7":"0.00310"},{"1":"PP: Temperature vs Ambient","2":"GO:0060271","3":"cilium assembly","4":"2.1","5":"1.2e-03","6":"2.1","7":"0.00079"},{"1":"PP: Temperature vs Ambient","2":"GO:0060294","3":"cilium movement involved in cell motility","4":"2.1","5":"4.7e-03","6":"2.2","7":"0.00290"},{"1":"PP: Temperature vs Ambient","2":"GO:0032970","3":"regulation of actin filament-based process","4":"-2.1","5":"1.0e-02","6":"-2.2","7":"0.00190"},{"1":"PP: Temperature vs Ambient","2":"GO:1903566","3":"positive regulation of protein localization to cilium","4":"-2.1","5":"1.0e-02","6":"-2.1","7":"0.00470"},{"1":"PP: Temperature vs Ambient","2":"GO:0032956","3":"regulation of actin cytoskeleton organization","4":"-2.0","5":"1.2e-02","6":"-2.0","7":"0.01600"},{"1":"PP: Temperature vs Ambient","2":"GO:0060415","3":"muscle tissue morphogenesis","4":"-2.0","5":"1.2e-02","6":"-2.1","7":"0.00290"},{"1":"PP: Temperature vs Ambient","2":"GO:0031122","3":"cytoplasmic microtubule organization","4":"-2.0","5":"1.4e-02","6":"-1.9","7":"0.04300"},{"1":"PP: Temperature vs Ambient","2":"GO:0035082","3":"axoneme assembly","4":"2.0","5":"1.4e-02","6":"2.1","7":"0.00720"},{"1":"PP: Temperature vs Ambient","2":"GO:0051240","3":"positive regulation of multicellular organismal process","4":"-1.9","5":"2.3e-02","6":"-1.9","7":"0.03300"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
 </div>
 </div>
 <div id="variance-partitioning" class="section level1">
@@ -2054,7 +2140,15 @@ PB_Table_S13&lt;-PB_Table %&gt;% mutate(Percent_Same_Direction=round(Percent_Sam
                                   L2FC_Correlation=round(L2FC_Correlation, 3))
 
 ##Save
-write.csv(PB_Table_S13, &quot;Tables/TableS13_Pseudobulk_Priming.csv&quot;, row.names=FALSE)</code></pre>
+write.csv(PB_Table_S13, &quot;Tables/TableS13_Pseudobulk_Priming.csv&quot;, row.names=FALSE)
+
+##GO enrichment with the pseudobulk
+GSEA_PB_Table&lt;-GSEA_PB_Compare %&gt;%
+  transmute(Contrast, ID, Description, &quot;NES (dream)&quot;=round(NES_dream, 2), &quot;p Adj. (dream, BH)&quot;=signif(padj_dream, 3),
+            &quot;NES (Pseudobulk)&quot;=round(NES_PB, 2), &quot;p Adj. (Pseudobulk, BH)&quot;=signif(padj_PB, 3)) %&gt;%
+  filter(`p Adj. (dream, BH)` &lt; 0.05 | `p Adj. (Pseudobulk, BH)` &lt; 0.05) %&gt;%
+  arrange(Contrast, `p Adj. (dream, BH)`)
+write.csv(GSEA_PB_Table, &quot;Tables/TableS13_Pseudobulk_GSEA_Priming.csv&quot;, row.names=FALSE)</code></pre>
 </div>
 <div id="table-s14-variance-partitioning" class="section level3">
 <h3>Table S14 Variance Partitioning</h3>

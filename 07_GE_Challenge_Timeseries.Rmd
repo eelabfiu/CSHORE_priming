@@ -521,7 +521,7 @@ DES_Chal_wide %>%
 ##Colors by Comparison Case
 Cross_Chal_Compare.cols<-c( "NotDE"= "grey50", "Common DEG"  = "grey20", "Temperature-Primed"   = "#BA1E02FF", "Naive" = "#28BBECFF")
 
-DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = L2FC_Naive, y = L2FC_Temperature, color = SumCases))+
+DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = L2FC_Temperature, y = L2FC_Naive, color = SumCases))+
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
   geom_hline(yintercept = 0, linetype="dashed", color="grey50") +
   geom_vline(xintercept = 0, linetype="dashed", color="grey50") +
@@ -541,9 +541,9 @@ DEG_Cross_Chal.plot<-ggplot(DES_Chal_wide, aes(x = L2FC_Naive, y = L2FC_Temperat
         strip.background = element_rect(fill="white"))+
   ylim(-25, 25)+
   xlim(-25, 25)+
-  scale_color_manual(values = Cross_Chal_Compare.cols) +
-  labs(x = expression(paste('log'[2]*'FC (Naive)')),
-       y = expression(paste('log'[2]*'FC (Temperature-Primed)')), 
+  scale_color_manual(values = Cross_Chal_Compare.cols, breaks = c("NotDE", "Common DEG", "Temperature-Primed", "Naive")) +
+  labs(x = expression(paste('log'[2]*'FC (Temperature-Primed)')),
+       y = expression(paste('log'[2]*'FC (Naive)')), 
        color = NULL)+
   guides(color=guide_legend(nrow=2, override.aes = list(size = 2)))+
   facet_wrap(~Timepoint, nrow=2); DEG_Cross_Chal.plot

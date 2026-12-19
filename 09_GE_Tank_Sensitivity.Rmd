@@ -29,6 +29,8 @@ if (!require("DESeq2")) BiocManager::install("DESeq2")
 if (!require("edgeR")) BiocManager::install("edgeR")
 if (!require("variancePartition")) BiocManager::install("variancePartition")
 if (!require("BiocParallel")) BiocManager::install("BiocParallel")
+if (!require("clusterProfiler")) BiocManager::install("clusterProfiler")
+if (!require("fgsea")) BiocManager::install("fgsea")
 
 
 ##Load Packages
@@ -38,6 +40,8 @@ library(variancePartition) #Required for precision weights and canonical correla
 library(BiocParallel) #Required for parallel model fitting
 library(tidyverse) #Required for data organization
 library(cowplot) #Required for plotting panel figures
+library(clusterProfiler) #Required for GO term enrichment of pseudobulk DEGs
+library(fgsea) #Required for rank-based enrichment of pseudobulk results
 
 
 ##Parallel processing for model fitting
@@ -67,6 +71,9 @@ load(file = "Outputs/DESeqDataSet.rda")
 load(file = "Outputs/DE_Prime.RData")
 load(file = "Outputs/DE_C6.RData")
 load(file = "Outputs/DE_Chal_Timeseries.RData")
+
+##GO Annotations
+load(file = "Outputs/Acer_GO_annot.rda")
 ```
 
 
@@ -147,6 +154,67 @@ PB_Table
 ```
 
 Log2 fold changes of the dream DEGs are tested with the tank as the replicate (two to four tanks per treatment), so the direction of change and correlation of log2 fold changes are the main comparison.
+
+
+### GO Enrichment with Tank-level Pseudobulk
+GO enrichment at PP is repeated with the pseudobulk results. Over-representation is tested for genes with a shared response to Temperature and Combined priming (significant in both, same direction), as in 05_GE_Priming.Rmd. Rank-based enrichment (GSEA) uses the DESeq2 Wald statistic of all genes for each contrast, with the same gene set sizes (10 to 500 genes) and settings as 05_GE_Priming.Rmd.
+
+```{r}
+##GO Biological Process annotations
+go.bp<-go.all[go.all$ontology=="BP", ]
+GO_Names<-go.bp %>% distinct(go_id, term)
+
+##Genes tested with the pseudobulk
+Genes_PB<-rownames(DDS_PB)
+
+##Shared response genes
+PB_wide<-PB_res %>% dplyr::select(gene, Treatment, log2FoldChange, padj) %>%
+  pivot_wider(names_from=Treatment, values_from=c(log2FoldChange, padj))
+PB_Shared<-PB_wide %>% filter(padj_Temperature < 0.05, padj_Combined < 0.05, sign(log2FoldChange_Temperature)==sign(log2FoldChange_Combined))
+Genes_PB_Shared_up<-PB_Shared$gene[PB_Shared$log2FoldChange_Temperature > 0]
+Genes_PB_Shared_down<-PB_Shared$gene[PB_Shared$log2FoldChange_Temperature < 0]
+c(Up=length(Genes_PB_Shared_up), Down=length(Genes_PB_Shared_down))
+
+##Over-representation test
+GO_PB_ORA<-bind_rows(lapply(list("Shared Upregulated"=Genes_PB_Shared_up, "Shared Downregulated"=Genes_PB_Shared_down), function(g){
+  res<-enricher(gene=g, universe=Genes_PB, pAdjustMethod = "BH", qvalueCutoff = 0.05,
+                TERM2GENE = go.bp[, c("go_id","gene")], TERM2NAME = go.bp[, c("go_id","term")])
+  if (is.null(res)) data.frame() else data.frame(res)
+}), .id="Response")
+GO_PB_ORA %>% dplyr::select(Response, Description, GeneRatio, p.adjust)
+
+##Gene sets with 10 to 500 tested genes
+GO_Sets_PB<-go.bp %>% filter(gene %in% Genes_PB) %>% distinct(go_id, gene)
+GO_Sets_PB<-split(GO_Sets_PB$gene, GO_Sets_PB$go_id)
+GO_Sets_PB<-GO_Sets_PB[lengths(GO_Sets_PB) >= 10 & lengths(GO_Sets_PB) <= 500]
+
+##GSEA for each contrast
+set.seed(123)
+GSEA_PB<-bind_rows(lapply(c("Temperature", "Combined", "Nutrients"), function(trt){
+  Stat<-PB_res %>% filter(Treatment==trt, !is.na(stat))
+  Res<-fgseaMultilevel(GO_Sets_PB, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Contrast=paste0("PP: ", trt, " vs Ambient"), ID=Res$pathway, NES_PB=Res$NES, padj_PB=Res$padj)
+}))
+
+##dream GSEA results at PP (Table S6)
+#Note: GSEA of the dream results is run in 05_GE_Priming.Rmd
+GSEA_Dream_PP<-read.csv("Tables/TableS6_GSEA_Priming.csv", check.names=FALSE) %>%
+  filter(grepl("^PP", Contrast)) %>%
+  dplyr::select(Contrast, ID, Description, NES_dream=NES, padj_dream=`p Adj. (GSEA, BH)`)
+
+##Comparison of enrichment scores
+GSEA_PB_Compare<-GSEA_Dream_PP %>% inner_join(GSEA_PB, by=c("Contrast", "ID"))
+GSEA_PB_Compare %>% group_by(Contrast) %>%
+  summarise(Enriched_dream=sum(padj_dream < 0.05),
+            Enriched_Pseudobulk=sum(padj_PB < 0.05),
+            Enriched_Both=sum(padj_dream < 0.05 & padj_PB < 0.05),
+            Same_Direction=sum(padj_dream < 0.05 & sign(NES_dream)==sign(NES_PB)),
+            NES_Correlation=round(cor(NES_dream, NES_PB), 2))
+
+##Terms enriched with dream
+GSEA_PB_Compare %>% filter(padj_dream < 0.05) %>% arrange(Contrast, padj_dream) %>%
+  mutate(across(c(NES_dream, NES_PB, padj_dream, padj_PB), ~signif(.x, 2)))
+```
 
 
 # Variance Partitioning
@@ -374,6 +442,14 @@ PB_Table_S13<-PB_Table %>% mutate(Percent_Same_Direction=round(Percent_Same_Dire
 
 ##Save
 write.csv(PB_Table_S13, "Tables/TableS13_Pseudobulk_Priming.csv", row.names=FALSE)
+
+##GO enrichment with the pseudobulk
+GSEA_PB_Table<-GSEA_PB_Compare %>%
+  transmute(Contrast, ID, Description, "NES (dream)"=round(NES_dream, 2), "p Adj. (dream, BH)"=signif(padj_dream, 3),
+            "NES (Pseudobulk)"=round(NES_PB, 2), "p Adj. (Pseudobulk, BH)"=signif(padj_PB, 3)) %>%
+  filter(`p Adj. (dream, BH)` < 0.05 | `p Adj. (Pseudobulk, BH)` < 0.05) %>%
+  arrange(Contrast, `p Adj. (dream, BH)`)
+write.csv(GSEA_PB_Table, "Tables/TableS13_Pseudobulk_GSEA_Priming.csv", row.names=FALSE)
 ```
 
 

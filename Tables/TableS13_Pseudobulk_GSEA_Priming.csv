@@ -1,0 +1,29 @@
+"Contrast","ID","Description","NES (dream)","p Adj. (dream, BH)","NES (Pseudobulk)","p Adj. (Pseudobulk, BH)"
+"PP: Combined vs Ambient","GO:0060271","cilium assembly",2.07,0.0024,1.7,0.0677
+"PP: Combined vs Ambient","GO:0060294","cilium movement involved in cell motility",2.14,0.0389,1.92,0.0677
+"PP: Combined vs Ambient","GO:0051234","establishment of localization",-1.64,0.043,-1.76,0.00615
+"PP: Combined vs Ambient","GO:0003341","cilium movement",2.01,0.0601,2.04,0.0374
+"PP: Combined vs Ambient","GO:0051179","localization",-1.51,0.062,-1.58,0.0293
+"PP: Combined vs Ambient","GO:0060341","regulation of cellular localization",-1.78,0.0803,-2.03,0.0232
+"PP: Nutrients vs Ambient","GO:0016197","endosomal transport",-2.14,0.0496,-1.78,0.217
+"PP: Temperature vs Ambient","GO:0006260","DNA replication",-2.41,3.54e-05,-2.16,0.000791
+"PP: Temperature vs Ambient","GO:0007266","Rho protein signal transduction",2.29,0.000218,2.17,0.00293
+"PP: Temperature vs Ambient","GO:0003341","cilium movement",2.22,0.000702,2.16,0.00312
+"PP: Temperature vs Ambient","GO:0060271","cilium assembly",2.06,0.00115,2.08,0.000791
+"PP: Temperature vs Ambient","GO:0060294","cilium movement involved in cell motility",2.08,0.0047,2.15,0.00293
+"PP: Temperature vs Ambient","GO:0032970","regulation of actin filament-based process",-2.11,0.0102,-2.21,0.00188
+"PP: Temperature vs Ambient","GO:1903566","positive regulation of protein localization to cilium",-2.07,0.0104,-2.08,0.00474
+"PP: Temperature vs Ambient","GO:0032956","regulation of actin cytoskeleton organization",-2.05,0.0124,-2.01,0.0164
+"PP: Temperature vs Ambient","GO:0060415","muscle tissue morphogenesis",-2.05,0.0124,-2.11,0.00293
+"PP: Temperature vs Ambient","GO:0031122","cytoplasmic microtubule organization",-2.01,0.0145,-1.85,0.043
+"PP: Temperature vs Ambient","GO:0035082","axoneme assembly",1.99,0.0145,2.08,0.00723
+"PP: Temperature vs Ambient","GO:0051240","positive regulation of multicellular organismal process",-1.91,0.023,-1.86,0.0334
+"PP: Temperature vs Ambient","GO:0010638","positive regulation of organelle organization",-1.93,0.0678,-2.08,0.00609
+"PP: Temperature vs Ambient","GO:0051493","regulation of cytoskeleton organization",-1.94,0.0678,-1.95,0.0319
+"PP: Temperature vs Ambient","GO:0051239","regulation of multicellular organismal process",-1.6,0.0814,-1.75,0.00614
+"PP: Temperature vs Ambient","GO:0032879","regulation of localization",-1.61,0.082,-1.69,0.0321
+"PP: Temperature vs Ambient","GO:0002224","toll-like receptor signaling pathway",1.8,0.0986,2.07,0.00614
+"PP: Temperature vs Ambient","GO:0060341","regulation of cellular localization",-1.76,0.101,-1.96,0.0164
+"PP: Temperature vs Ambient","GO:0042742","defense response to bacterium",-1.61,0.333,-1.93,0.0244
+"PP: Temperature vs Ambient","GO:0032501","multicellular organismal process",-1.26,0.367,-1.51,0.0244
+"PP: Temperature vs Ambient","GO:0050896","response to stimulus",-1.22,0.399,-1.44,0.0321
