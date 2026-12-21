@@ -50,7 +50,7 @@ dir.create("Figures/04_final_figures", showWarnings=FALSE)
 
 # Load Panels
 ```{r}
-Fig2ABC_Panels<-readRDS("Outputs/Figure_Panels/Fig2ABC_Metabolism_Priming.rds")
+Fig2ABC_Panels<-readRDS("Outputs/Figure_Panels/Fig2ABC_Symbiosis_Priming.rds")
 Fig2_Panels<-readRDS("Outputs/Figure_Panels/Fig2DE_GSEA_Priming.rds")
 Fig3_Panels<-readRDS("Outputs/Figure_Panels/Fig3_Bleaching_Challenge.rds")
 Fig4_Panels<-readRDS("Outputs/Figure_Panels/Fig4_Challenge_C6.rds")
@@ -68,10 +68,10 @@ FigS9_fig<-readRDS("Outputs/Figure_Panels/FigS9_VariancePartition.rds")
 # Figures
 
 ### Figure 2
-Metabolism (A-C) and rank-based GO enrichment (D-E) after stress priming.
+Symbiosis (A-C) and rank-based GO enrichment (D-E) after stress priming.
 
 ```{r}
-##Panels A-C: metabolism after priming
+##Panels A-C: symbiosis after priming
 Fig2ABC<-plot_grid(Fig2ABC_Panels$A, Fig2ABC_Panels$B, Fig2ABC_Panels$C, ncol=3, align="h",
                    labels=c("A", "B", "C"), label_size=panel.lab.sz)
 
@@ -83,7 +83,7 @@ Fig2<-plot_grid(Fig2ABC, Fig2DE, ncol=1, rel_heights=c(5, 10))
 Fig2
 
 ##Save File
-ggsave(filename="Figures/04_final_figures/Fig2_Metabolism_GE_Priming.png", plot=Fig2, dpi=300, width=16, height=15, units="in", bg="white")
+ggsave(filename="Figures/04_final_figures/Fig2_Symbiosis_GE_Priming.png", plot=Fig2, dpi=300, width=16, height=15, units="in", bg="white")
 ```
 
 
@@ -228,12 +228,3 @@ dev.off()
 ```
 
 
-### Figure S9
-Variance partitioning of gene expression.
-
-```{r}
-FigS9_fig
-
-##Save File
-ggsave(filename="Figures/04_final_figures/FigS9_VariancePartition.png", plot=FigS9_fig, dpi=300, width=14, height=12, units="in", bg="white")
-```

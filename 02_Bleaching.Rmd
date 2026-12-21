@@ -608,7 +608,7 @@ C7_Sym_res.trt$Response<-"Symbionts"
 C7_Sym_res.trt$Timepoint<-"C7"
 ```
 
-At the end of the thermal challenge (C7), Priming treatment had a significant effect on symbiont density (ANOVA p=0.004, partial Eta sq=0.21). The temperature-primed treatment was not signficiantly different from the ambient control.
+At the end of the thermal challenge (C7), Priming treatment had a significant effect on symbiont density (ANOVA p=0.004, partial Eta sq=0.21). The temperature-primed treatment was not significantly different from the ambient control.
 
 
 ```{r Plot Symbionts TC}
@@ -1375,6 +1375,10 @@ Bleaching_PP_RE_fig<-plot_grid(PP_Chl_Treat.plot, RE_Chl_Treat.plot, PP_Sym_Trea
 ##Save Figure
 ggsave(filename="Figures/02_Symbiosis/Fig2AB_Bleaching_Priming.png", plot=Bleaching_PP_RE_fig, dpi=300, width=15, height=5, units="in")
 
+##Save Panels
+#Note: Figure 2 is assembled in 10_Final_Figures.Rmd
+dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
+saveRDS(list(A=PP_Chl_Treat.plot, B=RE_Chl_Treat.plot, C=PP_Sym_Treat.plot), "Outputs/Figure_Panels/Fig2ABC_Symbiosis_Priming.rds")
 ```
 
 
@@ -1422,6 +1426,9 @@ Survival_TC_fig<-plot_grid(Onset_cox.plot, Onset.H_cox.plot, Onset.H.20_cox.plot
 
 ##Save Figure
 ggsave(filename="Figures/02_Symbiosis/FigS5_SurvivalCurves_Challenge.png", plot=Survival_TC_fig, dpi=300, width=8, height=14, units="in")
+
+##Save File
+ggsave(filename="Figures/04_final_figures/FigS5_SurvivalCurves_Challenge.png", plot=Survival_TC_fig, dpi=300, width=8, height=14, units="in")
 ```
 
 
