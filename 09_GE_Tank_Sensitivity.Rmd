@@ -196,9 +196,9 @@ GSEA_PB<-bind_rows(lapply(c("Temperature", "Combined", "Nutrients"), function(tr
   data.frame(Contrast=paste0("PP: ", trt, " vs Ambient"), ID=Res$pathway, NES_PB=Res$NES, padj_PB=Res$padj)
 }))
 
-##dream GSEA results at PP (Table S6)
+##dream GSEA results at PP (all terms)
 #Note: GSEA of the dream results is run in 05_GE_Priming.Rmd
-GSEA_Dream_PP<-read.csv("Tables/TableS6_GSEA_Priming.csv", check.names=FALSE) %>%
+GSEA_Dream_PP<-read.csv("Outputs/GSEA_Priming_All_Terms.csv", check.names=FALSE) %>%
   filter(grepl("^PP", Contrast)) %>%
   dplyr::select(Contrast, ID, Description, NES_dream=NES, padj_dream=`p Adj. (GSEA, BH)`)
 

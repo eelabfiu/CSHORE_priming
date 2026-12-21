@@ -781,6 +781,34 @@ round(GSEA_Prime_Cor, 2)
 Rank-based enrichment identifies GO terms for Combined-primed corals, which had no enriched terms among DEGs, and adds cilium and microtubule terms to the Temperature-primed response. Enrichment scores of Temperature and Combined are correlated at PP, and enrichment scores at RE are not related to those at PP.
 
 
+### GSEA Between Priming Treatments
+All genes are ranked by the moderated t statistic of the direct contrast between two priming treatments at PP and RE. Positive enrichment scores indicate higher expression in the first treatment. p values are corrected within each contrast (BH).
+
+```{r}
+##Direct contrasts between priming treatments
+Prime_Direct<-paste0(rep(c("PP", "RE"), each=3), ": ", rep(c("Temperature - Nutrients", "Temperature - Combined", "Nutrients - Combined"), 2))
+
+set.seed(123)
+GSEA_Prime_Direct<-bind_rows(lapply(Prime_Direct, function(cmp){
+  Stat<-all_res %>% filter(comparison==cmp, !is.na(stat))
+  Res<-fgseaMultilevel(GO_Sets_Prime, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Contrast=cmp, ID=Res$pathway, Genes=Res$size, NES=Res$NES, p_GSEA=Res$pval, padj_GSEA=Res$padj,
+             DEG=sum(Stat$padj < 0.05, na.rm=TRUE))
+})) %>% left_join(GO_Names, by=c("ID"="go_id"))
+
+##Number of DEGs and enriched terms
+GSEA_Prime_Direct %>% group_by(Contrast) %>%
+  summarise(DEG=dplyr::first(DEG),
+            Enriched=sum(padj_GSEA < 0.05, na.rm=TRUE),
+            Higher_First=sum(padj_GSEA < 0.05 & NES > 0, na.rm=TRUE),
+            Higher_Second=sum(padj_GSEA < 0.05 & NES < 0, na.rm=TRUE))
+
+##Terms enriched in a direct contrast
+GSEA_Prime_Direct %>% filter(padj_GSEA < 0.05) %>% arrange(Contrast, padj_GSEA) %>%
+  dplyr::select(Contrast, term, Genes, NES, padj_GSEA)
+```
+
+
 # Figures
 
 ### Figure 2DE
@@ -875,7 +903,13 @@ write.csv(Nutr_DEG_PP_GO, "Tables/TableS6_Nutrient_GO_Terms_Priming.csv", row.na
 ### Table S6 GSEA Post-Priming
 ```{r}
 ##Organize
-GSEA_Prime_Table<-GSEA_Prime %>%
+##All terms, used for the pseudobulk comparison in 09_GE_Tank_Sensitivity.Rmd
+write.csv(GSEA_Prime %>% transmute(Contrast, ID, Description=term, Genes, NES, "p (GSEA)"=p_GSEA, "p Adj. (GSEA, BH)"=padj_GSEA),
+          "Outputs/GSEA_Priming_All_Terms.csv", row.names=FALSE)
+
+##Terms enriched at FDR < 0.05
+GSEA_Prime_Table<-bind_rows(GSEA_Prime, GSEA_Prime_Direct) %>%
+  filter(padj_GSEA < 0.05) %>%
   transmute(Contrast, ID, Description=term, Genes, NES=round(NES, 2),
             "p (GSEA)"=signif(p_GSEA, 3), "p Adj. (GSEA, BH)"=signif(padj_GSEA, 3)) %>%
   arrange(Contrast, `p Adj. (GSEA, BH)`)

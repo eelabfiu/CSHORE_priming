@@ -104,22 +104,14 @@ ggsave(filename="Figures/04_final_figures/Fig3_Bleaching_Challenge.png", plot=Fi
 
 
 ### Figure 4
-Responses of each Primed treatment compared with Naive (A-C) and rank-based GO enrichment of Primed vs Naive (D-E) at the end of the Challenge (C6).
+Enrichment scores of GO terms that differ between each Primed treatment and Naive at the end of the Challenge (C6; GSEA on Primed - Naive, * FDR < 0.05, ** FDR < 0.01, *** FDR < 0.001), grouped by broad function. The heat response of Naive corals (Naive vs Ambient) is shown as reference.
 
 ```{r}
-##Panels A-C: Primed vs Naive responses
-Fig4ABC<-plot_grid(Fig4_Panels$A, Fig4_Panels$B, Fig4_Panels$C, ncol=3, align="h",
-                   labels=c("A", "B", "C"), label_size=panel.lab.sz)
-
-##Panels D-E: rank-based enrichment of Primed vs Naive
-Fig4DE<-plot_grid(Fig4_Panels$D, Fig4_Panels$E, nrow=1, rel_widths=c(0.7, 1),
-                  labels=c("D", "E"), label_size=panel.lab.sz)
-
-Fig4<-plot_grid(Fig4ABC, Fig4DE, ncol=1, rel_heights=c(7, 15))
+Fig4<-plot_grid(Fig4_Panels$A+theme(legend.position="none"), Fig4_Panels$B, nrow=1, rel_widths=c(1, 1.15), align="h", axis="tb")
 Fig4
 
 ##Save File
-ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, dpi=300, width=22, height=22, units="in", bg="white")
+ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, dpi=300, width=22, height=13, units="in", bg="white")
 ```
 
 

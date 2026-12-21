@@ -1825,14 +1825,15 @@ Chal_Resp_n<-DES_Chal_wide %>%
   mutate(Naive_lab=paste0("Naive\nv. Temperature-\nPrimed Response:\n", Naive, ifelse(Naive==1, " DEG", " DEGs")),
          Primed_lab=paste0("Temperature-Primed\nv. Naive Response:\n", Primed, ifelse(Primed==1, " DEG", " DEGs")))
 
-##Add text boxes and temperature labels to panels in one row
+##Temperature labels and panels in one row
+#Note: numbers of DEGs and treatment-specific responses are reported in Table 2
+#Note: axes are zoomed to -15 to 15 so that points are visible
 DEG_Cross_Chal_fig<-DEG_Cross_Chal.plot+
-  geom_label(data=Chal_Resp_n, aes(x=-25, y=25, label=Naive_lab), inherit.aes=FALSE, hjust=0, vjust=1,
-             size=sig.sz-1.5, label.r=unit(0, "lines"), label.padding=unit(0.5, "lines"), lineheight=1)+
-  geom_label(data=Chal_Resp_n, aes(x=25, y=-25, label=Primed_lab), inherit.aes=FALSE, hjust=1, vjust=0,
-             size=sig.sz-1.5, label.r=unit(0, "lines"), label.padding=unit(0.5, "lines"), lineheight=1)+
   facet_wrap(~Timepoint, nrow=1, labeller=labeller(Timepoint=Chal_Temp_labs))+
-  coord_equal()
+  coord_equal(xlim=c(-15, 15), ylim=c(-15, 15))
+
+##Number of genes outside the axis limits
+sum(abs(DES_Chal_wide$L2FC_Temperature) > 15 | abs(DES_Chal_wide$L2FC_Naive) > 15, na.rm=TRUE)
 DEG_Cross_Chal_fig
 ```
 
@@ -1930,6 +1931,25 @@ saveRDS(list(Plot=GO_Chal_Test.plot, Height=FigS7_height), "Outputs/Figure_Panel
 
 # Tables
 
+### Table 2 DEG Throughout Challenge
+```{r}
+##Number of DEGs [up, down] for each contrast and Timepoint
+DE_Chal_Table2<-DE_Chal_tab %>% dplyr::rename(Contrast=contrast_label) %>% mutate(Contrast=as.character(Contrast))
+
+##Number of genes with a unique or stronger response in each heated treatment (Figure 5A)
+Resp_Table2<-Chal_Resp_n %>%
+  dplyr::select(Timepoint, "Temperature-Primed Specific Response"=Primed, "Naive Specific Response"=Naive) %>%
+  pivot_longer(-Timepoint, names_to="Contrast", values_to="n") %>%
+  mutate(n=as.character(n)) %>%
+  pivot_wider(names_from=Timepoint, values_from=n)
+DE_Chal_Table2<-bind_rows(DE_Chal_Table2, Resp_Table2)
+DE_Chal_Table2
+
+##Save
+write.csv(DE_Chal_Table2, "Tables/Table2_DEG_Challenge_Timeseries.csv", row.names=FALSE)
+```
+
+
 ### Table S9 GO Terms Throughout Challenge
 ```{r}
 ##Merge results
@@ -1959,6 +1979,8 @@ write.csv(GO_Enrich_Chal, "Tables/TableS9_GO_Enrichment_Challenge_Timeseries.csv
 GSEA_Chal_Table<-GSEA_Chal %>%
   left_join(GO_Div_Rank, by=c("Timepoint", "ID")) %>%
   left_join(GO_Names, by=c("ID"="go_id")) %>%
+  ##Terms enriched at FDR < 0.05 vs Ambient or in Temperature - Naive
+  filter(padj_GSEA < 0.05 | padj_TvsN < 0.05) %>%
   transmute(Timepoint, Treatment, ID, Description=term, Genes, NES=round(NES, 2),
             "p (GSEA)"=signif(p_GSEA, 3), "p Adj. (GSEA, BH)"=signif(padj_GSEA, 3),
             "Temperature - Naive NES"=round(NES_TvsN, 2), "Temperature - Naive p (GSEA)"=signif(p_TvsN, 3),

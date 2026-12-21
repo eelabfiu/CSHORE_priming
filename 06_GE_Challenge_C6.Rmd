@@ -1516,7 +1516,8 @@ S6_Diff %>% filter(p_TvsN < 0.05) %>% arrange(Treatment, p_TvsN) %>%
 ### Figure 4
 Note: Figure 4 is assembled in 10_Final_Figures.Rmd
 
-#### Figure 4A-C
+#### Primed vs Naive Responses
+#Note: not shown in Figure 4
 ```{r}
 ##Number of DEGs [up, down] relative to Ambient
 DEG_n<-function(cmp){
@@ -1555,8 +1556,8 @@ plot_grid(DEG_Cross_C6_T.plot, DEG_Cross_C6_N.plot, DEG_Cross_C6_C.plot, ncol=3,
 ```
 
 
-#### Figure 4DE
-Panel D shows the correlation of Primed - Naive enrichment scores between Primed treatments. Panel E shows terms enriched in at least one Primed - Naive contrast (GSEA FDR < 0.05), with the heat response of Naive corals (Naive vs Ambient) as reference. * GSEA FDR < 0.05; ** FDR < 0.01; *** FDR < 0.001.
+#### Figure 4
+Terms enriched in at least one Primed - Naive contrast (GSEA FDR < 0.05), grouped by broad function, with the heat response of Naive corals (Naive vs Ambient) as reference. The correlation of Primed - Naive enrichment scores between Primed treatments is not shown in Figure 4. * GSEA FDR < 0.05; ** FDR < 0.01; *** FDR < 0.001.
 
 ```{r}
 ##Contrast labels
@@ -1591,28 +1592,68 @@ GSEA_C6_Terms<-bind_rows(GSEA_C6 %>% filter(Contrast=="Naive vs Ambient", ID %in
          Order=ave(ifelse(Contrast=="Naive vs Ambient", NES, NA), ID, FUN=function(x) max(x, na.rm=TRUE)),
          term=reorder(term, Order))
 
-GSEA_C6_Terms.plot<-ggplot(GSEA_C6_Terms, aes(x=Contrast, y=term, fill=NES))+
-  geom_tile(color="white")+
-  geom_text(aes(label=Mark), size=sig.sz+2, vjust=0.75)+
-  geom_vline(xintercept=1.5, linewidth=0.8)+
-  scale_fill_gradient2(low=Chal.colors.o[1], mid="white", high=Chal.colors.o[2], midpoint=0, limits=c(-3, 3), oob=scales::squish)+
-  scale_x_discrete(labels=c("Naive vs Ambient"="Naive\nvs Ambient", "Temperature - Naive"="Temperature-Primed\nvs Naive",
-                            "Nutrients - Naive"="Nutrient-Primed\nvs Naive", "Combined - Naive"="Combined-Primed\nvs Naive"))+
-  theme_bw()+
-  theme(panel.grid=element_blank(),
-        axis.title=element_blank(),
-        axis.text.x=element_text(size=axis.txt.sz, colour="black", angle=45, hjust=1),
-        axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
-        legend.text=element_text(size=leg.txt.sz),
-        legend.title=element_text(size=leg.title.sz))+
-  labs(fill="Enrichment\nScore")
+##Group terms by broad function
+E_Groups<-list(
+  "Movement"=c("cilium movement", "cilium movement involved in cell motility", "microtubule-based movement", "intraciliary transport",
+               "cell migration"),
+  "Organization"=c("cilium assembly", "axoneme assembly", "cytoplasmic microtubule organization", "positive regulation of protein localization to cilium",
+                   "actin filament organization", "regulation of cytoskeleton organization", "regulation of actin cytoskeleton organization",
+                   "regulation of actin filament-based process", "extracellular matrix organization", "chromatin remodeling",
+                   "RNA-mediated heterochromatin formation", "regulation of cellular localization", "vesicle fusion"),
+  "Cell Cycle &\nDevelopment"=c("regulation of cell cycle process", "developmental process", "multicellular organism development",
+                                "muscle tissue morphogenesis", "positive regulation of developmental process",
+                                "positive regulation of multicellular organismal process", "regulation of developmental process"),
+  "Proteolysis"=c("proteasomal protein catabolic process", "proteasome-mediated ubiquitin-dependent protein catabolic process",
+                  "positive regulation of proteasomal ubiquitin-dependent protein catabolic process",
+                  "proteolysis involved in protein catabolic process", "ubiquitin-dependent protein catabolic process",
+                  "protein ubiquitination", "proteolysis"),
+  "Synthesis"=c("translation", "maturation of LSU-rRNA", "RNA processing", "positive regulation of DNA-templated transcription",
+                "regulation of cellular biosynthetic process"),
+  "Metabolism"=c("mitochondrial electron transport, NADH to ubiquinone", "proton motive force-driven ATP synthesis",
+                 "nitrogen compound metabolic process", "organic cyclic compound metabolic process", "regulation of cellular metabolic process"),
+  "Signaling"=c("intracellular signal transduction", "protein phosphorylation", "cell recognition", "regulation of binding",
+                "positive regulation of biological process", "positive regulation of cellular process"))
+E_Groups_df<-data.frame(term=unlist(E_Groups), Group=rep(names(E_Groups), lengths(E_Groups)))
 
-plot_grid(GSEA_C6_Cor.plot, GSEA_C6_Terms.plot, nrow=1, rel_widths=c(0.8, 1))
+##Terms not assigned to a group
+setdiff(unique(as.character(GSEA_C6_Terms$term)), E_Groups_df$term)
+
+GSEA_C6_Terms<-GSEA_C6_Terms %>%
+  mutate(Group=E_Groups_df$Group[match(as.character(term), E_Groups_df$term)],
+         Group=factor(ifelse(is.na(Group), "Other", Group), levels=c(names(E_Groups), "Other")))
+
+##Heatmap of a set of functional groups
+GSEA_C6_Heat<-function(groups){
+  ggplot(GSEA_C6_Terms %>% filter(Group %in% groups), aes(x=Contrast, y=term, fill=NES))+
+    geom_tile(color="white")+
+    geom_text(aes(label=Mark), size=sig.sz+2, vjust=0.75)+
+    geom_vline(xintercept=1.5, linewidth=0.8)+
+    facet_grid(Group~., scales="free_y", space="free_y")+
+    scale_fill_gradient2(low=Chal.colors.o[1], mid="white", high=Chal.colors.o[2], midpoint=0, limits=c(-3, 3), oob=scales::squish)+
+    scale_x_discrete(labels=c("Naive vs Ambient"="Naive\nvs Ambient", "Temperature - Naive"="Temperature-Primed\nvs Naive",
+                              "Nutrients - Naive"="Nutrient-Primed\nvs Naive", "Combined - Naive"="Combined-Primed\nvs Naive"))+
+    theme_bw()+
+    theme(panel.grid=element_blank(),
+          axis.title=element_blank(),
+          axis.text.x=element_text(size=axis.txt.sz, colour="black", angle=45, hjust=1),
+          axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
+          strip.text.y=element_text(size=axis.txt.sz-2, colour="black", angle=0, hjust=0),
+          strip.background=element_rect(fill="grey90"),
+          panel.spacing.y=unit(0.3, "lines"),
+          legend.text=element_text(size=leg.txt.sz),
+          legend.title=element_text(size=leg.title.sz))+
+    labs(fill="Enrichment\nScore")
+}
+
+##Two columns of functional groups
+GSEA_C6_Terms1.plot<-GSEA_C6_Heat(c("Movement", "Organization", "Cell Cycle &\nDevelopment"))
+GSEA_C6_Terms2.plot<-GSEA_C6_Heat(c("Proteolysis", "Synthesis", "Metabolism", "Signaling", "Other"))
+
+plot_grid(GSEA_C6_Terms1.plot+theme(legend.position="none"), GSEA_C6_Terms2.plot, nrow=1, rel_widths=c(1, 1.15))
 
 ##Save Panels
 dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
-saveRDS(list(A=DEG_Cross_C6_T.plot, B=DEG_Cross_C6_N.plot, C=DEG_Cross_C6_C.plot,
-             D=GSEA_C6_Cor.plot, E=GSEA_C6_Terms.plot), "Outputs/Figure_Panels/Fig4_Challenge_C6.rds")
+saveRDS(list(A=GSEA_C6_Terms1.plot, B=GSEA_C6_Terms2.plot), "Outputs/Figure_Panels/Fig4_Challenge_C6.rds")
 ```
 
 
@@ -1702,7 +1743,9 @@ write.csv(GO_Enrich_C6, "Tables/TableS8_GO_Enrichment_Challenge_C6.csv", row.nam
 ### Table S8 GSEA Challenge C6
 ```{r}
 ##Organize
+##Terms enriched at FDR < 0.05
 GSEA_C6_Table<-bind_rows(GSEA_C6, GSEA_C6_PvN) %>%
+  filter(padj_GSEA < 0.05) %>%
   transmute(Contrast, ID, Description=term, Genes, NES=round(NES, 2),
             "p (GSEA)"=signif(p_GSEA, 3), "p Adj. (GSEA, BH)"=signif(padj_GSEA, 3)) %>%
   arrange(Contrast, `p Adj. (GSEA, BH)`)

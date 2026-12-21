@@ -1688,6 +1688,8 @@ Response</a></li>
 <li><a href="#gene-sets" id="toc-gene-sets">Gene Sets</a></li>
 <li><a href="#gsea-by-treatment" id="toc-gsea-by-treatment">GSEA by
 Treatment</a></li>
+<li><a href="#gsea-between-priming-treatments" id="toc-gsea-between-priming-treatments">GSEA Between Priming
+Treatments</a></li>
 </ul></li>
 <li><a href="#figures" id="toc-figures">Figures</a>
 <ul>
@@ -2518,6 +2520,43 @@ terms to the Temperature-primed response. Enrichment scores of
 Temperature and Combined are correlated at PP, and enrichment scores at
 RE are not related to those at PP.</p>
 </div>
+<div id="gsea-between-priming-treatments" class="section level3">
+<h3>GSEA Between Priming Treatments</h3>
+<p>All genes are ranked by the moderated t statistic of the direct
+contrast between two priming treatments at PP and RE. Positive
+enrichment scores indicate higher expression in the first treatment. p
+values are corrected within each contrast (BH).</p>
+<pre class="r"><code>##Direct contrasts between priming treatments
+Prime_Direct&lt;-paste0(rep(c(&quot;PP&quot;, &quot;RE&quot;), each=3), &quot;: &quot;, rep(c(&quot;Temperature - Nutrients&quot;, &quot;Temperature - Combined&quot;, &quot;Nutrients - Combined&quot;), 2))
+
+set.seed(123)
+GSEA_Prime_Direct&lt;-bind_rows(lapply(Prime_Direct, function(cmp){
+  Stat&lt;-all_res %&gt;% filter(comparison==cmp, !is.na(stat))
+  Res&lt;-fgseaMultilevel(GO_Sets_Prime, setNames(Stat$stat, Stat$gene), minSize=10, maxSize=500, eps=0, nPermSimple=10000)
+  data.frame(Contrast=cmp, ID=Res$pathway, Genes=Res$size, NES=Res$NES, p_GSEA=Res$pval, padj_GSEA=Res$padj,
+             DEG=sum(Stat$padj &lt; 0.05, na.rm=TRUE))
+})) %&gt;% left_join(GO_Names, by=c(&quot;ID&quot;=&quot;go_id&quot;))
+
+##Number of DEGs and enriched terms
+GSEA_Prime_Direct %&gt;% group_by(Contrast) %&gt;%
+  summarise(DEG=dplyr::first(DEG),
+            Enriched=sum(padj_GSEA &lt; 0.05, na.rm=TRUE),
+            Higher_First=sum(padj_GSEA &lt; 0.05 &amp; NES &gt; 0, na.rm=TRUE),
+            Higher_Second=sum(padj_GSEA &lt; 0.05 &amp; NES &lt; 0, na.rm=TRUE))</code></pre>
+<div data-pagedtable="false">
+<script data-pagedtable-source type="application/json">
+{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["DEG"],"name":[2],"type":["int"],"align":["right"]},{"label":["Enriched"],"name":[3],"type":["int"],"align":["right"]},{"label":["Higher_First"],"name":[4],"type":["int"],"align":["right"]},{"label":["Higher_Second"],"name":[5],"type":["int"],"align":["right"]}],"data":[{"1":"PP: Nutrients - Combined","2":"46","3":"4","4":"2","5":"2"},{"1":"PP: Temperature - Combined","2":"0","3":"0","4":"0","5":"0"},{"1":"PP: Temperature - Nutrients","2":"257","3":"13","4":"5","5":"8"},{"1":"RE: Nutrients - Combined","2":"0","3":"0","4":"0","5":"0"},{"1":"RE: Temperature - Combined","2":"0","3":"1","4":"0","5":"1"},{"1":"RE: Temperature - Nutrients","2":"0","3":"0","4":"0","5":"0"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+<pre class="r"><code>##Terms enriched in a direct contrast
+GSEA_Prime_Direct %&gt;% filter(padj_GSEA &lt; 0.05) %&gt;% arrange(Contrast, padj_GSEA) %&gt;%
+  dplyr::select(Contrast, term, Genes, NES, padj_GSEA)</code></pre>
+<div data-pagedtable="false">
+<script data-pagedtable-source type="application/json">
+{"columns":[{"label":["Contrast"],"name":[1],"type":["chr"],"align":["left"]},{"label":["term"],"name":[2],"type":["chr"],"align":["left"]},{"label":["Genes"],"name":[3],"type":["int"],"align":["right"]},{"label":["NES"],"name":[4],"type":["dbl"],"align":["right"]},{"label":["padj_GSEA"],"name":[5],"type":["dbl"],"align":["right"]}],"data":[{"1":"PP: Nutrients - Combined","2":"establishment of mitotic spindle orientation","3":"42","4":"2.039785","5":"1.344569e-02"},{"1":"PP: Nutrients - Combined","2":"cilium assembly","3":"78","4":"-1.926563","5":"1.656319e-02"},{"1":"PP: Nutrients - Combined","2":"cilium movement involved in cell motility","3":"12","4":"-2.159674","5":"2.318157e-02"},{"1":"PP: Nutrients - Combined","2":"establishment of localization","3":"197","4":"1.644960","5":"3.115286e-02"},{"1":"PP: Temperature - Nutrients","2":"cilium assembly","3":"78","4":"2.259829","5":"4.467231e-05"},{"1":"PP: Temperature - Nutrients","2":"positive regulation of organelle organization","3":"14","4":"-2.100162","5":"4.584683e-03"},{"1":"PP: Temperature - Nutrients","2":"regulation of actin filament-based process","3":"20","4":"-2.135442","5":"4.584683e-03"},{"1":"PP: Temperature - Nutrients","2":"cilium movement involved in cell motility","3":"12","4":"2.135602","5":"4.584683e-03"},{"1":"PP: Temperature - Nutrients","2":"cilium movement","3":"23","4":"2.107316","5":"4.922997e-03"},{"1":"PP: Temperature - Nutrients","2":"regulation of actin cytoskeleton organization","3":"12","4":"-2.064204","5":"6.737782e-03"},{"1":"PP: Temperature - Nutrients","2":"response to endoplasmic reticulum stress","3":"11","4":"-2.086456","5":"7.381252e-03"},{"1":"PP: Temperature - Nutrients","2":"microtubule-based movement","3":"92","4":"1.791761","5":"1.666981e-02"},{"1":"PP: Temperature - Nutrients","2":"RNA-mediated heterochromatin formation","3":"13","4":"-2.088077","5":"1.666981e-02"},{"1":"PP: Temperature - Nutrients","2":"DNA replication","3":"45","4":"-1.884814","5":"2.240784e-02"},{"1":"PP: Temperature - Nutrients","2":"tRNA aminoacylation for protein translation","3":"18","4":"-1.940160","5":"2.240784e-02"},{"1":"PP: Temperature - Nutrients","2":"Rho protein signal transduction","3":"27","4":"1.927814","5":"2.240784e-02"},{"1":"PP: Temperature - Nutrients","2":"positive regulation of protein localization to cilium","3":"12","4":"-1.937086","5":"2.942153e-02"},{"1":"RE: Temperature - Combined","2":"G protein-coupled receptor signaling pathway","3":"417","4":"-1.563678","5":"3.354408e-02"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
 </div>
 <div id="figures" class="section level1">
 <h1>Figures</h1>
@@ -2605,7 +2644,13 @@ write.csv(GO_Enrich_PP, &quot;Tables/TableS6_GO_Enrichment_Priming.csv&quot;, ro
 <div id="table-s6-gsea-post-priming" class="section level3">
 <h3>Table S6 GSEA Post-Priming</h3>
 <pre class="r"><code>##Organize
-GSEA_Prime_Table&lt;-GSEA_Prime %&gt;%
+##All terms, used for the pseudobulk comparison in 09_GE_Tank_Sensitivity.Rmd
+write.csv(GSEA_Prime %&gt;% transmute(Contrast, ID, Description=term, Genes, NES, &quot;p (GSEA)&quot;=p_GSEA, &quot;p Adj. (GSEA, BH)&quot;=padj_GSEA),
+          &quot;Outputs/GSEA_Priming_All_Terms.csv&quot;, row.names=FALSE)
+
+##Terms enriched at FDR &lt; 0.05
+GSEA_Prime_Table&lt;-bind_rows(GSEA_Prime, GSEA_Prime_Direct) %&gt;%
+  filter(padj_GSEA &lt; 0.05) %&gt;%
   transmute(Contrast, ID, Description=term, Genes, NES=round(NES, 2),
             &quot;p (GSEA)&quot;=signif(p_GSEA, 3), &quot;p Adj. (GSEA, BH)&quot;=signif(padj_GSEA, 3)) %&gt;%
   arrange(Contrast, `p Adj. (GSEA, BH)`)
