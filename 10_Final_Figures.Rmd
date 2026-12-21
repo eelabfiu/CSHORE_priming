@@ -111,7 +111,7 @@ Fig4<-plot_grid(Fig4_Panels$A+theme(legend.position="none"), Fig4_Panels$B, nrow
 Fig4
 
 ##Save File
-ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, dpi=300, width=22, height=13, units="in", bg="white")
+ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, dpi=300, width=20, height=17, units="in", bg="white")
 ```
 
 
@@ -119,12 +119,12 @@ ggsave(filename="Figures/04_final_figures/Fig4_GE_Challenge_C6.png", plot=Fig4, 
 Temperature-primed and Naive responses throughout the Challenge (A) and enrichment scores of GO terms that differ between Temperature-primed and Naive (B; GSEA on Temperature - Naive, * FDR < 0.05, ** FDR < 0.01, *** FDR < 0.001).
 
 ```{r}
-Fig5<-plot_grid(Fig5_Panels$A, Fig5_Panels$B, ncol=1, rel_heights=c(1, 1.6),
+Fig5<-plot_grid(Fig5_Panels$A, Fig5_Panels$B, ncol=1, rel_heights=c(1, 1.9),
                 labels=c("A", "B"), label_size=panel.lab.sz)
 Fig5
 
 ##Save File
-ggsave(filename="Figures/04_final_figures/Fig5_GE_Challenge_Timeseries.png", plot=Fig5, dpi=300, width=24, height=16, units="in", bg="white")
+ggsave(filename="Figures/04_final_figures/Fig5_GE_Challenge_Timeseries.png", plot=Fig5, dpi=300, width=24, height=19, units="in", bg="white")
 ```
 
 
@@ -169,7 +169,7 @@ ggsave(filename="Figures/04_final_figures/FigS3_Metabolism_Priming_Recovery.png"
 
 
 ### Figure S6
-GO terms enriched among DEGs of each heated treatment at C6, with tests of each Primed treatment vs Naive.
+GO terms enriched among DEGs of each heated treatment at C6, with tests of each Primed treatment vs Naive. Circles in the Primed vs Naive columns show whether each enriched term responds more strongly in the Primed treatment or in Naive corals, tested with a competitive gene set test (camera) on the direct Primed - Naive contrast; colors show the direction and strength of the difference (FDR < 0.05 or nominal p < 0.05).
 
 ```{r}
 FigS6<-plot_grid(FigS6_Panels$A+theme(legend.position="none"), FigS6_Panels$B+labs(y=NULL),
@@ -182,7 +182,7 @@ ggsave(filename="Figures/04_final_figures/FigS6_GO_Enrich_Challenge_C6.png", plo
 
 
 ### Figure S7
-GO terms enriched among DEGs of Temperature-primed and Naive corals throughout the Challenge, with tests of Temperature-primed vs Naive.
+GO terms enriched among DEGs of Temperature-primed and Naive corals throughout the Challenge, with tests of Temperature-primed vs Naive. Circles in the Temperature-primed vs Naive column show whether each enriched term responds more strongly in Temperature-primed or Naive corals at that time point, tested with a competitive gene set test (camera) on the direct Temperature - Naive contrast; colors show the direction and strength of the difference (FDR < 0.05 or nominal p < 0.05).
 
 ```{r}
 FigS7_Panels$Plot

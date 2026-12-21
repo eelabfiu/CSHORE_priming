@@ -1864,8 +1864,9 @@ GSEA_Div.plot<-ggplot(GSEA_Div, aes(x=Treatment, y=term, fill=NES))+
         axis.title.x = element_text(size = axis.title.sz),
         axis.title.y = element_blank(),
         axis.text.x=element_text(size=axis.txt.sz, colour="black"),
-        axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
-        strip.text=element_text(size=axis.txt.sz),
+        axis.text.y=element_text(size=axis.title.sz, colour="black"),
+        strip.text=element_text(size=axis.title.sz),
+        strip.background = element_rect(fill="white"),
         legend.text=element_text(size=leg.txt.sz),
         legend.title=element_text(size=leg.title.sz))+
   labs(x="Naive (N) and Temperature-Primed (P)", fill="Enrichment\nScore")

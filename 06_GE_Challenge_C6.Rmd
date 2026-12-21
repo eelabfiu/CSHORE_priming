@@ -1622,24 +1622,26 @@ GSEA_C6_Terms<-GSEA_C6_Terms %>%
   mutate(Group=E_Groups_df$Group[match(as.character(term), E_Groups_df$term)],
          Group=factor(ifelse(is.na(Group), "Other", Group), levels=c(names(E_Groups), "Other")))
 
-##Heatmap of a set of functional groups
+##Heatmap of a set of functional groups, panel heights proportional to the number of terms
 GSEA_C6_Heat<-function(groups){
   ggplot(GSEA_C6_Terms %>% filter(Group %in% groups), aes(x=Contrast, y=term, fill=NES))+
     geom_tile(color="white")+
     geom_text(aes(label=Mark), size=sig.sz+2, vjust=0.75)+
     geom_vline(xintercept=1.5, linewidth=0.8)+
-    facet_grid(Group~., scales="free_y", space="free_y")+
+    facet_wrap(~Group, ncol=1, scales="free_y", labeller=as_labeller(function(x) gsub("\n", " ", x)))+
+    force_panelsizes(rows=as.numeric(table(droplevels(filter(GSEA_C6_Terms, Group %in% groups)$Group))))+
     scale_fill_gradient2(low=Chal.colors.o[1], mid="white", high=Chal.colors.o[2], midpoint=0, limits=c(-3, 3), oob=scales::squish)+
     scale_x_discrete(labels=c("Naive vs Ambient"="Naive\nvs Ambient", "Temperature - Naive"="Temperature-Primed\nvs Naive",
                               "Nutrients - Naive"="Nutrient-Primed\nvs Naive", "Combined - Naive"="Combined-Primed\nvs Naive"))+
+    scale_y_discrete(labels=function(x) str_wrap(x, width=45))+
     theme_bw()+
     theme(panel.grid=element_blank(),
           axis.title=element_blank(),
           axis.text.x=element_text(size=axis.txt.sz, colour="black", angle=45, hjust=1),
-          axis.text.y=element_text(size=axis.txt.sz-2, colour="black"),
-          strip.text.y=element_text(size=axis.txt.sz-2, colour="black", angle=0, hjust=0),
-          strip.background=element_rect(fill="grey90"),
-          panel.spacing.y=unit(0.3, "lines"),
+          axis.text.y=element_text(size=axis.title.sz, colour="black", lineheight=0.85),
+          strip.text=element_text(size=axis.title.sz, colour="black"),
+          strip.background=element_rect(fill="white"),
+          panel.spacing.y=unit(0.5, "lines"),
           legend.text=element_text(size=leg.txt.sz),
           legend.title=element_text(size=leg.title.sz))+
     labs(fill="Enrichment\nScore")
