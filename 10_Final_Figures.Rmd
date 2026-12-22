@@ -50,7 +50,7 @@ dir.create("Figures/04_final_figures", showWarnings=FALSE)
 
 # Load Panels
 ```{r}
-Fig2ABC_Panels<-readRDS("Outputs/Figure_Panels/Fig2ABC_Symbiosis_Priming.rds")
+Fig2ABC_fig<-readRDS("Outputs/Figure_Panels/Fig2ABC_Symbiosis_Priming.rds")
 Fig2_Panels<-readRDS("Outputs/Figure_Panels/Fig2DE_GSEA_Priming.rds")
 Fig3_Panels<-readRDS("Outputs/Figure_Panels/Fig3_Bleaching_Challenge.rds")
 Fig4_Panels<-readRDS("Outputs/Figure_Panels/Fig4_Challenge_C6.rds")
@@ -68,18 +68,16 @@ FigS9_fig<-readRDS("Outputs/Figure_Panels/FigS9_VariancePartition.rds")
 # Figures
 
 ### Figure 2
-Symbiosis (A-C) and rank-based GO enrichment (D-E) after stress priming.
+Total chlorophyll at Post-Priming (A) and Recovery (B), symbiont density at Post-Priming (C), and rank-based GO enrichment (D-E). Bracket p values in A and B are comparisons of Primed treatments to Ambient.
 
 ```{r}
-##Panels A-C: symbiosis after priming
-Fig2ABC<-plot_grid(Fig2ABC_Panels$A, Fig2ABC_Panels$B, Fig2ABC_Panels$C, ncol=3, align="h",
-                   labels=c("A", "B", "C"), label_size=panel.lab.sz)
+#Note: panels A-C are assembled in 02_Bleaching.Rmd
 
 ##Panels D-E: rank-based enrichment after priming
 Fig2DE<-plot_grid(Fig2_Panels$D, Fig2_Panels$E, nrow=1, rel_widths=c(0.8, 1),
                   labels=c("D", "E"), label_size=panel.lab.sz)
 
-Fig2<-plot_grid(Fig2ABC, Fig2DE, ncol=1, rel_heights=c(5, 10))
+Fig2<-plot_grid(Fig2ABC_fig, Fig2DE, ncol=1, rel_heights=c(5, 10))
 Fig2
 
 ##Save File

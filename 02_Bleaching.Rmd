@@ -398,7 +398,7 @@ PP_Sym_Treat.plot<-ggplot(PP_Sym_Treat, aes(x=Treatment, y=Symb10.6_cm2, colour=
         axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
         legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"))+
-  labs(x="Priming Treatment", y=expression(paste('Symbiont Density (cells cm'^-2*") ")))+
+  labs(x="Priming Treatment", y=expression(paste('Symbiont Density (10'^6*' cells cm'^-2*")")))+
   ylim(0, 2.5)+
   geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); PP_Sym_Treat.plot
 ```
@@ -627,7 +627,7 @@ TC_Sym_Treat.plot<-ggplot(TC_Sym_Treat, aes(x=Treatment, y=Symb10.6_cm2, colour=
         axis.text.x=element_text(size=axis.txt.sz, colour="black"), axis.text.y=element_text(size=axis.txt.sz, colour="black"), 
         legend.text=element_text(size=leg.txt.sz), legend.title=element_text(size=leg.title.sz), 
         legend.box.background = element_rect(color = "black"))+
-  labs(x="Priming Treatment", y=expression(paste('Symbiont Density (cells cm'^-2*") ")))+
+  labs(x="Priming Treatment", y=expression(paste('Symbiont Density (10'^6*' cells cm'^-2*")")))+
   ylim(0, 3.5)+
   stat_pvalue_manual(data=C7_Sym_lme.p,  y.position=2.6, step.increase=0.1,  label="p.char")+
   geom_text(aes(x=Treatment, y=0, label=Samp), color="black", size=sig.sz-1); TC_Sym_Treat.plot
@@ -1362,9 +1362,9 @@ Onset.H.20_cox.plot<-ggadjustedcurves(Onset.H.20_coxmod, variable="Treatment", d
 
 ```{r}
 ##Prepare for Panel
-PP_Chl_Treat.plot<- PP_Chl_Treat.plot + theme(legend.position="none")
-RE_Chl_Treat.plot<- RE_Chl_Treat.plot + theme(legend.position="none")
-PP_Sym_Treat.plot<- PP_Sym_Treat.plot + theme(legend.position="none")
+PP_Chl_Treat.plot<- PP_Chl_Treat.plot + ggtitle("Post-Priming") + theme(legend.position="none", plot.title=element_text(size=axis.title.sz, hjust=0.5))
+RE_Chl_Treat.plot<- RE_Chl_Treat.plot + ggtitle("Recovery") + theme(legend.position="none", plot.title=element_text(size=axis.title.sz, hjust=0.5))
+PP_Sym_Treat.plot<- PP_Sym_Treat.plot + ggtitle("Post-Priming") + theme(legend.position="none", plot.title=element_text(size=axis.title.sz, hjust=0.5))
 
 ##Create Panels
 Bleaching_PP_RE_fig<-plot_grid(PP_Chl_Treat.plot, RE_Chl_Treat.plot, PP_Sym_Treat.plot, 
@@ -1378,7 +1378,8 @@ ggsave(filename="Figures/02_Symbiosis/Fig2AB_Bleaching_Priming.png", plot=Bleach
 ##Save Panels
 #Note: Figure 2 is assembled in 10_Final_Figures.Rmd
 dir.create("Outputs/Figure_Panels", showWarnings=FALSE)
-saveRDS(list(A=PP_Chl_Treat.plot, B=RE_Chl_Treat.plot, C=PP_Sym_Treat.plot), "Outputs/Figure_Panels/Fig2ABC_Symbiosis_Priming.rds")
+#Note: saved as the assembled panel so that the p value brackets do not depend on the ggpubr version
+saveRDS(Bleaching_PP_RE_fig, "Outputs/Figure_Panels/Fig2ABC_Symbiosis_Priming.rds")
 ```
 
 
